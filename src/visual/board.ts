@@ -1,4 +1,4 @@
-import { t, msg, plural } from "../i18n/translate.ts";
+import { t, msg, plural, isolate } from "../i18n/translate.ts";
 import type { Point, Box } from "../codeMap/layout.ts";
 import { available, hasCounter, type Draft } from "./edit.ts";
 import { emit } from "./emit.ts";
@@ -158,7 +158,9 @@ export function scopes(index: Index) {
               " · " +
               t(current.label) +
               (owner.line ? " L" + owner.line : "");
-      labels.unshift(label);
+      // The path follows the interface, but the parentheses belong to the
+      // function name even when it follows an Arabic label.
+      labels.unshift(isolate(label));
       current = index.listOf.get(owner.id);
     }
     return { list, label: labels.join("  /  ") };

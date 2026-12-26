@@ -150,6 +150,7 @@ dialog:has(.code-map) header select.map-cell {
 }
 .visual-tools section[data-kind="In scope"] button span {
   font-family: var(--mono);
+  direction: ltr;
 }
 .visual-property :is(input, select, textarea),
 .visual-stage {

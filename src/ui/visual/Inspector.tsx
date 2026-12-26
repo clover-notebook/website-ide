@@ -258,7 +258,7 @@ export function Inspector({
                 : t(kindNames[node.kind])}
             {node.line && " · L" + node.line}
           </span>
-          <h3>
+          <h3 dir="auto">
             {start && node.kind === "Program"
               ? t(index.lists.get(scope)!.label)
               : title(node)}

@@ -100,6 +100,41 @@ test("Arabic turns the interface around but not the code", async ({ page }) => {
     .toBeLessThan(4);
 });
 
+test("Arabic keeps function names, connections and generated source in code order", async ({
+  page,
+}) => {
+  await page.goto("./?lang=ar");
+  await expect(root(page)).toHaveAttribute("dir", "rtl");
+  const source =
+    "int twice(int x) { return x * 2; }\nint main(void) { return twice(21); }\n";
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "twice.c",
+    mimeType: "text/plain",
+    buffer: Buffer.from(source),
+  });
+  await expect(page.locator(".tab.current")).toContainText("twice.c");
+  await page.getByRole("button", { name: "خريطة الكود", exact: true }).click();
+  await expect(page.locator(".map-stage")).toHaveCSS("direction", "ltr");
+  await page
+    .getByRole("button", { name: "المحرر البصري", exact: true })
+    .click();
+  await expect(page.locator(".visual-stage")).toHaveCSS("direction", "ltr");
+  const palette = page.getByRole("complementary", { name: "لوحة الكتل" });
+  await expect(palette.getByText("twice()", { exact: true })).toHaveCSS(
+    "direction",
+    "ltr",
+  );
+  const board = page.getByRole("combobox", { name: "مساحة العمل الحالية" });
+  // An isolated name keeps the parentheses on the right, even in a path.
+  await expect(board.locator("option:checked")).toContainText(
+    "\u2068main()\u2069",
+  );
+  await page.getByRole("button", { name: "مراجعة الكود" }).click();
+  const generated = page.getByLabel("المصدر المُنشأ");
+  await expect(generated).toHaveCSS("direction", "ltr");
+  await expect.poll(() => generated.textContent()).toBe(source);
+});
+
 // Replaces every French text with its English text in ⟦marks⟧. Whatever has no
 // marks on the page was written without t(), so it can't be translated.
 async function markTranslations(page: Page) {
