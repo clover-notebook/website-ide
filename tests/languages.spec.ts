@@ -198,3 +198,11 @@ test("every text of the interface can be translated", async ({ page }) => {
     expect(await withoutMarks(page)).toEqual([]);
   }
 });
+
+test("the Chinese tour names the next step", async ({ page }) => {
+  await page.goto("./?lang=zh");
+  await page.getByRole("button", { name: "开始导览" }).click();
+  const tour = page.locator("dialog.tour");
+  await tour.getByRole("button", { name: "下一步" }).click();
+  await expect(tour.getByRole("heading")).toHaveText("新建内容");
+});

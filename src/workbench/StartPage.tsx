@@ -51,7 +51,7 @@ export function StartPage({
             <BrandTitle />
           </h2>
           <p className="start-tagline">
-            {t("Write and run C and C++, right in your browser.")}
+            {t("Write and run C and C++ code right in your browser.")}
           </p>
           <div className="start-actions">
             <button className="primary" onClick={() => c.create()}>
@@ -122,7 +122,7 @@ export function StartPage({
                   <button onClick={c.startTour}>
                     <Compass />
                     <span>{t("Guided tour")}</span>
-                    <small>{t("See where everything is")}</small>
+                    <small>{t("Explore the interface")}</small>
                   </button>
                 </li>
                 {guides.map((guide) => (
