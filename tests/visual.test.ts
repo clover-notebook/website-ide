@@ -559,6 +559,19 @@ test("create both loop styles from blank, with scoped counters and language-spec
   }
 });
 
+test("a source position opens the right board when functions and branches share a line", () => {
+  const source =
+    "int twice(int x) { if (x) return x * 2; return 0; } int main() { return twice(21); }";
+  const original = draft(source);
+  const index = indexDraft(original);
+  const at = (text: string) => start(original.program, source.indexOf(text));
+  const twice = find(original, "Function", "twice");
+  assert.equal(at("twice").selected, twice.id);
+  assert.equal(at("twice").scope, bodies(twice)[0].id);
+  assert.equal(index.owner.get(at("x * 2").scope)?.kind, "If");
+  assert.equal(named(index.owner.get(at("21").scope)!), "main");
+});
+
 test("execution ports reorder one group, value ports reject loops and a deleted board leaves no orphan values", () => {
   const f = start(
     draft("int main(){ int x=2; int y=3; if(x) y++; return y; }").program,

@@ -60,8 +60,10 @@ export function readProgram(source: string, cell = false) {
     },
   });
   const text = (node: Span) => source.slice(node.from, node.to);
-  const line = (node: Span) =>
-    lines.lineAt(Math.min(node.from, source.length)).number;
+  const origin = ({ from, to }: Span) => ({
+    line: lines.lineAt(Math.min(from, source.length)).number,
+    range: { from, to },
+  });
   function trim({ from, to }: Span) {
     to = Math.min(source.length, to);
     while (from < to && /\s/.test(source[from])) from++;
@@ -91,7 +93,7 @@ export function readProgram(source: string, cell = false) {
         value ? "Expression" : "Source",
         field(value ? "Expression" : "Source", text(node), "code"),
       ),
-      line: line(node),
+      ...origin(node),
     };
   }
   function template(
@@ -110,7 +112,7 @@ export function readProgram(source: string, cell = false) {
       cursor = entry.to;
     }
     if (cursor < node.to) parts.push(source.slice(cursor, node.to));
-    return { ...block(kind, ...parts), line: line(node) };
+    return { ...block(kind, ...parts), ...origin(node) };
   }
   function series(
     bounds: Span,

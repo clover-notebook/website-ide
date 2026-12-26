@@ -41,19 +41,13 @@ import { Details } from "./Details";
 
 type Cursor = { unit: string; offset?: number; edit?: boolean };
 
-function initialSymbol(graph: CodeGraph, file: Doc, { unit, offset }: Cursor) {
+function initialSymbol(graph: CodeGraph, { unit, offset }: Cursor) {
   if (offset !== undefined) {
-    const source =
-      file.cells?.find((c) => c.id === unit)?.source ?? file.source;
-    const before = source.slice(0, offset);
-    const line = before.split("\n").length;
-    const col = offset - before.lastIndexOf("\n");
     const hit = (site?: Site) =>
       site &&
       (site.cell ?? site.file) === unit &&
-      site.line === line &&
-      site.col <= col &&
-      col <= site.col + site.len;
+      site.offset <= offset &&
+      offset <= site.offset + site.len;
     const symbol = graph.symbols.find((s) => hit(s.site));
     if (symbol) return symbol;
     const use = graph.references.find((r) => hit(r.site));
@@ -83,9 +77,7 @@ function Explorer({
 }) {
   const all = useMemo(() => diagram(graph), [graph]);
   const limited = all.cards.size > maxCards || all.edges.length > maxEdges;
-  const [selected, inspect] = useState(() =>
-    initialSymbol(graph, file, cursor),
-  );
+  const [selected, inspect] = useState(() => initialSymbol(graph, cursor));
   const [variables, showVariables] = useState(true);
   const [focus, showFocus] = useState(limited);
   const [request, reveal] = useState(0);
@@ -326,10 +318,8 @@ export default function CodeMap({
   const [unit, choose] = useState(
     cells?.find((c) => c.id === cursor.unit)?.id ?? cells?.[0]?.id ?? doc.id,
   );
-  const [line, focus] = useState(() =>
-    cursor.offset !== undefined && (!cells || cells.length)
-      ? visualSource(doc, unit).slice(0, cursor.offset).split("\n").length
-      : undefined,
+  const [offset, focus] = useState(
+    cursor.unit === unit ? cursor.offset : undefined,
   );
   const sources = useMemo(
     () => mapSources(doc, snapshot.files, allFiles),
@@ -357,7 +347,7 @@ export default function CodeMap({
   }
   function edit(site: Site) {
     choose(site.cell ?? doc.id);
-    focus(site.line);
+    focus(site.offset);
     showEditor(true);
   }
   function leave(action: "map" | "close", discard = false) {
@@ -446,7 +436,7 @@ export default function CodeMap({
                   <VisualEditor
                     {...result}
                     original={request.source}
-                    line={line}
+                    offset={offset}
                     cpp={cpp}
                     indent={indent}
                     busy={busy}

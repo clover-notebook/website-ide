@@ -100,6 +100,18 @@ test("Arabic turns the interface around but not the code", async ({ page }) => {
     .toBeLessThan(4);
 });
 
+test("the translated map legend fits beside or below the controls on a phone", async ({
+  page,
+}) => {
+  await page.goto("./?lang=ru");
+  await page.locator(".file-name", { hasText: "main.c" }).click();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.locator(".open-code-map").click();
+  const legend = page.locator(".map-legend");
+  await expect(legend).toContainText("Использует");
+  await expect(legend).toBeInViewport({ ratio: 1 });
+});
+
 test("Arabic keeps function names, connections and generated source in code order", async ({
   page,
 }) => {

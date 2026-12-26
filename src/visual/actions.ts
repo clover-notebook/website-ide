@@ -55,22 +55,27 @@ export function location(draft: Draft, index: Index, id: string): Selection {
   };
 }
 
-export function start(program: Block, line?: number): Frame {
+export function start(program: Block, offset?: number): Frame {
   const draft = { program, loose: [] };
   const index = indexDraft(draft);
   const root = bodies(program)[0];
   const main = root.items.find(
     (node) => node.kind === "Function" && named(node) === "main",
   );
-  if (line !== undefined) {
-    const candidates = [...index.nodes.values()].filter(
-      (node) =>
-        node.line &&
-        node.line <= line &&
+  if (offset !== undefined) {
+    // The index visits parents first. Keep the innermost statement at
+    // this character, even when several functions share a single line.
+    let chosen: Block | undefined;
+    for (const node of index.nodes.values()) {
+      if (
+        node.range &&
+        node.range.from <= offset &&
+        offset < node.range.to &&
         !isValue(node) &&
-        node.kind !== "Parameter",
-    );
-    const chosen = candidates.at(-1);
+        node.kind !== "Parameter"
+      )
+        chosen = node;
+    }
     if (chosen) {
       if (chosen.kind === "Function")
         return {

@@ -62,6 +62,8 @@ const titleHeight = 44;
 export function Paper({ frame, title }: { frame: Box; title: string }) {
   const colors = useContext(ThemePalette);
   const right = frame.x + frame.width;
+  // Leave room for both translated labels, including on a one-card SVG.
+  const legendWidth = 232;
   return (
     <g className="map-paper" fontFamily="Inter, Arial, sans-serif">
       <rect
@@ -78,10 +80,12 @@ export function Paper({ frame, title }: { frame: Box; title: string }) {
         fontSize={14}
         fontWeight={650}
       >
-        {short(title, Math.floor((frame.width - 217) / 10))}
+        {short(title, Math.floor((frame.width - legendWidth - 44) / 10))}
       </text>
       <g
-        transform={"translate(" + (right - 173) + " " + (frame.y - 18) + ")"}
+        transform={
+          "translate(" + (right - legendWidth) + " " + (frame.y - 18) + ")"
+        }
         fill={colors.soft}
         fontSize={12}
       >
@@ -90,12 +94,12 @@ export function Paper({ frame, title }: { frame: Box; title: string }) {
           {t("Calls")}
         </text>
         <path
-          d="M80 0 H102"
+          d="M106 0 H128"
           stroke={colors.keyword}
           strokeWidth={2}
           strokeDasharray="5 4"
         />
-        <text x={109} y={4}>
+        <text x={135} y={4}>
           {t("Uses")}
         </text>
       </g>

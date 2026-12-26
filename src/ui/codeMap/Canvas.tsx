@@ -151,9 +151,10 @@ export function Canvas(
         >
           <RotateCcw />
         </IconButton>
-        <span className="fill" />
-        <span className="map-key">{t("Calls")}</span>
-        <span className="map-key uses">{t("Uses")}</span>
+        <div className="map-legend">
+          <span className="map-key">{t("Calls")}</span>
+          <span className="map-key uses">{t("Uses")}</span>
+        </div>
       </div>
     </section>
   );

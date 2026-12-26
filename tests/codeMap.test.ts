@@ -78,6 +78,7 @@ test("the map distinguishes definitions, parameters and variables from calls and
   assert.deepEqual(calls[0].site, {
     file: file.id,
     cell: undefined,
+    offset: file.source.indexOf("twice(limit)"),
     line: 5,
     col: 15,
     len: 5,

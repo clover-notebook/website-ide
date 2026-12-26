@@ -388,4 +388,9 @@ test("empty, incomplete and C++ text documents have usable maps on small screens
     .poll(async () => (await diagram(page).boundingBox())!.height)
     .toBeGreaterThan(150);
   await expect(button(page, "Function app::get")).toBeInViewport({ ratio: 1 });
+  // The chosen function and the main function share a line.
+  await button(page, "Edit visually").click();
+  await expect(
+    page.getByLabel("Current board").locator("option:checked"),
+  ).toContainText("get()");
 });

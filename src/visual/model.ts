@@ -53,6 +53,8 @@ export type Block = {
   kind: Kind;
   parts: Part[];
   line?: number;
+  // Only for finding the original selection when the board first opens.
+  range?: { from: number; to: number };
 };
 
 export const validName = (text: string) =>

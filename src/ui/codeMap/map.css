@@ -185,6 +185,7 @@ dialog:has(.code-map) .modal-body {
   border-top: 1px solid var(--edge);
 }
 .map-controls {
+  flex-wrap: wrap;
   gap: 3px;
   padding: 6px 16px;
 }
@@ -201,6 +202,10 @@ dialog:has(.code-map) .modal-body {
   font-variant-numeric: tabular-nums;
   min-width: 48px;
   color: var(--soft);
+}
+.map-legend {
+  display: flex;
+  margin-left: auto;
 }
 .map-key {
   display: flex;

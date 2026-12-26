@@ -39,7 +39,7 @@ type Props = {
   incomplete: boolean;
   cpp: boolean;
   indent: number;
-  line?: number;
+  offset?: number;
   busy: boolean;
   onDirty: (dirty: boolean) => void;
   apply: (source: string, line: number) => void;
@@ -69,13 +69,13 @@ export function VisualEditor({
   incomplete,
   cpp,
   indent,
-  line,
+  offset,
   busy,
   onDirty,
   apply,
   saveCopy,
 }: Props) {
-  const [frame, setFrame] = useState(() => start(program, line));
+  const [frame, setFrame] = useState(() => start(program, offset));
   const [pending, choosePort] = useState<string>();
   const [message, tell] = useState("");
   const [layouts] = useState<BoardMemory>(() => new Map());

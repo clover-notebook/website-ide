@@ -9,6 +9,7 @@ import type { Doc } from "../model.ts";
 export type Site = {
   file: string;
   cell?: string;
+  offset: number;
   line: number;
   col: number;
   len: number;

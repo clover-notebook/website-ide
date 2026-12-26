@@ -100,6 +100,7 @@ export function readDocument(
       return {
         file: doc.id,
         cell: doc.cells ? unit.id : undefined,
+        offset: from,
         line: line.number,
         col: from - line.from + 1,
         len: to - from,
