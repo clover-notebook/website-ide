@@ -1,8 +1,12 @@
+import { breakpointGutter, showBreakpoints } from "../editor/breakpoints";
+import type { Mark } from "../workbench/useDebugger";
 import { lineChanges } from "../editor/lineChanges";
 import { coverageMarks, displayCoverage } from "../editor/coverage";
 import type { CoverageLine } from "../runtime/coverage";
 import { askClang, parameterHints } from "../editor/hints";
 import { inlineMessages } from "../editor/inline";
+import { fixActions, fixHere } from "../editor/quickFixes";
+import type { Fix } from "../fixes/fixes";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Compartment,
@@ -59,10 +63,13 @@ import { markdown } from "@codemirror/lang-markdown";
 import { buildFileExtension } from "../editor/buildFiles";
 import { codeHighlight } from "../editor/codeColors";
 import { tabKey } from "../editor/tabKey";
+import { lineAuthors } from "../editor/authors";
+import type { Commit } from "../repositories/log";
 import { showChanges, type ChangeCounts } from "../editor/changes";
 import { commentMarks } from "../editor/commentMarks";
 import { conflictActions } from "../editor/conflictActions";
 import { clangOptions, cppOptions, type Suggest } from "../editor/completion";
+import { hoverScope, informationOnHover } from "../editor/hover";
 import { headerNames } from "../editor/headerNames";
 import type { UserLibrary } from "../userLibraries/library";
 import type { Problem } from "../notebook";
@@ -288,6 +295,7 @@ function configure(s: Settings, mini = false) {
     indentUnit.of(" ".repeat(s.indent)),
     EditorView.theme({}, { dark: resolveTheme(s).scheme === "dark" }),
     s.inlineErrors ? inlineMessages : [],
+    s.hoverInfo ? informationOnHover : [],
     s.wrap ? EditorView.lineWrapping : [],
     s.minimap && !mini ? editorMinimap : [],
     // Here, because it only places the cursor again for a new configuration.
@@ -329,15 +337,27 @@ export type EditorProps = {
   mini?: boolean;
   coverage?: CoverageLine[];
   playbackLine?: number;
+  // The value of a variable while the debugger is stopped in this file.
+  valueOf?: (name: string) => string | undefined;
+  // Where the debugger stops. Missing where it can't.
+  breakpoints?: Mark[];
+  onBreakpoint?: (line: number) => void;
+  onMoveBreakpoints?: (marks: Mark[]) => void;
+  onBreakpointMenu?: (line: number, x: number, y: number) => void;
   // An earlier version, to mark what changed since. Undefined marks nothing,
   // and null is for a file that is new as a whole.
   before?: string | null;
   onChangeCounts?: (counts: ChangeCounts) => void;
+  // Who last changed each line of the text in the last commit.
+  authors?: { committed: string; authors: Commit[] };
+  // Shows a commit that the user chose there.
+  onCommit?: (sha: string) => void;
   md?: boolean;
   settings: Settings;
   problems: Problem[];
   onDefinition: (offset: number) => void;
   onReferences: (offset: number) => void;
+  onFix: (fix: Fix) => void;
   onCodeMenu: (view: EditorView, offset: number, x: number, y: number) => void;
   onChange: (s: string) => void;
   onRun: (advance: boolean) => void;
@@ -355,6 +375,7 @@ export function Editor(p: EditorProps) {
   const playback = useRef(new Compartment());
   const conf = useRef(new Compartment());
   const changes = useRef(new Compartment());
+  const authors = useRef(new Compartment());
   const sleeping = useRef<SleepingCode>(null);
   // Changes when the editor is created, so that everything below reaches it.
   const [created, setCreated] = useState(0);
@@ -369,7 +390,20 @@ export function Editor(p: EditorProps) {
     }
     const parts = [
       semanticSource.of(() => props.current),
+      hoverScope.of(() => ({
+        ...props.current.completionScope,
+        id: props.current.identity,
+        valueOf: props.current.valueOf,
+      })),
       askClang.of((...query) => props.current.complete(...query)),
+      authors.current.of([]),
+      p.breakpoints
+        ? breakpointGutter({
+            toggle: (line) => props.current.onBreakpoint?.(line),
+            move: (marks) => props.current.onMoveBreakpoints?.(marks),
+            menu: (line, x, y) => props.current.onBreakpointMenu?.(line, x, y),
+          })
+        : [],
       lineNumbers(),
       coverageMarks,
       conflictActions,
@@ -429,6 +463,7 @@ export function Editor(p: EditorProps) {
                 keymap.of([
                   { key: "Shift-F10", run: keyboardMenu },
                   { key: "ContextMenu", run: keyboardMenu },
+                  { key: "Mod-.", run: fixHere },
                   {
                     key: "Shift-F12",
                     run: (view) => {
@@ -587,6 +622,10 @@ export function Editor(p: EditorProps) {
     view.current?.dispatch({ effects: displayCoverage.of(p.coverage ?? []) });
   }, [p.coverage, p.identity, p.name, created]);
   useEffect(() => {
+    if (view.current && p.breakpoints)
+      showBreakpoints(view.current, p.breakpoints);
+  }, [p.breakpoints, p.identity, p.name, created]);
+  useEffect(() => {
     const v = view.current;
     if (!v || p.before === undefined) return;
     const marks = showChanges(p.before, (counts) =>
@@ -598,6 +637,18 @@ export function Editor(p: EditorProps) {
         v.dispatch({ effects: changes.current.reconfigure([]) });
     };
   }, [p.before, p.identity, p.name, created]);
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !p.authors) return;
+    const marks = lineAuthors(p.authors, (sha) =>
+      props.current.onCommit?.(sha),
+    );
+    v.dispatch({ effects: authors.current.reconfigure(marks) });
+    return () => {
+      if (view.current === v)
+        v.dispatch({ effects: authors.current.reconfigure([]) });
+    };
+  }, [p.authors, p.identity, p.name, created]);
   useEffect(() => {
     const v = view.current;
     const line = p.playbackLine;
@@ -639,6 +690,7 @@ export function Editor(p: EditorProps) {
           ),
           severity: d.severity === "note" ? "info" : d.severity,
           message: d.hint ? d.hint + "\n" + d.message : d.message,
+          actions: fixActions(d, (fix) => props.current.onFix(fix)),
         };
       });
     v.dispatch(setDiagnostics(v.state, marks));

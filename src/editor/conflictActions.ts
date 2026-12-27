@@ -9,18 +9,22 @@ import {
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { findConflicts, type Conflict } from "../repositories/conflicts.ts";
 import "./conflictActions.css";
-import { msg } from "../i18n/translate.ts";
+import { t } from "../i18n/translate.ts";
 
-const choices = [
-  { label: msg("Keep yours"), mine: true, theirs: false },
-  { label: msg("Keep GitHub’s"), mine: false, theirs: true },
-  { label: msg("Keep both"), mine: true, theirs: true },
+const choicesFor = (aside = false) => [
+  { label: t("Keep yours"), mine: true, theirs: false },
+  {
+    label: aside ? t("Keep the one set aside") : t("Keep GitHub’s"),
+    mine: false,
+    theirs: true,
+  },
+  { label: t("Keep both"), mine: true, theirs: true },
 ];
 
 function solve(
   view: EditorView,
   { start, middle, end }: Conflict,
-  { mine, theirs }: (typeof choices)[number],
+  { mine, theirs }: ReturnType<typeof choicesFor>[number],
 ) {
   const { doc } = view.state;
   // Whole lines with their line breaks. The last line of a file has none.
@@ -49,15 +53,20 @@ function solve(
 }
 
 class Buttons extends WidgetType {
-  // Buttons of any conflict look the same. Which one they solve is read from
-  // their place when they are used.
-  eq() {
-    return true;
+  aside: boolean;
+  constructor(aside = false) {
+    super();
+    this.aside = aside;
+  }
+  // Buttons of any such conflict look the same. Which one they solve is read
+  // from their place when they are used.
+  eq(other: Buttons) {
+    return other.aside === this.aside;
   }
   toDOM(view: EditorView) {
     const bar = document.createElement("div");
     bar.className = "cm-conflict-actions";
-    for (const choice of choices) {
+    for (const choice of choicesFor(this.aside)) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = choice.label;
@@ -76,11 +85,8 @@ class Buttons extends WidgetType {
     return true;
   }
 }
-const buttons = Decoration.widget({
-  widget: new Buttons(),
-  block: true,
-  side: -1,
-});
+const buttons = (aside = false) =>
+  Decoration.widget({ widget: new Buttons(aside), block: true, side: -1 });
 const line = (name: string) =>
   Decoration.line({ class: "cm-conflict-" + name });
 const marks = {
@@ -91,10 +97,10 @@ const marks = {
 
 function decorate(doc: Text) {
   const builder = new RangeSetBuilder<Decoration>();
-  for (const { start, middle, end } of findConflicts(doc.toString()))
+  for (const { start, middle, end, aside } of findConflicts(doc.toString()))
     for (let number = start; number <= end; number++) {
       const { from } = doc.line(number);
-      if (number === start) builder.add(from, from, buttons);
+      if (number === start) builder.add(from, from, buttons(aside));
       builder.add(
         from,
         from,

@@ -88,6 +88,7 @@ export default defineConfig({
           "toolchain/libraries.json",
           "toolchain/modern.json",
           "toolchain/checks.json",
+          "toolchain/debugger.json",
           // Screenshots of updates are left out: most people never open them.
           ...readdirSync(join(dir, "assets"), { withFileTypes: true })
             .filter((f) => f.isFile() && !f.name.endsWith(".webp"))
@@ -100,6 +101,7 @@ export default defineConfig({
           .update(readFileSync(join(dir, "toolchain/libraries.json")))
           .update(readFileSync(join(dir, "toolchain/modern.json")))
           .update(readFileSync(join(dir, "toolchain/checks.json")))
+          .update(readFileSync(join(dir, "toolchain/debugger.json")))
           .digest("hex")
           .slice(0, 14);
         const worker = readFileSync("public/sw.js", "utf8")

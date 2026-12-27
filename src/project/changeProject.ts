@@ -3,8 +3,13 @@ import { dirname, parents, relativePath } from "../paths.ts";
 import { isHeader } from "../language.ts";
 import { deleteFiles, insertFile, patchDoc } from "../workspace.ts";
 import type { BuildOptions } from "./buildOptions.ts";
+import { builtPrograms, programsOf, type Program } from "./programs.ts";
 import { projectOptions } from "./projectOptions.ts";
-import { writeProjectFile } from "./projectFile.ts";
+import {
+  readProjectFile,
+  writeProjectFile,
+  type ProjectFile,
+} from "./projectFile.ts";
 
 const same = (a: string[], b: string[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
@@ -22,13 +27,35 @@ export function changeProject(
   { include, defines }: BuildOptions,
 ): Workspace {
   const { build, path } = projectOptions(w.files, program);
-  const doc = w.files.find((file) => file.name === path);
-  const text = writeProjectFile(doc?.source ?? "", {
+  return writeSettings(w, path, {
     include: same(include, build.include)
       ? undefined
       : include.map((folder) => written(dirname(path), folder)),
     defines: same(defines, build.defines) ? undefined : defines,
   });
+}
+
+/** The workspace with this list of programs. */
+export function changePrograms(w: Workspace, programs: Program[]): Workspace {
+  const { path } = projectOptions(w.files, "");
+  const text = JSON.stringify(programs);
+  if (text === JSON.stringify(programsOf(w.files))) return w;
+  return writeSettings(w, path, {
+    programs:
+      text === JSON.stringify(builtPrograms(w.files))
+        ? undefined
+        : programs.map(({ input, ...own }) => ({
+            ...own,
+            main: written(dirname(path), own.main),
+            ...(input && { input: written(dirname(path), input) }),
+          })),
+  });
+}
+
+function writeSettings(w: Workspace, path: string, settings: ProjectFile) {
+  const doc = w.files.find((file) => file.name === path);
+  const before = doc ? readProjectFile(doc.source) : {};
+  const text = writeProjectFile(doc?.source ?? "", { ...before, ...settings });
   if (doc)
     return text
       ? patchDoc(w, doc.id, (current) => ({ ...current, source: text }))

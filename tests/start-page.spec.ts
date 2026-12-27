@@ -158,11 +158,15 @@ test("the start page buttons share one shape and the new ones share a color", as
     "New C++ file",
     "New notebook",
     "Open files",
+    "Open folder",
     "Open repository",
   ]);
   expect(new Set(looks.map((look) => look.shape)).size).toBe(1);
-  const [file, , notebook, files, repository] = looks.map((look) => look.color);
+  const [file, , notebook, files, folder, repository] = looks.map(
+    (look) => look.color,
+  );
   expect(notebook).toBe(file);
+  expect(folder).toBe(files);
   expect(repository).toBe(files);
   expect(files).not.toBe(file);
 });

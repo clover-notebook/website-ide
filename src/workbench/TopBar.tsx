@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import {
+  Bug,
   ChevronDown,
   MoreHorizontal,
   PanelLeft,
@@ -30,12 +31,15 @@ import {
   type MenuName,
   type Menus,
 } from "./types";
-import { t } from "../i18n/translate";
+import { keyNames, t } from "../i18n/translate";
 
 export function TopBar({
   file,
   language,
   settings: s,
+  program,
+  programName,
+  choosePrograms,
   runner: r,
   menus,
   openMenu,
@@ -43,6 +47,10 @@ export function TopBar({
   commands: c,
 }: {
   file?: Doc;
+  // What Run starts, and its name if the project lists it.
+  program?: Doc;
+  programName?: string;
+  choosePrograms: Action[];
   language: Language;
   settings: Settings;
   runner: Runner;
@@ -53,7 +61,7 @@ export function TopBar({
   commands: Commands;
 }) {
   const textOnly = useContext(TextOnly);
-  const canRun = isRunnable(file);
+  const canRun = isRunnable(program);
   const cpp = language === "c++";
   const chooseStandard: Action[] = cpp
     ? cppStandards
@@ -87,10 +95,10 @@ export function TopBar({
       <button
         className="quick"
         onClick={() => c.showDialog({ type: "palette" })}
-        aria-label={t("Search files and commands")}
+        aria-label={t("Search files, functions and commands")}
       >
         <Search />
-        <span>{t("Search files and commands")}</span>
+        <span>{t("Search files, functions and commands")}</span>
         {keyHint("Ctrl K")}
       </button>
       <span className="fill" />
@@ -120,6 +128,32 @@ export function TopBar({
         </IconButton>
       </div>
       <span className="separator" />
+      {choosePrograms.length > 0 && (
+        <button
+          className="std program"
+          aria-label={t("Program to run")}
+          title={program && t("Run starts {file}", { file: program.name })}
+          aria-haspopup="menu"
+          aria-expanded={openMenu === "programs"}
+          onClick={(e) =>
+            menuAt(
+              "programs",
+              [
+                ...choosePrograms,
+                {
+                  label: t("Project settings…"),
+                  do: () => c.showDialog({ type: "project" }),
+                },
+              ],
+              e,
+              true,
+            )
+          }
+        >
+          <span>{programName ?? t("Open file")}</span>
+          <ChevronDown />
+        </button>
+      )}
       <button
         className="std"
         aria-label={cpp ? t("C++ standard") : t("C standard")}
@@ -155,6 +189,20 @@ export function TopBar({
       >
         <ShieldCheck />
       </IconButton>
+      {!file?.cells && (
+        <IconButton
+          label={t("Debug program")}
+          textLabel={t("Debug")}
+          title={t("Debug: stop at breakpoints and look at values ({key})", {
+            key: keyNames("Ctrl + F8"),
+          })}
+          className="debug"
+          disabled={r.busy || !canRun}
+          onClick={c.debug}
+        >
+          <Bug />
+        </IconButton>
+      )}
       <div className={"run " + (r.busy ? "stop" : "")}>
         <button
           disabled={!r.busy && !canRun}
@@ -164,7 +212,9 @@ export function TopBar({
               ? t("Stop (Shift+F8)")
               : file?.cells
                 ? t("Run all cells from a fresh session (F8)")
-                : t("Run (F8)")
+                : programName
+                  ? t("Run {name} (F8)", { name: programName })
+                  : t("Run (F8)")
           }
         >
           {r.busy ? (

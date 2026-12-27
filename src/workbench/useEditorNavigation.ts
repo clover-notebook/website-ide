@@ -6,6 +6,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { Doc, Workspace } from "../model";
+import { leave, noTrail, step, type Place, type Trail } from "../places";
 import { jump } from "../ui/Editor";
 import { Editors } from "../ui/editors";
 import { reveal } from "../ui/motion";
@@ -69,18 +70,62 @@ export function useEditorNavigation({
     else if (view && !doc.cells) view.focus();
   }, [workspace]);
 
-  function open(location: Location, docs = [location.doc]) {
+  // Where the user is, to come back to it.
+  const trail = useRef(noTrail);
+  function here(): Place | undefined {
+    if (!file) return;
+    const id = currentId();
+    const place = { file: file.id, cell: file.cells ? id : undefined };
+    const state = editors.current.get(id)?.state;
+    if (!state) return file.cells ? undefined : place;
+    const { head } = state.selection.main;
+    const { number, from, text } = state.doc.lineAt(head);
+    return { ...place, line: number, col: head - from + 1, text };
+  }
+  // Answers whether there was a place to go to.
+  function goAlong(direction: keyof Trail) {
+    const next = step(trail.current, direction, here(), workspace.files);
+    if (!next) return false;
+    const { file: id, cell, line, col } = next.place;
+    const doc = workspace.files.find((f) => f.id === id)!;
+    show({ doc, cell, line, col });
+    trail.current = next.trail;
+    return true;
+  }
+
+  function open(
+    location: Location,
+    docs = [location.doc],
+    change?: (old: Workspace) => Workspace,
+  ) {
+    trail.current = leave(trail.current, here());
+    show(location, docs, change);
+  }
+  function show(
+    location: Location,
+    docs = [location.doc],
+    change = (old: Workspace) => openTabs(old, location.doc, docs),
+  ) {
     const { doc } = location;
     pending.current = location;
     if (doc.id !== workspace.active) {
       setPosition([1, 1]);
       select("");
     }
-    setWorkspace((old) => openTabs(old, doc, docs));
+    setWorkspace(change);
     onOpen(location);
+  }
+  // Going to the file on the other side with a click moves no cursor.
+  function showPosition(id: string) {
+    const state = editors.current.get(id)?.state;
+    if (!state) return setPosition([1, 1]);
+    const { head } = state.selection.main;
+    const line = state.doc.lineAt(head);
+    setPosition([line.number, head - line.from + 1]);
   }
   return {
     editors,
+    showPosition,
     selected,
     select,
     position,
@@ -90,6 +135,7 @@ export function useEditorNavigation({
     currentEditor,
     focusCell,
     open,
+    goAlong,
   };
 }
 export type EditorNavigation = ReturnType<typeof useEditorNavigation>;

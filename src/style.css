@@ -254,7 +254,8 @@ footer {
   width: 18px;
   height: 18px;
 }
-.top > .checks svg {
+.top > .checks svg,
+.top > .debug svg {
   width: 18px;
   height: 18px;
 }
@@ -263,6 +264,11 @@ footer {
   color: var(--soft);
   gap: 5px;
   font-size: 13px;
+}
+.std.program span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .std svg,
 .run button + button svg {
@@ -648,28 +654,6 @@ footer {
   line-height: 1.6;
   color: var(--muted);
   font-size: 12px;
-}
-.match {
-  font-size: 12px;
-  margin: 4px 0;
-  align-items: stretch;
-  width: 100%;
-  text-align: left;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-.match b {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.match code {
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--muted);
 }
 .border {
   border: 1px solid var(--line);

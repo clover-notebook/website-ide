@@ -64,7 +64,7 @@ test("search, edits and undo reach a cell that was far away", async ({
   await expect(cell(page, 100).locator(".sleeping-code")).toBeAttached();
   await page.keyboard.press("Control+Shift+f");
   await page.locator("#workspace-search").fill("cell_100(");
-  await page.locator(".match").click();
+  await page.locator(".search-match button").first().click();
   const code = cell(page, 100).locator(".cm-content");
   await expect(code).toBeFocused();
   await expect(code).toBeInViewport();

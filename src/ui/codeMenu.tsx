@@ -1,5 +1,6 @@
 import type { Notify } from "../notice";
 import { t } from "../i18n/translate";
+import { fixesAt } from "../editor/quickFixes";
 import { toggleComment } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import {
@@ -7,11 +8,13 @@ import {
   Blocks,
   ClipboardPaste,
   Copy,
+  Lightbulb,
   ListTree,
   MessageSquareCode,
   Pencil,
   Scissors,
   Search,
+  UserRoundSearch,
   WandSparkles,
   Waypoints,
 } from "lucide-react";
@@ -24,6 +27,8 @@ type Commands = {
   editVisually: () => void;
   find: () => void;
   format: () => void;
+  // Shows who last changed each line. Missing where nobody could know.
+  authors?: () => void;
   notify: Notify;
   busy: boolean;
   // The caret is on a name rather than a keyword, number, string or comment.
@@ -71,9 +76,17 @@ export function codeActions(
     }
   }
 
+  const fixes = fixesAt(view.state, offset);
   return [
+    ...fixes.map(({ label, apply }, i) => ({
+      label,
+      key: i ? undefined : "Ctrl .",
+      icon: <Lightbulb />,
+      do: () => apply(view),
+    })),
     {
       label: t("Rename symbol"),
+      divider: fixes.length > 0,
       key: "F2",
       icon: <Pencil />,
       do: commands.rename,
@@ -93,6 +106,15 @@ export function codeActions(
       do: commands.references,
       disabled: !commands.symbol,
     },
+    ...(commands.authors
+      ? [
+          {
+            label: t("Who changed each line"),
+            icon: <UserRoundSearch />,
+            do: commands.authors,
+          },
+        ]
+      : []),
     {
       label: t("Code map"),
       icon: <Waypoints />,

@@ -9,9 +9,10 @@ const notCode =
 const withArgument =
   /\b(?:(?<type>typeof|typeof_unqual|__typeof__|__typeof|(?:(?:un)?signed\s+)?_BitInt)|(?<align>_Alignas|alignas)|_Generic)\s*\(/g;
 const attributeOfTypedef = /\[\[(?:[^[\]]|\[[^[\]]*\])*\]\]\s*typedef\b/g;
-// In C23 a label can stand before "}" and before a declaration.
+// In C23 a label can stand before "}" and before a declaration. Only the start
+// of a word looks back, because long comments become long spaces here.
 const label =
-  /(?<=[;{}:]\s*)(?:case\b[^:;{}?]+|[A-Za-z_]\w*)\s*:\s(?=\s*(?:\}|(?!(?:return|goto|else|case|sizeof|do)\b)(?:[A-Za-z_]\w*[\s*]+)+[A-Za-z_]\w*\s*[=;,[]))/g;
+  /(?<!\w)(?=[A-Za-z_])(?<=[;{}:]\s*)(?:case\b[^:;{}?]+|[A-Za-z_]\w*)\s*:\s(?=\s*(?:\}|(?!(?:return|goto|else|case|sizeof|do)\b)(?:[A-Za-z_]\w*[\s*]+)+[A-Za-z_]\w*\s*[=;,[]))/g;
 
 /** The place after the ")" that closes the "(" at `open`, or -1. */
 function afterClosing(code: string, open: number) {

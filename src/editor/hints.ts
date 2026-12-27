@@ -3,6 +3,7 @@ import {
   Decoration,
   EditorView,
   WidgetType,
+  closeHoverTooltips,
   showTooltip,
   type Tooltip,
 } from "@codemirror/view";
@@ -147,7 +148,9 @@ export function listenForHints(
       active.dispatch({ effects: show.of(null) });
     active = view;
     previous = key;
-    view?.dispatch({ effects: show.of(call ?? null) });
+    view?.dispatch({
+      effects: call ? [show.of(call), closeHoverTooltips] : show.of(null),
+    });
   }
   // Clang knows methods, constructors and which of several functions fit.
   function cppCall(
@@ -214,7 +217,9 @@ export function listenForHints(
       hover && pointer ? v.posAtCoords(pointer) : v.state.selection.main.head;
     if (pos == null) return false;
     const w = workspace(),
-      file = w.files.find((f) => f.id === w.active);
+      // The pointer can be on the other of two files side by side.
+      shown = v.dom.closest<HTMLElement>("[data-file]")?.dataset.file,
+      file = w.files.find((f) => f.id === (shown ?? w.active));
     if (!file) return false;
     const tree = syntaxTree(v.state);
     const added = headers();

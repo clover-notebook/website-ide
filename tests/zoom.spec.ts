@@ -102,7 +102,7 @@ test("a large zoom uses the small-window layout and can be undone from the palet
   const run = await box(page, ".run");
   expect(run.x + run.width).toBeLessThanOrEqual(1280);
   await page.getByLabel("Command palette", { exact: true }).click();
-  await page.getByPlaceholder("Type a filename or command…").fill("Reset zoom");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("Reset zoom");
   await page.keyboard.press("Enter");
   await expect(page.locator(".menubar")).toBeVisible();
 });

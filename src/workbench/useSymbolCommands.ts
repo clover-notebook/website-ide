@@ -68,6 +68,8 @@ export function useSymbolCommands({
         : definition(file, id, offset, files);
       if (!match)
         return notify(t("No workspace definition found here."), "hint");
+      // After a click elsewhere, going back should lead to the name.
+      editors.current.get(id)?.dispatch({ selection: { anchor: offset } });
       open(match);
     }),
     findReferences: atSymbol(async (file, id, offset) => {

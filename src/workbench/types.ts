@@ -1,10 +1,11 @@
+import type { Go } from "../runtime/debugger/protocol";
 import type { ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { RenamePlan, Target } from "../editor/symbols";
 import type { ImportBatch } from "../imports";
 import type { Language } from "../language";
 import type { RepositoryLink } from "../links/link";
-import type { Doc, Settings, Workspace } from "../model";
+import type { Doc, SetAside, Settings, Workspace } from "../model";
 import type { TutorialKind } from "../tutorial/tutorial";
 import type { Location, Side } from "../ui/Sidebar";
 import type { UserLibrary } from "../userLibraries/library";
@@ -99,6 +100,9 @@ export type Dialog =
   | { type: "import"; batch: ImportBatch }
   | { type: "library-check"; language: Language; header?: string }
   | { type: "deleted-file"; file: Doc }
+  // With a path: only those of this file. `start` is the one to show first.
+  | { type: "commits"; path?: string; start?: string }
+  | { type: "forget-aside"; aside: SetAside }
   // With a library: gets its latest version.
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
@@ -118,8 +122,15 @@ export type Commands = {
   // Shows where everything is.
   startTour: () => void;
   pickFiles: () => void;
+  pickFolder: () => void;
   open: (location: Location, docs?: Doc[]) => void;
   closeTabs: (files: Doc[]) => void;
+  // Shows it next to the active file. Missing where there is no room for two.
+  openBeside?: (file: Doc) => void;
+  // Shows it in the place of one of two files side by side.
+  openOnSide: (file: Doc, side: Doc) => void;
+  // Shows a second file next to the active one, or only the active one again.
+  toggleSides?: () => void;
   // Before the tab with this id, or last when it is null.
   moveTabs: (files: Doc[], before: string | null) => void;
   duplicate: (files: Doc[]) => void;
@@ -151,12 +162,23 @@ export type Commands = {
   searchEditor: (view: EditorView) => boolean;
   renameSymbol: () => void;
   goToDefinition: () => void;
+  // From a source file to its header, or the other way. Missing for a file that
+  // is neither.
+  switchToCounterpart?: () => void;
+  // To where the caret was before the last jump, and forward again.
+  goBack: () => void;
+  goForward: () => void;
   findReferences: () => void;
   codeMap: (unit?: string, offset?: number, edit?: boolean) => void;
   format: () => void;
 
   run: () => void;
   runCurrent: () => void;
+  // Starts the debugger, or does nothing while a program runs.
+  debug: () => void;
+  // Missing unless a program is in it.
+  step?: (go: Go) => void;
+  toggleBreakpoint: () => void;
   stop: () => void;
 
   showDialog: (dialog: Dialog) => void;
@@ -177,4 +199,8 @@ export type Commands = {
   toggleFocus: () => void;
   changeSettings: (patch: Partial<Settings>) => void;
   zoom: (change: ZoomChange) => void;
+  // Both are missing for a file that is not in the last commit of a repository.
+  earlierCommits: (file: Doc) => (() => void) | undefined;
+  // Shows or hides who last changed each line.
+  toggleAuthors: (file: Doc) => (() => void) | undefined;
 };

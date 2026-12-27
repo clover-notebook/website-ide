@@ -45,17 +45,25 @@ export type Workspace = {
   files: Doc[];
   tabs: string[];
   active: string;
+  // The file next to the active one, for two files side by side, and whether it
+  // is the first of the two. Use fileBeside to read it.
+  beside?: { file: string; first?: boolean };
   name: string;
   // Folders to keep even when empty. Those that hold files may be missing here:
   // use allFolders to list every folder.
   folders?: string[];
   // Ids of the files opened last, newest first. Use recentFiles to read them.
   recent?: string[];
+  // The name of the program of the project that Run starts. Missing when it is
+  // the file on show.
+  program?: string;
   // Present once the workspace has been synced with GitHub.
   sync?: SyncState;
   // Present if the workspace is one branch of a repository on GitHub. Such a
   // workspace is saved with commits and is left out of sync.
   repository?: OpenedRepository;
+  // Changes that the user took out of the files to bring them back later.
+  setAside?: SetAside[];
   // Present while it holds code from a link that the user has not trusted yet.
   // Nothing in it runs until then, and it is not synced. The value says which
   // repository the code is from, if any: "owner/name".
@@ -69,6 +77,8 @@ export type OpenedRepository = {
   // "owner/name"
   path: string;
   branch: string;
+  // Missing in workspaces from before Clover needed it.
+  defaultBranch?: string;
   isPrivate: boolean;
   commit: string;
   // Git blob hash of each file, by path.
@@ -79,6 +89,15 @@ export type OpenedRepository = {
   rewritten: Record<string, string>;
   // Files that Clover can't open. They stay as they are on GitHub.
   skipped: string[];
+};
+export type SetAside = {
+  id: string;
+  when: number;
+  // Where the changes were made.
+  branch: string;
+  // Each file as it was in the commit and with the changes. One of the two is
+  // missing for a new or a deleted file.
+  files: { path: string; before?: Uint8Array; after?: Uint8Array }[];
 };
 // What this device and GitHub had in common after the last sync. It is saved with
 // the workspace it describes: a newer or older copy would make a sync mistake old
@@ -181,6 +200,8 @@ export type Settings = ThemeSettings & {
   ligatures: boolean;
   indent: number;
   parameterHelp: ParameterHelp;
+  // What a name is, when the pointer rests on it.
+  hoverInfo: boolean;
   wrap: boolean;
   minimap: boolean;
   minimapLook: MinimapLook;
@@ -219,6 +240,7 @@ export const defaults: Settings = {
   ligatures: false,
   indent: 4,
   parameterHelp: "Hold Ctrl",
+  hoverInfo: true,
   wrap: false,
   minimap: true,
   minimapLook: defaultMinimapLook,

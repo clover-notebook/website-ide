@@ -1,6 +1,7 @@
 import { redo, toggleComment, undo } from "@codemirror/commands";
 import { gotoLine } from "@codemirror/search";
 import {
+  Bug,
   BookOpen,
   Blocks,
   Camera,
@@ -18,9 +19,11 @@ import {
   FolderCog,
   FolderGit2,
   FolderInput,
+  FileInput,
   FolderOpen,
   FolderPlus,
   Folders,
+  GitCommitHorizontal,
   Globe,
   Link,
   ListChecks,
@@ -35,8 +38,11 @@ import {
   Waypoints,
   Workflow,
   X,
+  Columns2,
 } from "lucide-react";
 import { canMap } from "../codeMap/model";
+import { fixHere } from "../editor/quickFixes";
+import { fileBeside } from "../sideBySide";
 import { serialize, type Doc, type Settings, type Workspace } from "../model";
 import type { Runner } from "../runtime/useRunner";
 import { chooseTheme } from "../theme";
@@ -48,8 +54,30 @@ import { isPrintable } from "../print/sections";
 import { isMarkdown, isRunnable } from "../workspace";
 import { ConnectedAs } from "./GitHubAccount";
 import { website } from "./links";
+import type { Program } from "../project/programs";
 import type { Action, Commands, Entry, Menus } from "./types";
 import { plural, t } from "../i18n/translate";
+
+// Chooses what Run starts. Empty if the project lists no programs.
+export function programActions(
+  programs: Program[],
+  chosen: string | undefined,
+  choose: (name?: string) => void,
+): Action[] {
+  if (!programs.length) return [];
+  return [
+    {
+      label: t("Run the open file"),
+      checked: chosen === undefined,
+      do: () => choose(),
+    },
+    ...programs.map(({ name }) => ({
+      label: t("Run {name}", { name }),
+      checked: chosen === name,
+      do: () => choose(name),
+    })),
+  ];
+}
 
 // The menu bar. The command palette offers these actions and paletteActions.
 // View holds only display options that have no button or Settings row.
@@ -59,21 +87,29 @@ export function applicationMenus(
     workspace: w,
     file,
     settings: s,
+    program,
+    chooseProgram,
     runner: r,
     hasOthers,
     hasCode,
     focused,
+    authorsShown,
   }: {
     workspace: Workspace;
     file?: Doc;
+    // What Run starts, which can be another file.
+    program?: Doc;
+    // One entry for each program of the project, if it has any.
+    chooseProgram: Action[];
     settings: Settings;
     runner: Runner;
     hasOthers: boolean;
     hasCode: boolean;
     focused: boolean;
+    authorsShown: boolean;
   },
 ): Menus {
-  const canRun = isRunnable(file);
+  const canRun = isRunnable(program);
   const ordered = file?.executionMode === "top-to-bottom";
   const compact = s.density !== "default";
   const textOnly = s.density === "text";
@@ -114,6 +150,11 @@ export function applicationMenus(
         label: t("Open files…"),
         do: c.pickFiles,
         key: "Ctrl O",
+        icon: <FileInput />,
+      },
+      {
+        label: t("Open folder…"),
+        do: c.pickFolder,
         icon: <FolderOpen />,
       },
       {
@@ -192,11 +233,30 @@ export function applicationMenus(
         disabled: !file,
       },
       {
+        label: t("Switch between source and header"),
+        key: "F4",
+        do: () => c.switchToCounterpart?.(),
+        disabled: !c.switchToCounterpart,
+      },
+      {
+        label: t("Go back"),
+        key: "Ctrl F12",
+        do: c.goBack,
+        disabled: !w.files.length,
+      },
+      {
+        label: t("Go forward"),
+        key: "Ctrl Shift F12",
+        do: c.goForward,
+        disabled: !w.files.length,
+      },
+      {
         label: t("Find references"),
         key: "Shift F12",
         do: () => c.findReferences(),
         disabled: !file,
       },
+      { label: t("Fix problem"), do: c.editAction(fixHere), key: "Ctrl ." },
       {
         label: t("Code map"),
         do: () => c.codeMap(),
@@ -243,6 +303,26 @@ export function applicationMenus(
         keepOpen: true,
         do: () => c.changeSettings({ minimap: !s.minimap }),
       },
+      ...(c.toggleSides
+        ? [
+            {
+              label: t("Two files side by side"),
+              key: "Shift F4",
+              checked: !!fileBeside(w),
+              do: c.toggleSides,
+              disabled: !file,
+            },
+          ]
+        : []),
+      ...(file && c.toggleAuthors(file)
+        ? [
+            {
+              label: t("Who changed each line"),
+              checked: authorsShown,
+              do: c.toggleAuthors(file)!,
+            },
+          ]
+        : []),
       { label: t("Zoom"), zoomRow: true, do: () => {} },
       {
         label: focused ? t("Exit focus view") : t("Focus view"),
@@ -252,6 +332,7 @@ export function applicationMenus(
       },
     ],
     Run: [
+      ...chooseProgram,
       {
         label: file?.cells ? t("Run all cells") : t("Run program"),
         key: "F8",
@@ -284,6 +365,23 @@ export function applicationMenus(
                 ]),
           ]
         : []),
+      ...(file?.cells
+        ? []
+        : [
+            {
+              label: t("Debug program"),
+              icon: <Bug />,
+              key: "Ctrl F8",
+              do: c.debug,
+              disabled: r.busy || !canRun,
+            },
+            {
+              label: t("Add or remove a breakpoint"),
+              key: "F9",
+              do: c.toggleBreakpoint,
+              disabled: !hasCode,
+            },
+          ]),
       {
         label: t("Run with checks"),
         checked: s.runChecks,
@@ -295,27 +393,27 @@ export function applicationMenus(
           ? t("Visualize all cells")
           : t("Visualize execution"),
         icon: <Workflow />,
-        do: () => file && r.run(file, undefined, "visualize"),
+        do: () => program && r.run(program, undefined, "visualize"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Run with coverage"),
-        do: () => file && r.run(file, undefined, "coverage"),
+        do: () => program && r.run(program, undefined, "coverage"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Profile execution"),
-        do: () => file && r.run(file, undefined, "profile"),
+        do: () => program && r.run(program, undefined, "profile"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Build only"),
-        do: () => file && r.run(file, undefined, "check"),
+        do: () => program && r.run(program, undefined, "check"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Export WebAssembly"),
-        do: () => file && r.run(file, undefined, "wasm"),
+        do: () => program && r.run(program, undefined, "wasm"),
         disabled: r.busy || !canRun,
       },
       { label: t("Stop"), key: "Shift F8", do: c.stop, disabled: !r.busy },
@@ -382,6 +480,7 @@ export function paletteActions(c: Commands, s: Settings): Action[] {
     { label: "GitHub", do: c.showRepositories },
     { label: t("Commit"), do: () => c.showSide("Commit") },
     { label: t("Variables"), do: () => c.showSide("Variables") },
+    { label: t("Debugger"), do: () => c.showSide("Debugger") },
     { label: t("TODO Explorer"), do: () => c.showSide("TODO Explorer") },
     { label: t("Libraries"), do: () => c.showSide("Libraries") },
     { label: t("History"), do: () => c.showSide("History") },
@@ -486,7 +585,8 @@ export function workspaceActions(
   return [
     ...newItems(c, ""),
     pasteInto(c, state.canPaste, ""),
-    { label: t("Open files…"), icon: <FolderOpen />, do: c.pickFiles },
+    { label: t("Open files…"), icon: <FileInput />, do: c.pickFiles },
+    { label: t("Open folder…"), icon: <FolderOpen />, do: c.pickFolder },
     ...allFolderItems(c, state),
     {
       label: t("Download workspace ZIP"),
@@ -698,6 +798,13 @@ export function fileActions(
           do: () => c.closeTabs(files),
         },
   ];
+  const { openBeside } = c;
+  if (openBeside && !many)
+    items.push({
+      label: t("Open beside"),
+      icon: <Columns2 />,
+      do: () => openBeside(f),
+    });
   if (explorer && !many) items.push(...newItems(c, dirname(f.name)));
   if (!many)
     items.push({
@@ -722,6 +829,13 @@ export function fileActions(
   if (explorer?.hasFolders) items.push(move(c, { files }));
   if (explorer && !many) items.push(copyPath(c, f.name));
   if (!many) items.push(...copyLink(c.copyLink(undefined, f)));
+  const earlier = many ? undefined : c.earlierCommits(f);
+  if (earlier)
+    items.push({
+      label: t("Earlier commits"),
+      icon: <GitCommitHorizontal />,
+      do: earlier,
+    });
   return [
     ...items,
     {
