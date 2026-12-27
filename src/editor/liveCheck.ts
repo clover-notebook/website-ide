@@ -80,6 +80,11 @@ export function liveCheck(
     const plan = planNotebook(ordered, undefined, [], file.executionMode, {
       language,
     });
+    function placeOf(name: string) {
+      const at = cellIndex(name);
+      const cell = at === undefined ? undefined : ordered[at];
+      return cell ? name.replace(/\d+/, String(cells.indexOf(cell) + 1)) : name;
+    }
     return {
       root: file,
       code: plan.source,
@@ -88,17 +93,17 @@ export function liveCheck(
       alone: false,
       place: (problems) =>
         problems.map((problem) => {
-          const at = cellIndex(problem.file);
-          const cell = at === undefined ? undefined : ordered[at];
-          return cell
-            ? {
-                ...problem,
-                file: problem.file.replace(
-                  /\d+/,
-                  String(cells.indexOf(cell) + 1),
-                ),
-              }
-            : problem;
+          const { suggestions } = problem;
+          return {
+            ...problem,
+            file: placeOf(problem.file),
+            ...(suggestions && {
+              suggestions: suggestions.map((suggestion) => ({
+                ...suggestion,
+                file: placeOf(suggestion.file),
+              })),
+            }),
+          };
         }),
     };
   }

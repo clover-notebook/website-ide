@@ -5,6 +5,8 @@ import { coverageMarks, displayCoverage } from "../editor/coverage";
 import type { CoverageLine } from "../runtime/coverage";
 import { askClang, parameterHints } from "../editor/hints";
 import { inlineMessages } from "../editor/inline";
+import { fixActions, fixHere } from "../editor/quickFixes";
+import type { Fix } from "../fixes/fixes";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Compartment,
@@ -349,6 +351,7 @@ export type EditorProps = {
   problems: Problem[];
   onDefinition: (offset: number) => void;
   onReferences: (offset: number) => void;
+  onFix: (fix: Fix) => void;
   onCodeMenu: (view: EditorView, offset: number, x: number, y: number) => void;
   onChange: (s: string) => void;
   onRun: (advance: boolean) => void;
@@ -452,6 +455,7 @@ export function Editor(p: EditorProps) {
                 keymap.of([
                   { key: "Shift-F10", run: keyboardMenu },
                   { key: "ContextMenu", run: keyboardMenu },
+                  { key: "Mod-.", run: fixHere },
                   {
                     key: "Shift-F12",
                     run: (view) => {
@@ -666,6 +670,7 @@ export function Editor(p: EditorProps) {
           ),
           severity: d.severity === "note" ? "info" : d.severity,
           message: d.hint ? d.hint + "\n" + d.message : d.message,
+          actions: fixActions(d, (fix) => props.current.onFix(fix)),
         };
       });
     v.dispatch(setDiagnostics(v.state, marks));

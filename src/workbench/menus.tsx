@@ -37,6 +37,7 @@ import {
   X,
   Columns2,
 } from "lucide-react";
+import { fixHere } from "../editor/quickFixes";
 import { fileBeside } from "../sideBySide";
 import { serialize, type Doc, type Settings, type Workspace } from "../model";
 import type { Runner } from "../runtime/useRunner";
@@ -231,6 +232,7 @@ export function applicationMenus(
         do: () => c.findReferences(),
         disabled: !file,
       },
+      { label: t("Fix problem"), do: c.editAction(fixHere), key: "Ctrl ." },
       { label: t("Go to line"), do: c.editAction(gotoLine), key: "Ctrl G" },
       {
         label: t("Toggle comment"),

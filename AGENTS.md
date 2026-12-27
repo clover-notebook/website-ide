@@ -79,6 +79,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/workspace.ts`                   | Workspace rules without React: tabs, files, folders, name checks, inserting includes      |
 | `src/project/`                       | Header folders and defines of a project, from its build file or the user                  |
 | `src/references/`                    | What names a renamed or moved file in other files, and the new paths to write there       |
+| `src/fixes/`                         | What one click can do about a problem: the suggestions of Clang and missing headers       |
 | `src/minimap.ts`                     | The minimap's layout and colored words. `src/ui/Minimap.ts` draws them.                   |
 | `src/tutorial/`                      | The two tutorials: a notebook written as one Markdown file, and a C file                  |
 | `src/workbench/news/`                | The updates under "What’s new", one file each in `entries/`, and their window             |
@@ -159,6 +160,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How information on hover works:** `editor/hover.ts` asks Clang what could be written at the start of the name, which is quick and gives exact types. `hoverInfo.ts` combines the answer with what `declarations.ts` reads from the syntax of the file and its headers: the declaration as it was written, and its comment. When they don’t agree on which declaration it is, only Clang’s answer shows.
 
 **How mistakes show while typing:** `useLiveCheck.ts` asks for them after a pause and decides whether those of the last build or these are on show. `editor/liveCheck.ts` picks the program to check: a notebook in the order its cells ran, or for a header a program that includes it. The worker answers with the same warnings as a build. A run always goes first.
+
+**How one-click fixes work:** Clang writes what it would change below its messages (`-fdiagnostics-parseable-fixits`), and `diagnostics` in `notebook.ts` reads it. `fixes/fixes.ts` turns that into changes with a name and adds our own: `headerFor.ts` finds the header for an unknown name. For a new library, add how its names begin there. A fix is only applied where its lines are still as Clang saw them.
 
 **How links that open code work:** everything is after the `#`, so it never reaches a server. `link.ts` reads and makes the links, `useLinks.ts` opens them, and `place.ts` keeps single files in workspaces of their own. Code that isn't ours sets `Workspace.untrusted`, and `run` in `useRunner.ts`, which every way to run something passes, asks first. `official.ts` decides what is ours. Never let a link, a name or anything else that a stranger can write take part in that decision, and treat any doubt as not ours. A copy or another branch of untrusted code is untrusted too.
 

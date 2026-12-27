@@ -31,6 +31,7 @@ export const shortcuts = [
   [msg("Go to definition"), msg("F12 / Ctrl + click")],
   [msg("Rename symbol"), "F2"],
   [msg("Find references"), "Shift + F12"],
+  [msg("Fix problem"), "Ctrl + ."],
   [msg("Code menu"), "Shift + F10"],
   [msg("Go to line"), "Ctrl + G"],
   [msg("Hex viewer · Find / go to offset"), "Ctrl + F / Ctrl + G"],

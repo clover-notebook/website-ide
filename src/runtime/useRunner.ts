@@ -67,6 +67,8 @@ import { chosenProgram } from "../project/programs";
 import { projectOptions } from "../project/projectOptions";
 import type { UserLibrary } from "../userLibraries/library";
 import { librariesFor, trialName, trialProgram } from "../userLibraries/use";
+import { withFixes } from "../fixes/fixes";
+import { loadHeaderNames } from "../fixes/headerFor";
 import { explainMissingHeaders } from "../userLibraries/missing";
 import type { Paste } from "./paste";
 import type { DebugCommand, DebugStart, Stopped } from "./debugger/protocol";
@@ -211,6 +213,8 @@ export function useRunner(
   const show = (p: Panel) => setPanel(p);
   const busy = phase !== "Idle";
   function getCompiler() {
+    // Before the first mistakes arrive.
+    void loadHeaderNames();
     return (compiler.current ??= new Worker(
       new URL("./compiler.worker.ts", import.meta.url),
       { type: "module" },
@@ -362,9 +366,13 @@ export function useRunner(
     return found && explained(place(found), root);
   }
   const explained = (problems: Problem[], root: Doc) =>
-    explainMissingHeaders(
-      explainCells(explainFormats(problems, root, workspace.files)),
-      workspace,
+    withFixes(
+      explainMissingHeaders(
+        explainCells(explainFormats(problems, root, workspace.files)),
+        workspace,
+      ),
+      root,
+      workspace.files,
     );
   async function understand({ language, only, ...program }: Look) {
     if (running.current) throw Error(t("Wait for the current run to finish."));

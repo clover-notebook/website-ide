@@ -1,3 +1,4 @@
+import type { Fix } from "../fixes/fixes";
 import { Profiler } from "./Profiler";
 import { LinkerHelp } from "./LinkerHelp";
 import { Coverage } from "./Coverage";
@@ -213,6 +214,7 @@ type Props = {
   onProblem: (p: Problem) => void;
   // Has the compiler find headers in this folder of the project.
   addHeaderFolder: (folder: string) => void;
+  onFix: (fix: Fix) => void;
   // Whether the project has this file as the program wrote it.
   isKept: (file: WrittenFile) => boolean;
   keepWritten: (files: WrittenFile[]) => void;
@@ -510,6 +512,7 @@ export function Terminal({
   problems,
   onProblem,
   addHeaderFolder,
+  onFix,
   isKept,
   keepWritten,
   notify,
@@ -804,9 +807,21 @@ export function Terminal({
                     {p.message}
                     {p.hint && <span className="format-hint">{p.hint}</span>}
                   </button>
-                  {p.folders && (
+                  {(p.folders || p.fixes) && (
                     <div className="problem-fixes">
-                      {p.folders.slice(0, 4).map((folder) => (
+                      {p.fixes?.map((fix, n) => (
+                        <button
+                          key={n}
+                          className="link"
+                          onClick={() => {
+                            onProblem(p);
+                            onFix(fix);
+                          }}
+                        >
+                          {fix.label}
+                        </button>
+                      ))}
+                      {p.folders?.slice(0, 4).map((folder) => (
                         <button
                           key={folder}
                           className="link"

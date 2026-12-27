@@ -1,4 +1,10 @@
 import { resolvePath } from "./paths.ts";
+import type { Fix } from "./fixes/fixes.ts";
+import {
+  lineCounter,
+  readSuggestion,
+  type Suggestion,
+} from "./fixes/suggestions.ts";
 import type { Language } from "./language.ts";
 import { staleCell, type Cell, type Doc, type ExecutionMode } from "./model.ts";
 import { t } from "./i18n/translate.ts";
@@ -169,15 +175,38 @@ export type Problem = {
   hint?: string;
   // Folders of the project where a missing header is.
   folders?: string[];
+  // What Clang would change, and what the interface offers of it.
+  suggestions?: Suggestion[];
+  fixes?: Fix[];
 };
-export function diagnostics(raw: string) {
+/** `code` is the program, whose #line directives say where a cell starts. */
+export function diagnostics(raw: string, code = "") {
   const text = raw
     .replace(/\x1b\[[\d;]*m/g, "")
     .split(/\r?\n/)
-    .filter((s) => s.trim() && !/^\s*(>|done\.?$)/.test(s))
-    .join("\n");
+    .filter((s) => s.trim() && !/^\s*(>|done\.?$)/.test(s));
+  const shown: string[] = [];
   const problems: Problem[] = [];
-  for (const s of text.split("\n")) {
+  let place: ReturnType<typeof lineCounter> | undefined;
+  for (const s of text) {
+    const suggestion = readSuggestion(s);
+    if (suggestion) {
+      const problem = problems.at(-1);
+      if (!problem) continue;
+      const { file, edit } = suggestion;
+      if (cellIndex(file) !== undefined) {
+        place ??= lineCounter(code);
+        edit.line = place(edit.line);
+        edit.endLine = place(edit.endLine);
+      }
+      problem.suggestions ??= [{ file, edits: [] }];
+      const [known] = problem.suggestions;
+      // A change in two files at once is not offered.
+      if (known?.file === file) known.edits.push(edit);
+      else problem.suggestions = [];
+      continue;
+    }
+    shown.push(s);
     const match = s.match(
       /^(.+?):(\d+):(\d+): (?:fatal )?(error|warning|note): (.*)$/,
     );
@@ -199,7 +228,7 @@ export function diagnostics(raw: string) {
         message: s,
       });
   }
-  return { text, problems };
+  return { text: shown.join("\n"), problems };
 }
 
 const outsideOfMain =
