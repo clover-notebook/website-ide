@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { newDoc, type Workspace } from "../src/model.ts";
 import { changePrograms, changeProject } from "../src/project/changeProject.ts";
 import { readProjectFile } from "../src/project/projectFile.ts";
+import { applyUpdates, pathUpdates } from "../src/references/update.ts";
 import {
   chosenProgram,
   programName,
@@ -105,4 +106,26 @@ test("names a new program after its file", () => {
     programName("bench.c", [{ name: "bench", main: "a.c", args: "" }]),
     "bench-2",
   );
+});
+
+test("a renamed main file or input stays part of its program", () => {
+  const w = workspace({
+    "clover-project.json": `{"programs": [{"name": "a", "main": "src/main.c", "input": "data/in.txt"}]}`,
+    "src/main.c": main,
+    "data/in.txt": "1",
+  });
+  for (const [from, to] of [
+    ["src/main.c", "src/start.c"],
+    ["data/in.txt", "data/level.txt"],
+  ]) {
+    const moved = {
+      ...w,
+      files: w.files.map((doc) =>
+        doc.name === from ? { ...doc, name: to } : doc,
+      ),
+    };
+    const next = applyUpdates(moved, pathUpdates(w, moved));
+    const [program] = programsOf(next.files);
+    assert.ok([program.main, program.input].includes(to));
+  }
 });

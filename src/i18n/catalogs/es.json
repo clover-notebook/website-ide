@@ -1085,6 +1085,7 @@
   "Linked list in one direction": "Lista enlazada en una dirección",
   "Linker help": "Ayuda del enlazador",
   "Liquid glass menus": "Menús de vidrio líquido",
+  "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.": "Añade varios programas, como tu aplicación y sus pruebas, en <b>Ajustes del proyecto</b>, en el menú Ejecutar. Luego elige junto a Ejecutar cuál se inicia.",
   "Listing": "Listado",
   "Little endian": "Little-endian",
   "Ln {line}, Col {column}": "Lín. {line}, col. {column}",

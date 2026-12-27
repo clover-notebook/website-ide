@@ -724,10 +724,16 @@ function Workbench({
     options: BuildOptions,
     programs: Program[],
   ): Workspace {
-    const first = !programsOf(old.files).length && programs[0]?.name;
     const next = changePrograms(changeProject(old, program, options), programs);
     // Who lists the first programs wants to run them.
-    return first ? { ...next, program: first } : next;
+    if (!programsOf(old.files).length && programs.length)
+      return { ...next, program: programs[0].name };
+    const before = chosenProgram(old);
+    if (!before || programs.some(({ name }) => name === before.name))
+      return next;
+    // The chosen one has another name now, or is gone.
+    const renamed = programs.find(({ main }) => main === before.main);
+    return { ...next, program: renamed?.name };
   }
   const run = () => target && r.run(target);
   const runCurrent = () => {

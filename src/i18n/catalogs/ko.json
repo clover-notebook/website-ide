@@ -1042,6 +1042,7 @@
   "Linked list in one direction": "단방향 연결 리스트",
   "Linker help": "링커 도움말",
   "Liquid glass menus": "리퀴드 글래스 메뉴",
+  "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.": "실행 메뉴의 <b>프로젝트 설정</b>에 앱과 테스트처럼 여러 프로그램을 등록하세요. 그런 다음 실행 옆에서 시작할 프로그램을 고르세요.",
   "Listing": "리스팅",
   "Little endian": "리틀 엔디언",
   "Ln {line}, Col {column}": "{line}줄, {column}열",

@@ -1042,6 +1042,7 @@
   "Linked list in one direction": "単方向の連結リスト",
   "Linker help": "リンカーのヘルプ",
   "Liquid glass menus": "リキッドグラスのメニュー",
+  "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.": "実行メニューの<b>プロジェクト設定</b>に、アプリやテストなど複数のプログラムを登録します。その後、実行の横でどれを開始するか選びます。",
   "Listing": "リスト用紙",
   "Little endian": "リトルエンディアン",
   "Ln {line}, Col {column}": "{line} 行、{column} 列",
