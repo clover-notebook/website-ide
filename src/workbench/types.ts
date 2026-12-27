@@ -161,6 +161,9 @@ export type Commands = {
   searchEditor: (view: EditorView) => boolean;
   renameSymbol: () => void;
   goToDefinition: () => void;
+  // To where the caret was before the last jump, and forward again.
+  goBack: () => void;
+  goForward: () => void;
   findReferences: () => void;
   format: () => void;
 
