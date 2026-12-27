@@ -4,28 +4,30 @@ import {
   ChevronRight,
   ExternalLink,
   FolderGit2,
-  LoaderCircle,
+  GitCommitHorizontal,
+  GitPullRequest,
+  PackageMinus,
+  PackagePlus,
   RefreshCw,
+  Trash2,
+  Undo2,
 } from "lucide-react";
 import type { Change } from "../repositories/commit";
 import type { PullReport } from "../repositories/pull";
+import { shortDate } from "../editor/authors";
+import type { SetAside } from "../model";
 import { basename, dirname } from "../paths";
-import { FileIcon } from "../ui/common";
+import { pullRequestPage } from "../repositories/log";
+import { FileIcon, IconButton } from "../ui/common";
 import { Fold } from "../ui/Fold";
 import { Rearrange } from "../ui/Rearrange";
 import { BranchButton, BranchList } from "./BranchList";
+import { ChangeKind } from "./ChangeKind";
 import { Opening } from "./Opening";
 import "./repository.css";
 import type { Dialog } from "./types";
 import type { RepositoryState } from "./useRepository";
-import { msg, plural, t } from "../i18n/translate";
-
-const marks: Record<Change["kind"], string> = {
-  added: "A",
-  changed: "M",
-  deleted: "D",
-  renamed: "R",
-};
+import { plural, t } from "../i18n/translate";
 
 export function CommitPanel({
   repository: r,
@@ -61,6 +63,7 @@ export function CommitPanel({
         </button>
       </div>
     );
+  const pullRequest = pullRequestPage(opened);
   const files = plural(changes.length, "{count} file", "{count} files");
   return (
     <div className="side-body commit-panel">
@@ -98,6 +101,26 @@ export function CommitPanel({
             <RefreshCw className={r.busy === "getting" ? "spin" : undefined} />
             {r.busy === "getting" ? t("Getting changes…") : t("Get changes")}
           </button>
+        </div>
+        <div className="commit-more">
+          <button onClick={() => showDialog({ type: "commits" })}>
+            <GitCommitHorizontal />
+            {t("Earlier commits")}
+          </button>
+          {pullRequest && (
+            <a
+              href={pullRequest}
+              target="_blank"
+              rel="noreferrer"
+              title={t("Ask on GitHub to bring {branch} into the main branch", {
+                branch: opened.branch,
+              })}
+            >
+              <GitPullRequest />
+              {t("Open pull request")}
+              <ExternalLink />
+            </a>
+          )}
         </div>
         <Fold open={showBranches} className="branch-list">
           <BranchList
@@ -220,6 +243,21 @@ export function CommitPanel({
           {t("This repository is public. Anyone can read what you commit.")}
         </p>
       )}
+      {changes.length > 0 && (
+        <div className="commit-heading">
+          <h3>{t("Changes")}</h3>
+          <button
+            disabled={!!r.busy || r.conflicts.length > 0}
+            title={t(
+              "Take these changes out of your files and keep them for later",
+            )}
+            onClick={() => void r.uncommitted.setAside()}
+          >
+            <PackageMinus />
+            {r.busy === "aside" ? t("Setting aside…") : t("Set aside")}
+          </button>
+        </div>
+      )}
       {changes.length ? (
         <div role="list" aria-label={t("Changed files")}>
           <Rearrange
@@ -240,18 +278,15 @@ export function CommitPanel({
                     <FileIcon name={path} />
                     <span>{basename(path)}</span>
                     <small>{dirname(path)}</small>
-                    <b
-                      data-kind={kind}
-                      aria-label={t(kinds[kind])}
-                      title={t(kinds[kind])}
-                    >
-                      {loading === path ? (
-                        <LoaderCircle className="spin" />
-                      ) : (
-                        marks[kind]
-                      )}
-                    </b>
+                    <ChangeKind kind={kind} loading={loading === path} />
                   </button>
+                  <IconButton
+                    label={t("Undo these changes")}
+                    disabled={!!r.busy}
+                    onClick={() => void r.uncommitted.undo(change)}
+                  >
+                    <Undo2 />
+                  </IconButton>
                 </div>
               );
             })}
@@ -259,6 +294,14 @@ export function CommitPanel({
         </div>
       ) : (
         <p>{t("No changes since the last commit.")}</p>
+      )}
+      {r.current.setAside && (
+        <Aside
+          list={r.current.setAside}
+          blocked={!!r.busy || r.conflicts.length > 0}
+          bringBack={(aside) => void r.uncommitted.bringBack(aside)}
+          remove={(aside) => showDialog({ type: "forget-aside", aside })}
+        />
       )}
       {opened.skipped.length > 0 && (
         <>
@@ -292,13 +335,6 @@ export function CommitPanel({
   );
 }
 
-const kinds: Record<Change["kind"], string> = {
-  added: msg("added"),
-  changed: msg("changed"),
-  deleted: msg("deleted"),
-  renamed: msg("renamed"),
-};
-
 // What the user should know after getting changes, besides conflicts.
 function Report({ report }: { report: PullReport }) {
   const lines = [
@@ -327,5 +363,52 @@ function Report({ report }: { report: PullReport }) {
         <li key={line}>{line}</li>
       ))}
     </ul>
+  );
+}
+
+// Changes that wait outside the files.
+function Aside({
+  list,
+  blocked,
+  bringBack,
+  remove,
+}: {
+  list: SetAside[];
+  blocked: boolean;
+  bringBack: (aside: SetAside) => void;
+  remove: (aside: SetAside) => void;
+}) {
+  return (
+    <>
+      <div className="commit-heading">
+        <h3>{t("Set aside||what is set aside")}</h3>
+      </div>
+      <div role="list" aria-label={t("Changes set aside")}>
+        {list.map((aside) => {
+          const { id, when, branch, files } = aside;
+          const names = files.map(({ path }) => path);
+          return (
+            <div role="listitem" key={id} className="commit-aside">
+              <span title={names.join("\n")}>
+                <b>{names.map(basename).join(", ")}</b>
+                <small>
+                  <bdi>{shortDate(when)}</bdi> · <bdi>{branch}</bdi>
+                </small>
+              </span>
+              <IconButton
+                label={t("Bring back")}
+                disabled={blocked}
+                onClick={() => bringBack(aside)}
+              >
+                <PackagePlus />
+              </IconButton>
+              <IconButton label={t("Delete")} onClick={() => remove(aside)}>
+                <Trash2 />
+              </IconButton>
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }

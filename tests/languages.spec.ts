@@ -100,6 +100,53 @@ test("Arabic turns the interface around but not the code", async ({ page }) => {
     .toBeLessThan(4);
 });
 
+test("the translated map legend fits beside or below the controls on a phone", async ({
+  page,
+}) => {
+  await page.goto("./?lang=ru");
+  await page.locator(".file-name", { hasText: "main.c" }).click();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.locator(".open-code-map").click();
+  const legend = page.locator(".map-legend");
+  await expect(legend).toContainText("Использует");
+  await expect(legend).toBeInViewport({ ratio: 1 });
+});
+
+test("Arabic keeps function names, connections and generated source in code order", async ({
+  page,
+}) => {
+  await page.goto("./?lang=ar");
+  await expect(root(page)).toHaveAttribute("dir", "rtl");
+  const source =
+    "int twice(int x) { return x * 2; }\nint main(void) { return twice(21); }\n";
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "twice.c",
+    mimeType: "text/plain",
+    buffer: Buffer.from(source),
+  });
+  await expect(page.locator(".tab.current")).toContainText("twice.c");
+  await page.getByRole("button", { name: "خريطة الكود", exact: true }).click();
+  await expect(page.locator(".map-stage")).toHaveCSS("direction", "ltr");
+  await page
+    .getByRole("button", { name: "المحرر البصري", exact: true })
+    .click();
+  await expect(page.locator(".visual-stage")).toHaveCSS("direction", "ltr");
+  const palette = page.getByRole("complementary", { name: "لوحة الكتل" });
+  await expect(palette.getByText("twice()", { exact: true })).toHaveCSS(
+    "direction",
+    "ltr",
+  );
+  const board = page.getByRole("combobox", { name: "مساحة العمل الحالية" });
+  // An isolated name keeps the parentheses on the right, even in a path.
+  await expect(board.locator("option:checked")).toContainText(
+    "\u2068main()\u2069",
+  );
+  await page.getByRole("button", { name: "مراجعة الكود" }).click();
+  const generated = page.getByLabel("المصدر المُنشأ");
+  await expect(generated).toHaveCSS("direction", "ltr");
+  await expect.poll(() => generated.textContent()).toBe(source);
+});
+
 // Replaces every French text with its English text in ⟦marks⟧. Whatever has no
 // marks on the page was written without t(), so it can't be translated.
 async function markTranslations(page: Page) {
@@ -136,7 +183,8 @@ const withoutMarks = (page: Page) =>
         if (sign === "⟦") depth++;
         else if (sign === "⟧") depth--;
         else outside += depth ? " " : sign;
-      if (outside.trim() === "sum / n, a[i]…") return;
+      // Examples of what to type, in C.
+      if (["sum / n, a[i]…", "list->size * 2"].includes(outside.trim())) return;
       const words =
         outside.replace(/\w+\.ccnb/g, "").match(/\p{L}{3,}/gu) ?? [];
       if (words.some((word) => !names.has(word)) && !element.closest(own))

@@ -3,6 +3,13 @@
 import { BrandMark } from "./ui/Brand";
 import { ImportPreview } from "./ui/ImportPreview";
 import { Variables } from "./ui/Variables";
+import { DebuggerPanel } from "./ui/Debugger";
+import { DebugBar } from "./workbench/DebugBar";
+import {
+  useBreakpoints,
+  useDebugger,
+  type Mark,
+} from "./workbench/useDebugger";
 import { listenForHints } from "./editor/hints";
 import "./ui/focus.css";
 import {
@@ -24,7 +31,6 @@ import {
   isC23,
   newDoc,
   unique,
-  type Cell,
   type Doc,
   type Kind,
   type Settings,
@@ -34,7 +40,13 @@ import { Notice } from "./workbench/Notice";
 import { viewOf } from "./ui/childWindow";
 import { rememberLook } from "./loading/look";
 import { motionScale } from "./motionSpeed";
-import { languageOf, workspaceLanguage, type Language } from "./language";
+import {
+  isHeader,
+  isCodeFile,
+  languageOf,
+  workspaceLanguage,
+  type Language,
+} from "./language";
 import { cellIndex, type Problem } from "./notebook";
 import { err } from "./runtime/protocol";
 import { useRunner, type WantedRun } from "./runtime/useRunner";
@@ -46,6 +58,8 @@ import type { Account } from "./sync/github";
 import { chooseTheme } from "./theme";
 import { themes } from "./themes";
 import { codeActions } from "./ui/codeMenu";
+import "./ui/codeMap/map.css";
+import { fixesFor } from "./workbench/fixes";
 import { rem } from "./ui/scale";
 import { FileIcon, IconButton, TextOnly } from "./ui/common";
 import { Editor, type EditorProps } from "./ui/Editor";
@@ -82,9 +96,12 @@ import {
   ShortcutsDialog,
   WorkspacesDialog,
 } from "./workbench/dialogs";
+import { isKept } from "./keepFiles";
+import { pickFolder } from "./ui/pickFolder";
 import { Menu, useMenu } from "./workbench/Menu";
 import {
   applicationMenus,
+  programActions,
   exportActions,
   fileActions,
   folderActions,
@@ -95,13 +112,19 @@ import {
   workspaceActions,
 } from "./workbench/menus";
 import { CommitPanel } from "./workbench/CommitPanel";
+import { CommitsDialog } from "./workbench/CommitsDialog";
+import { ForgetAsideDialog } from "./workbench/ForgetAsideDialog";
+import { committedPath, useAuthors } from "./workbench/useAuthors";
+import { takeVersion, versionProblem } from "./repositories/undo";
 import { AddKeyDialog } from "./workbench/AddKeyDialog";
 import { AccountPicture } from "./workbench/GitHubAccount";
 import { GitHubPanel } from "./workbench/GitHubPanel";
 import { basename } from "./paths";
 import { useLiveCheck } from "./runtime/useLiveCheck";
 import { ProjectDialog } from "./workbench/ProjectDialog";
-import { changeProject } from "./project/changeProject";
+import { changePrograms, changeProject } from "./project/changeProject";
+import type { BuildOptions } from "./project/buildOptions";
+import { chosenProgram, programsOf, type Program } from "./project/programs";
 import { projectOptions } from "./project/projectOptions";
 import { NewBranchDialog } from "./workbench/NewBranchDialog";
 import { NewRepositoryDialog } from "./workbench/NewRepositoryDialog";
@@ -129,6 +152,10 @@ import {
 } from "./workbench/types";
 import { loadTutorial } from "./tutorial/load";
 import { tutorialNames } from "./tutorial/tutorial";
+import { SideBySide } from "./workbench/SideBySide";
+import { counterpart } from "./counterpart";
+import { closeSide, fileBeside, openBeside, toggleSides } from "./sideBySide";
+import { useReplaceText } from "./workbench/useReplaceText";
 import { useAutosave } from "./workbench/useAutosave";
 import { useConnection, type ConnectionState } from "./workbench/useConnection";
 import { useEditorNavigation } from "./workbench/useEditorNavigation";
@@ -196,6 +223,7 @@ import {
   isMarkdown,
   isRunnable,
   moveTabs,
+  openTabs,
   prependLine,
   patchDoc,
   sameSource,
@@ -220,10 +248,14 @@ type Arrival = {
   side?: Side;
   // It is not in storage, and need not be until the user changes it.
   temporary?: boolean;
+  // What to say once it is there.
+  notice?: string;
 };
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
+const noMarks: Mark[] = [];
 
 export default function App({
   initial,
@@ -290,7 +322,11 @@ function Workbench({
   space,
   terminalWindow,
   switched,
-  arrival: { side: startSide = "Explorer", temporary = false } = {},
+  arrival: {
+    side: startSide = "Explorer",
+    temporary = false,
+    notice: greeting,
+  } = {},
   openedLink,
   activate,
 }: {
@@ -318,6 +354,16 @@ function Workbench({
   useZoom(s.zoom);
   const narrow = useNarrow();
   const file = w.files.find((f) => f.id === w.active);
+  // A narrow screen has room for one.
+  const beside = narrow ? undefined : fileBeside(w);
+  const shownFiles =
+    file && beside
+      ? w.beside!.first
+        ? [beside, file]
+        : [file, beside]
+      : file
+        ? [file]
+        : [];
   const liveWorkspace = useRef(w);
   liveWorkspace.current = w;
   const headerDocs = useHeaderDocs(userLibraries.list);
@@ -353,7 +399,7 @@ function Workbench({
     s.zoom,
     s.density !== "default",
   );
-  const { notice, notify, dismissNotice } = useNotice();
+  const { notice, notify, dismissNotice } = useNotice(greeting);
   useLanguage(s.language, () =>
     notify(
       t(
@@ -366,8 +412,11 @@ function Workbench({
   const sidebarRef = useRef<HTMLElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const addCell = useRef<(kind: Kind) => void>(() => {});
+  const unusedAdd = useRef<(kind: Kind) => void>(() => {});
+  const unusedReveal = useRef<(id: string) => void>(() => {});
   const tree = useFileTree(w);
   const selection = useFileSelection(w, tree.rows);
+  const breakpoints = useBreakpoints(w.files);
   const r = useRunner(
     w,
     setWorkspace,
@@ -375,6 +424,7 @@ function Workbench({
     notify,
     userLibraries.list,
     (wanted) => showDialog({ type: "trust", run: wanted }),
+    breakpoints.start,
   );
   // Continues with what the user wanted to run, once they trust the code.
   const wantedRun = useRef<WantedRun>(undefined);
@@ -436,7 +486,8 @@ function Workbench({
     closeMenu();
   };
 
-  const fileViews = useFileViews(file);
+  const fileViews = useFileViews(shownFiles);
+  const View = file && fileViews.of(file).View;
   // Assigned below, because showing changes needs the navigation first.
   const hideChanges = useRef<(opened: Doc) => void>(() => {});
   const navigation = useEditorNavigation({
@@ -467,6 +518,19 @@ function Workbench({
     showDialog,
     notify,
   });
+  const textReplacement = useReplaceText({ workspace: w, history, notify });
+  // The breakpoint whose condition is being written, as "id:line".
+  const [condition, setCondition] = useState<string>();
+  const debug = useDebugger({
+    kept: breakpoints,
+    runner: r,
+    workspace: w,
+    file,
+    notify,
+    // On a narrow screen it would cover the code.
+    show: () => !narrow && setSide("Debugger"),
+    openFile: (doc) => open({ doc }),
+  });
   const fileCommands = useFileCommands({
     workspace: w,
     setWorkspace,
@@ -486,8 +550,9 @@ function Workbench({
     project: Project,
     {
       side,
+      notice,
       workspace = project.workspace,
-    }: { side?: Side; workspace?: Workspace } = {},
+    }: { side?: Side; notice?: string; workspace?: Workspace } = {},
   ) {
     if (r.busy)
       return notify(t("Finish or stop the current run first."), "hint");
@@ -501,7 +566,7 @@ function Workbench({
           ...others.filter((p) => p !== project),
         ],
       },
-      { side },
+      { side, notice },
     );
   }
   const repository = useRepository({
@@ -511,6 +576,7 @@ function Workbench({
     others,
     busy: r.busy,
     setWorkspace: history.because({ kind: "received" }),
+    changeFiles: (kind) => history.because({ kind }),
     addOther(project) {
       sync.restart();
       setOthers((old) => [...(old ?? noProjects), project]);
@@ -553,7 +619,7 @@ function Workbench({
   const fileChanges = useFileChanges({
     repository,
     workspace: w,
-    file,
+    shown: shownFiles,
     running: !!r.busy,
     editors,
     open(doc) {
@@ -561,6 +627,14 @@ function Workbench({
       fileViews.showText(doc);
     },
     showDeleted: (file) => showDialog({ type: "deleted-file", file }),
+    notify,
+  });
+  const lineAuthors = useAuthors({
+    repository,
+    open(doc) {
+      open({ doc });
+      fileViews.showText(doc);
+    },
     notify,
   });
   hideChanges.current = fileChanges.leaveNotebook;
@@ -581,20 +655,21 @@ function Workbench({
       notify(t("Removed {name} from Clover", { name: workspace.name }));
     } else notify(t("This workspace just changed. Try again."), "hint");
   }
-  const { importFiles, applyImport } = useImports({
-    workspace: w,
-    liveWorkspace,
-    others,
-    history,
-    busy: r.busy,
-    clearProblems: r.clearProblems,
-    switchTo,
-    dialogOpen: !!dialog,
-    showDialog,
-    closeDialog: close,
-    hideOverlay,
-    notify,
-  });
+  const { importFiles, openFolder, drop, keepWritten, applyImport } =
+    useImports({
+      workspace: w,
+      liveWorkspace,
+      others,
+      history,
+      busy: r.busy,
+      clearProblems: r.clearProblems,
+      switchTo,
+      dialogOpen: !!dialog,
+      showDialog,
+      closeDialog: close,
+      hideOverlay,
+      notify,
+    });
 
   const [focused, setFocused] = useState(false);
   const touring = dialog?.type === "tour";
@@ -602,7 +677,8 @@ function Workbench({
   // tour shows.
   useLayoutEffect(() => {
     setFocused(false);
-  }, [w.active, r.busy, side, r.panel, touring]);
+    // Going to the other of two files side by side opens nothing.
+  }, [shownFiles.map(({ id }) => id).join(), r.busy, side, r.panel, touring]);
   function toggleFocus() {
     // Which editors are visible depends on the new layout.
     relayout(() => setFocused(!focused));
@@ -630,9 +706,6 @@ function Workbench({
       r.clearProblems();
   }
   const update = (f: Doc) => patchFile(f.id, () => f);
-  function changeCells(next: Cell[]) {
-    if (file) update(withCells(file, next));
-  }
   function onProblem(p: Problem) {
     if (!p.file) {
       r.show("Terminal");
@@ -652,6 +725,7 @@ function Workbench({
     });
   }
   const shownProblems = useLiveCheck(w, file, s, r);
+  const applyFix = fixesFor(w, patchFile, notify);
   // The program whose project settings are on show.
   const program =
     (isRunnable(file) ? file : w.files.find((f) => isRunnable(f)))?.name ?? "";
@@ -678,14 +752,41 @@ function Workbench({
     },
     showDialog,
     openWorkspace: (workspace) => switchTo({ workspace, versions: [] }),
-    onDone: (created) => {
+    onDone: (created, visual) => {
       close();
       hideOverlay();
-      if (created && !s.setUp && isRunnable(created))
-        showDialog({ type: "setup", language: languageOf(created) });
+      if (!created) return;
+      if (!s.setUp && isRunnable(created))
+        showDialog({
+          type: "setup",
+          language: languageOf(created),
+          visualFile: visual ? created.id : undefined,
+        });
+      else if (visual)
+        showDialog({ type: "code-map", unit: created.id, edit: true });
     },
   });
-  const run = () => file && r.run(file);
+  // What Run starts: the program that the user chose, or the file on show. A
+  // notebook always runs itself.
+  const chosen = chosenProgram(w);
+  const target = file?.cells ? file : (chosen?.doc ?? file);
+  function saveProject(
+    old: Workspace,
+    options: BuildOptions,
+    programs: Program[],
+  ): Workspace {
+    const next = changePrograms(changeProject(old, program, options), programs);
+    // Who lists the first programs wants to run them.
+    if (!programsOf(old.files).length && programs.length)
+      return { ...next, program: programs[0].name };
+    const before = chosenProgram(old);
+    if (!before || programs.some(({ name }) => name === before.name))
+      return next;
+    // The chosen one has another name now, or is gone.
+    const renamed = programs.find(({ main }) => main === before.main);
+    return { ...next, program: renamed?.name };
+  }
+  const run = () => target && r.run(target);
   const runCurrent = () => {
     if (!file?.cells) return run();
     r.run(
@@ -825,8 +926,25 @@ function Workbench({
     renameFolder: naming.renameFolder,
     setAllFolders: tree.setAllFolders,
     pickFiles: () => filePicker.current?.click(),
+    pickFolder: () => pickFolder((files) => void openFolder(files)),
     open,
     closeTabs: (files) => setWorkspace((old) => closeTabs(old, files)),
+    openBeside: narrow
+      ? undefined
+      : (doc) => {
+          if (openBeside(w, doc) === w)
+            return notify(t("Open another file first."), "hint");
+          open({ doc }, [doc], (old) => openBeside(old, doc));
+        },
+    openOnSide: (doc, side) =>
+      open({ doc }, [doc], (old) => openTabs(openTabs(old, side), doc)),
+    toggleSides: narrow
+      ? undefined
+      : () => {
+          if (file && toggleSides(w) === w)
+            return notify(t("Open another file first."), "hint");
+          setWorkspace(toggleSides);
+        },
     moveTabs: (files, before) =>
       setWorkspace((old) => moveTabs(old, files, before)),
     editAction: (run) => () => {
@@ -838,10 +956,46 @@ function Workbench({
     searchEditor,
     renameSymbol: () => symbols.renameSymbol(),
     goToDefinition: () => symbols.goToDefinition(),
+    switchToCounterpart:
+      file && !file.cells && isCodeFile(file.name)
+        ? () => {
+            const other = counterpart(file, w.files);
+            if (other) return open({ doc: other });
+            notify(
+              isHeader(file.name)
+                ? t("No source file here has the name of this header.")
+                : t("No header here has the name of this file."),
+              "hint",
+            );
+          }
+        : undefined,
+    goBack() {
+      if (!navigation.goAlong("back"))
+        notify(t("There is no earlier place to go back to."), "hint");
+    },
+    goForward() {
+      if (!navigation.goAlong("forward"))
+        notify(t("There is no later place to go to."), "hint");
+    },
     findReferences: () => symbols.findReferences(),
+    codeMap: (unit = currentId(), offset, edit = false) =>
+      showDialog({ type: "code-map", unit, offset, edit }),
     format: () => void format(),
     run,
     runCurrent,
+    debug: () => {
+      if (target && !r.busy && isRunnable(target))
+        r.run(target, undefined, "debug");
+    },
+    step: debug.active ? debug.go : undefined,
+    toggleBreakpoint() {
+      const view = file && editors.current.get(file.id);
+      if (view && isCodeFile(file.name))
+        debug.toggle(
+          file.id,
+          view.state.doc.lineAt(view.state.selection.main.head).number,
+        );
+    },
     stop: () => r.stop(),
     showDialog,
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
@@ -885,17 +1039,32 @@ function Workbench({
       changeSettings({ zoom });
       notify(t("Zoom {zoom}%", { zoom }));
     },
+    earlierCommits(doc) {
+      const path = committedPath(repository, doc);
+      return path === undefined
+        ? undefined
+        : () => showDialog({ type: "commits", path });
+    },
+    toggleAuthors: lineAuthors.toggle,
   };
+  const chooseProgram = programActions(
+    file?.cells ? [] : programsOf(w.files),
+    chosen?.name,
+    (name) => setWorkspace((old) => ({ ...old, program: name })),
+  );
   const menus = applicationMenus(commands, {
     workspace: w,
     file,
     settings: s,
+    program: target,
+    chooseProgram,
     runner: r,
     hasOthers: others.length > 0,
     hasCode: file?.cells
       ? file.cells.some((c) => c.kind !== "markdown")
-      : !!file && !fileViews.View,
+      : !!file && !View,
     focused,
+    authorsShown: lineAuthors.isShown(file),
   });
   const folders = allFolders(w);
   const explorerState = {
@@ -963,27 +1132,32 @@ function Workbench({
     },
   });
 
-  // Only point at source that still matches the recorded run.
-  const recorded = r.visualization?.file;
-  const highlighted =
-    r.panel === "Visualizer" && recorded && file && sameSource(recorded, file)
-      ? r.visualization?.steps[r.stepIndex]
-      : undefined;
-  function editor(i = -1): EditorProps {
-    const f = file!,
-      c = f.cells?.[i],
+  function editor(f: Doc, i = -1): EditorProps {
+    // Any C or C++ file, also a header with functions in it.
+    const canStop = !f.cells && isCodeFile(f.name);
+    // Only point at source that still matches the recorded run.
+    const recorded = r.visualization?.file;
+    const highlighted =
+      r.panel === "Visualizer" && recorded && sameSource(recorded, f)
+        ? r.visualization?.steps[r.stepIndex]
+        : undefined;
+    const c = f.cells?.[i],
       id = c?.id ?? f.id;
     return {
       identity: id,
       onDefinition: (offset) => symbols.goToDefinition(id, offset),
       onReferences: (offset) => symbols.findReferences(id, offset),
+      onFix: applyFix,
       onCodeMenu: (view, offset, x, y) => {
         const items = codeActions(view, offset, {
           rename: () => symbols.renameSymbol(id, offset),
           definition: () => symbols.goToDefinition(id, offset),
           references: () => symbols.findReferences(id, offset),
+          codeMap: () => commands.codeMap(id, offset),
+          editVisually: () => commands.codeMap(id, offset, true),
           find: () => searchEditor(view),
           format: () => format(id),
+          authors: lineAuthors.toggle(f),
           busy: r.busy,
           symbol: onSymbol(c?.source ?? f.source, offset),
           notify,
@@ -994,9 +1168,50 @@ function Workbench({
         r.panel === "Coverage" && r.coverage?.file.id === f.id
           ? r.coverage.lines.filter((l) => l.cell === i)
           : undefined,
-      playbackLine: highlighted?.cell === i ? highlighted.line : undefined,
-      before: c ? undefined : fileChanges.shown?.before,
+      playbackLine:
+        (c ? undefined : debug.lineIn(f.id)) ??
+        (highlighted?.cell === i ? highlighted.line : undefined),
+      valueOf: c ? undefined : (name) => debug.valueOf(f.id, name),
+      breakpoints: canStop ? (debug.marks[f.id] ?? noMarks) : undefined,
+      onBreakpoint: (line) => debug.toggle(f.id, line),
+      onMoveBreakpoints: (marks) => debug.change(f.id, marks),
+      onBreakpointMenu: (line, x, y) => {
+        const mark = debug.marks[f.id]?.find((mark) => mark.line === line);
+        openMenu(
+          "breakpoint",
+          [
+            {
+              label: mark ? t("Remove breakpoint") : t("Add breakpoint"),
+              key: "F9",
+              do: () => debug.toggle(f.id, line),
+            },
+            {
+              label: mark?.condition
+                ? t("Change the condition…")
+                : t("Stop only if…"),
+              do: () => {
+                if (!mark) debug.toggle(f.id, line);
+                setCondition(`${f.id}:${line}`);
+                setSide("Debugger");
+              },
+            },
+          ],
+          x,
+          y,
+        );
+      },
+      before:
+        c || fileChanges.shown?.id !== f.id
+          ? undefined
+          : fileChanges.shown.before,
       onChangeCounts: fileChanges.setCounts,
+      authors: lineAuthors.shown?.id === f.id ? lineAuthors.shown : undefined,
+      onCommit: (start) =>
+        showDialog({
+          type: "commits",
+          path: committedPath(repository, f),
+          start,
+        }),
       complete: (text, pos, kind) => r.complete(f, i, text, pos, kind),
       completionScope: {
         file: f,
@@ -1032,11 +1247,83 @@ function Workbench({
       onChange: (text) => {
         if (c && f.cells && text !== c.source) {
           const next = f.cells.with(i, { ...c, source: text });
-          changeCells(next);
+          update(withCells(f, next));
         } else if (!c && text !== f.source) update({ ...f, source: text });
       },
     };
   }
+
+  const fileContents = (doc: Doc) => {
+    const changes =
+      fileChanges.shown?.id === doc.id ? fileChanges.shown : undefined;
+    if (doc.cells && changes)
+      return (
+        <NotebookChanges
+          key={doc.id}
+          file={doc}
+          shown={changes}
+          close={fileChanges.hide}
+        />
+      );
+    if (doc.cells)
+      return (
+        <Notebook
+          key={doc.id}
+          file={doc}
+          active={selected}
+          chooseMode={() => showDialog({ type: "execution" })}
+          select={select}
+          change={(cells) => update(withCells(doc, cells))}
+          editor={(i) => editor(doc, i)}
+          runner={r}
+          // Commands from outside go to the notebook in use.
+          revealRef={doc === file ? navigation.revealCell : unusedReveal}
+          addRef={doc === file ? addCell : unusedAdd}
+          focusCell={navigation.focusCell}
+          notify={notify}
+          minimap={s.minimap}
+        />
+      );
+    return (
+      <FileContents
+        key={doc.id}
+        file={doc}
+        files={w.files}
+        views={fileViews.of(doc)}
+        open={open}
+        showText={(line, col) => {
+          fileViews.showText(doc);
+          open({ doc, line, col });
+        }}
+        download={() => commands.exportFile()}
+        editor={() => (
+          <>
+            {changes && (
+              <ChangesBar
+                shown={changes}
+                counts={fileChanges.counts}
+                view={() => editors.current.get(doc.id)}
+                close={fileChanges.hide}
+              />
+            )}
+            {doc.name.endsWith(".c") && (
+              <LanguageOffer
+                file={doc}
+                newName={cppName(w, doc)}
+                rename={() => naming.renameToCpp(doc)}
+              />
+            )}
+            <Editor key="editor" {...editor(doc)} />
+          </>
+        )}
+        exportMenu={
+          isMarkdown(doc)
+            ? (e) => menuAt("export", exportActions(commands, doc), e, true)
+            : undefined
+        }
+      />
+    );
+  };
 
   const palette = useTheme(s);
   useMotionSpeed(s.motionSpeed);
@@ -1064,6 +1351,7 @@ function Workbench({
       problems={shownProblems.problems}
       s={s}
       onProblem={onProblem}
+      onFix={applyFix}
       addHeaderFolder={(folder) => {
         setWorkspace((old) => {
           const built =
@@ -1084,6 +1372,8 @@ function Workbench({
           ),
         );
       }}
+      isKept={(file) => isKept(w, file)}
+      keepWritten={keepWritten}
       openSource={(doc) => openFromTerminal({ doc })}
       jumpToAnalysis={(cell, line) => {
         const source = r.coverage?.file ?? r.profile?.file;
@@ -1167,7 +1457,7 @@ function Workbench({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void importFiles([...e.dataTransfer.files]);
+        drop(e.dataTransfer);
       }}
     >
       <input
@@ -1192,6 +1482,9 @@ function Workbench({
       )}
       <TopBar
         file={file}
+        program={target}
+        programName={file?.cells ? undefined : chosen?.name}
+        choosePrograms={chooseProgram}
         language={language}
         settings={s}
         runner={r}
@@ -1231,6 +1524,7 @@ function Workbench({
         )}
         {side && (
           <Sidebar
+            {...textReplacement}
             side={side}
             workspace={w}
             file={file}
@@ -1369,6 +1663,20 @@ function Workbench({
                 showDialog={showDialog}
               />
             )}
+            {side === "Debugger" && (
+              <DebuggerPanel
+                debug={debug}
+                files={w.files}
+                start={
+                  r.busy || !isRunnable(target) || target?.cells
+                    ? undefined
+                    : commands.debug
+                }
+                open={(doc, line) => open({ doc, line })}
+                editing={condition}
+                edit={setCondition}
+              />
+            )}
             {side === "Variables" && (
               <Variables
                 key={file?.id}
@@ -1394,6 +1702,18 @@ function Workbench({
           {w.untrusted && (
             <TrustBar ask={() => showDialog({ type: "trust" })} />
           )}
+          {debug.active && (
+            <DebugBar
+              debug={debug}
+              stop={() => r.stop()}
+              showPlace={() => {
+                const doc = w.files.find(
+                  ({ name }) => name === debug.frame?.file,
+                );
+                if (doc) open({ doc, line: debug.frame?.line });
+              }}
+            />
+          )}
           <div
             className={"content " + (s.dock === "Right" ? "split" : "")}
             onContextMenu={(e) => {
@@ -1410,74 +1730,17 @@ function Workbench({
             }}
           >
             {file ? (
-              file.cells && fileChanges.shown ? (
-                <NotebookChanges
-                  key={file.id}
-                  file={file}
-                  shown={fileChanges.shown}
-                  close={fileChanges.hide}
-                />
-              ) : file.cells ? (
-                <Notebook
-                  key={file.id}
-                  file={file}
-                  active={selected}
-                  chooseMode={() => showDialog({ type: "execution" })}
-                  select={select}
-                  change={changeCells}
-                  editor={editor}
-                  runner={r}
-                  revealRef={navigation.revealCell}
-                  addRef={addCell}
-                  focusCell={navigation.focusCell}
-                  notify={notify}
-                  minimap={s.minimap}
-                />
-              ) : (
-                <FileContents
-                  key={file.id}
-                  file={file}
-                  files={w.files}
-                  views={fileViews}
-                  open={open}
-                  showText={(line, col) => {
-                    fileViews.showText(file);
-                    open({ doc: file, line, col });
-                  }}
-                  download={() => commands.exportFile()}
-                  editor={() => (
-                    <>
-                      {fileChanges.shown && (
-                        <ChangesBar
-                          shown={fileChanges.shown}
-                          counts={fileChanges.counts}
-                          view={() => editors.current.get(file.id)}
-                          close={fileChanges.hide}
-                        />
-                      )}
-                      {file.name.endsWith(".c") && (
-                        <LanguageOffer
-                          file={file}
-                          newName={cppName(w, file)}
-                          rename={() => naming.renameToCpp(file)}
-                        />
-                      )}
-                      <Editor key="editor" {...editor()} />
-                    </>
-                  )}
-                  exportMenu={
-                    isMarkdown(file)
-                      ? (e) =>
-                          menuAt(
-                            "export",
-                            exportActions(commands, file),
-                            e,
-                            true,
-                          )
-                      : undefined
-                  }
-                />
-              )
+              <SideBySide
+                shown={shownFiles}
+                active={file.id}
+                activate={(doc) => {
+                  setWorkspace((old) => openTabs(old, doc));
+                  navigation.showPosition(doc.id);
+                }}
+                close={(doc) => setWorkspace((old) => closeSide(old, doc))}
+              >
+                {fileContents}
+              </SideBySide>
             ) : (
               <StartPage
                 workspace={w}
@@ -1492,7 +1755,7 @@ function Workbench({
       <StatusBar
         file={file}
         language={language}
-        editing={!fileViews.View}
+        editing={!View}
         settings={s}
         runner={r}
         problems={shownProblems.problems}
@@ -1502,6 +1765,21 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "code-map" && file && (
+        <Suspense fallback={null}>
+          <CodeMap
+            file={file}
+            files={w.files}
+            project={s.project}
+            cursor={dialog}
+            indent={s.indent}
+            busy={r.busy}
+            commit={(patch) => patchFile(file.id, patch, { kind: "visual" })}
+            open={open}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "references" && (
         <ReferencesDialog
           files={dialog.files}
@@ -1579,8 +1857,8 @@ function Workbench({
               ? (name) => naming.nameUpdates(dialog, name)
               : undefined
           }
-          submit={(name, location, skipped) =>
-            naming.submitName(dialog, name, location, skipped)
+          submit={(name, location, skipped, visual) =>
+            naming.submitName(dialog, name, location, skipped, visual)
           }
           close={close}
         />
@@ -1644,8 +1922,8 @@ function Workbench({
         <ProjectDialog
           workspace={w}
           program={program}
-          save={(options) =>
-            setWorkspace((old) => changeProject(old, program, options))
+          save={(options, programs) =>
+            setWorkspace((old) => saveProject(old, options, programs))
           }
           openFile={(path) => {
             const doc = w.files.find((f) => f.name === path);
@@ -1659,7 +1937,11 @@ function Workbench({
           settings={s}
           language={dialog.language}
           change={changeSettings}
-          close={close}
+          close={() => {
+            if (file && dialog.visualFile === file.id)
+              showDialog({ type: "code-map", unit: file.id, edit: true });
+            else close();
+          }}
         />
       )}
       {touring && (
@@ -1691,12 +1973,14 @@ function Workbench({
       )}
       {dialog?.type === "palette" && (
         <Palette
-          items={[
-            ...w.files.map((f) => ({
-              label: f.name,
-              do: () => open({ doc: f }),
-              icon: <FileIcon name={f.name} />,
-            })),
+          files={w.files.map((f) => ({
+            label: f.name,
+            do: () => open({ doc: f }),
+            icon: <FileIcon name={f.name} />,
+          }))}
+          sources={w.files}
+          open={open}
+          actions={[
             ...Object.values(menus)
               .flat()
               .filter((action) => !action.zoomRow),
@@ -1764,6 +2048,37 @@ function Workbench({
       )}
       {dialog?.type === "deleted-file" && (
         <DeletedFileDialog file={dialog.file} close={close} />
+      )}
+      {dialog?.type === "commits" && (
+        <CommitsDialog
+          repository={repository}
+          path={dialog.path}
+          start={dialog.start}
+          take={(version) => {
+            const problem = versionProblem(w, version);
+            if (problem) return notify(problem, "error");
+            history.because({ kind: "restored" })((old) =>
+              takeVersion(old, version),
+            );
+            close();
+            notify(
+              t("{name} is as it was in that commit. Undo it in History.", {
+                name: basename(version.name),
+              }),
+            );
+          }}
+          close={close}
+        />
+      )}
+      {dialog?.type === "forget-aside" && (
+        <ForgetAsideDialog
+          aside={dialog.aside}
+          confirm={() => {
+            repository.uncommitted.forget(dialog.aside.id);
+            close();
+          }}
+          close={close}
+        />
       )}
       {dialog?.type === "new-branch" && (
         <NewBranchDialog repository={repository} close={close} />
@@ -1845,7 +2160,7 @@ function Workbench({
           {t("Drop files to open")}
         </div>
       )}
-      {r.busy && (
+      {r.busy && !debug.stopped && (
         <button
           className="progress"
           ref={rise}

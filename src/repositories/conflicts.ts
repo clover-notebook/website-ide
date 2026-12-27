@@ -5,19 +5,28 @@ import type { Doc } from "../model.ts";
 // survives a reload. The wording is Clover's own, so that a file which merely
 // mentions Git's marks is not taken for a conflict.
 const start = "<<<<<<< Your version";
-const middle = "======= GitHub’s version";
+// Where the other version is from.
+export type OtherVersion = "github" | "aside";
+const middles: Record<OtherVersion, string> = {
+  github: "======= GitHub’s version",
+  aside: "======= Version you set aside",
+};
 const end = ">>>>>>> End of conflict";
 
-export const writeConflict = (mine: string[], theirs: string[]) => [
-  start,
-  ...mine,
-  middle,
-  ...theirs,
-  end,
-];
+export const writeConflict = (
+  mine: string[],
+  theirs: string[],
+  from: OtherVersion = "github",
+) => [start, ...mine, middles[from], ...theirs, end];
 
 // Line numbers of the three marks, from 1.
-export type Conflict = { start: number; middle: number; end: number };
+export type Conflict = {
+  start: number;
+  middle: number;
+  end: number;
+  // The other version is one that was set aside, and not GitHub's.
+  aside?: true;
+};
 
 export function findConflicts(text: string): Conflict[] {
   // Almost every text ends here, also while the user types.
@@ -25,11 +34,19 @@ export function findConflicts(text: string): Conflict[] {
   const found: Conflict[] = [];
   let from = 0;
   let split = 0;
+  let aside: true | undefined;
   text.split("\n").forEach((line, i) => {
     if (line === start) [from, split] = [i + 1, 0];
-    else if (line === middle && from && !split) split = i + 1;
-    else if (line === end && split) {
-      found.push({ start: from, middle: split, end: i + 1 });
+    else if (from && !split && Object.values(middles).includes(line)) {
+      split = i + 1;
+      aside = line === middles.aside || undefined;
+    } else if (line === end && split) {
+      found.push({
+        start: from,
+        middle: split,
+        end: i + 1,
+        ...(aside && { aside }),
+      });
       from = split = 0;
     }
   });

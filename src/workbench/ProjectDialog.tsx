@@ -8,6 +8,8 @@ import { headerFolders } from "../project/changeProject";
 import type { BuildOptions } from "../project/buildOptions";
 import { projectFileName } from "../project/projectFile";
 import { projectOptions } from "../project/projectOptions";
+import { programsOf, type Program } from "../project/programs";
+import { ProgramFields, programProblem } from "./ProgramFields";
 import { IconButton, Modal } from "../ui/common";
 import "./project.css";
 
@@ -45,7 +47,7 @@ export function ProjectDialog({
   workspace: Workspace;
   // The path of the program on show, or "" for the whole project.
   program: string;
-  save: (options: BuildOptions) => void;
+  save: (options: BuildOptions, programs: Program[]) => void;
   openFile: (path: string) => void;
   close: () => void;
 }) {
@@ -53,6 +55,7 @@ export function ProjectDialog({
   const { build, from, file, path, problem } = options;
   const [include, setInclude] = useState(options.include);
   const [defines, setDefines] = useState(() => options.defines.map(toDefine));
+  const [programs, setPrograms] = useState(() => programsOf(workspace.files));
   const [error, setError] = useState<string>();
   const folders = useMemo(() => {
     const first = headerFolders(workspace);
@@ -97,9 +100,16 @@ export function ProjectDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const used = defines.filter(({ name, value }) => name || value);
-          const wrong = defineProblem(used);
+          const wrong = programProblem(programs) ?? defineProblem(used);
           if (wrong) return setError(wrong);
-          save({ include, defines: used.map(toText) });
+          save(
+            { include, defines: used.map(toText) },
+            programs.map((program) => ({
+              ...program,
+              name: program.name.trim(),
+              args: program.args.trim(),
+            })),
+          );
           close();
         }}
       >
@@ -114,6 +124,15 @@ export function ProjectDialog({
                 { settings: projectFileName },
               )}
         </p>
+        <ProgramFields
+          programs={programs}
+          change={(next) => {
+            setError(undefined);
+            setPrograms(next);
+          }}
+          files={workspace.files}
+          current={program}
+        />
         <fieldset>
           <legend>{t("Header folders")}</legend>
           <p className="muted">

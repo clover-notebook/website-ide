@@ -28,10 +28,18 @@ CLOVER is a local-first C and C++ workspace for the browser. Edit a C or C++ pro
 - **Insert a cell** — Hover between two cells and choose **+ Code** or **+ Markdown**. You can also tab to the buttons. The buttons at the bottom always append a cell.
 - **Execution mode** — Choose **Free** (the default) or **Top to bottom** in the notebook toolbar. Press **Ctrl+Enter** to run just the selected cell in Free mode, or start fresh and run through that cell in Top to bottom mode. **Run All** always starts at the top. The mode is saved with each notebook. [How notebook sessions work](docs/ccnb.md#execution-order)
 - **Program** — Open `main.c` and press **F8**. The first build fetches about 29 MB of toolchain assets. The IDE verifies them against its build manifest, then caches them when storage is available.
+- **Code map** — Choose **Code map** beside the tabs to see functions, calls and variables without running the program. Select a block to trace its inputs and jump to the source. [Explore a map](#code-map)
+- **Visual editor** — Open a function as connected blocks or build a program on a blank board. Review the generated source and apply it to the file or a notebook cell. [Work with blocks](#visual-editor)
 - **Visualize execution** — Open the arrow beside Run and choose **Visualize execution** for a C or C++ file or **Visualize all cells** for a notebook. [Try the factorial example](#execution-visualizer).
 - **Input** — `scanf`, `fgets`, and `getchar` wait for input in the terminal. Press Enter to submit a line and Ctrl+D to send EOF. Use Shift+F8 to stop a program.
 - **History** — The clock icon on the left lists what happened to your files, newest first: created, edited with the lines added and removed, renamed, moved, formatted, deleted, imported and more. Click a line to go back to that version. The version you had stays in the list, so you can return to it. The copy button on a line opens that version as a separate file. Typing in one file stays one line for two minutes. History keeps the last 20 snapshots and deletions, and up to 60 other lines or 4 MB of them. Save a snapshot before a major edit. Opening or running a file is not listed, because it changes nothing.
 - **Files** — Drop files onto the workspace or use **File → Open files**. Press Ctrl+Shift+S to download the current file or choose **File → Export workspace ZIP** for a portable backup. Review ZIP files, skipped paths and naming conflicts before opening them. A new workspace preserves paths and keeps the original files separate. Use **File → Switch workspace** to return. Switching ends live sessions. Editor undo is temporary. Replace overwrites conflicting files. Keep both previews new names but leaves C references unchanged.
+- **Whole folders** — **File → Open folder** opens a folder of your computer as a project of its own, in every main browser. Files that a build or a tool made, such as `node_modules` and object files, stay out. It is a copy: export the workspace ZIP to take your changes back. Drop a folder on the page to add it to the open project instead. When a program writes files, **Files** beside the terminal can **Keep in project** each of them.
+- **Find anything** — Press **Ctrl+K** and type a part of a name. It finds files, functions, types, macros, variables outside of functions, and every command, in all files and notebooks of the project. `area` also finds `geo::Circle::area()`.
+- **Find and replace in all files** — **Ctrl+Shift+F** searches every file and notebook, with match case, whole words and patterns (regular expressions). The arrow beside it opens **Replace**: the list shows the new text at each place, and you replace one, a file or everything. In a pattern, `$1` is its first group. **Undo** takes the last replacement back, also from hundreds of files.
+- **One-click fixes** — Problems offer their fix: insert the missing `;`, add the right `#include`, correct a `printf` format, and what else Clang suggests. Click it under **Problems** or in the message at the code, or press **Ctrl+.** in the line. Headers of your own project are found too.
+- **Information on hover** — Rest the pointer on a name to see its type or declaration, the comment written above it and the file it comes from. It knows the types that `auto` leaves out, and while the debugger is stopped it shows the value too. Turn it off in **Settings → Editor**.
+- **Two files side by side** — **Shift+F4** shows the header next to its source, or the file you had open before. You can also choose **Open beside** in a file’s menu, or drag a tab onto the editor. Menus, Run and shortcuts follow the file you clicked last. Drag the line between them to change their width.
 - **Languages** — Clover Notebook speaks English, French, Spanish, Italian, German, Portuguese, Russian, Chinese, Japanese, Korean and Arabic. It starts in the language of your browser. Choose another one at the bottom of the start page or in **Settings → Editor**. In Arabic the whole interface runs from right to left, while code, charts and terminal output keep their direction. Messages from Clang, the example programs and the news stay in English. A link can choose the language for someone who has not chosen one yet, such as `?lang=fr`. Each language is downloaded only when it is used.
 - **Loading screen** — If loading takes more than a second, for example on a first visit, animated ASCII clovers fill the wait in the colors of your theme. Add `?loading` to the address to see them on purpose.
 - **Any file type** — Clover opens every file. C and C++ files, notebooks and Markdown get their own tools. Makefiles (`Makefile`, `.mk`) and CMake files (`CMakeLists.txt`, `.cmake`) get syntax colors from your theme, but Clover does not run them. In a Makefile, the Tab key inserts the real tab that `make` needs. Any other text, such as `.gitignore` or `.py`, opens in the plain editor. Line endings and the text encoding stay as they were. A file that is not text shows its size and a download button. Clover keeps it byte for byte, and programs can read it with `fopen`. A damaged notebook opens as text so that you can repair it. Each file can hold up to 4 MiB.
@@ -42,6 +50,7 @@ CLOVER is a local-first C and C++ workspace for the browser. Edit a C or C++ pro
 - **Rename and move** — When you rename or move a file or folder, the window lists the lines in other files that name it, as they will be: `#include` lines, whole file names in quotes such as `fopen("data/input.txt", "r")`, Makefiles, CMake files, scripts, JSON and other project files, and links in Markdown. Clear the checkbox of a line to leave it as it is. A file that moves also keeps reaching the files that it includes. Lines that could mean another file, such as `$(DIR)/list.c`, are listed for you to check. Comments and prose stay as they are. History has the version before.
 - **Hex viewer** — A file that is not text opens with its bytes and text side by side. Find text or bytes, go to an offset, select and copy bytes as hex, and read the selected position as each C type, from `int8_t` to `double`, in either byte order.
 - **Project settings** — Clover Notebook reads the header folders and defines of a project from its `Makefile` or `CMakeLists.txt`, so `#include "list.h"` finds `lib/list/inc/list.h` like in your own build. **Run**, **Project settings** shows and changes them. [docs/project.md](docs/project.md) says what it can read. When a header is in a folder that the compiler doesn’t know, **Problems** offers to add it.
+- **Several programs in one project** — Name the programs of a project, such as the app and its tests, in **Run**, **Project settings**: each has its main file, its arguments and, if you like, a file that it reads as input. Those of a `CMakeLists.txt` are there by themselves. Choose one beside **Run**, and it starts whichever file is open.
 - **CSV and TSV files** — They open as a table with fixed column names and line numbers. Clover finds the separator and the header row, and you can change both above the table. **Ctrl+F** filters the rows. Click a cell to see its full value and press Ctrl+C to copy it. Choose **Text** to edit the file, or double-click a cell to edit its line. A warning below the table points to rows with missing or extra values and to quotes that are never closed.
 - **Arrange tabs** — Drag the tab of an open file to move it. Ctrl/Cmd+click selects several tabs and Shift+click selects a range, starting from the open file. Drag one of them to move them all, or right-click one to close them all, which keeps their files, or for other actions of the group. Press Esc or click elsewhere to clear the selection.
 - **Select files** — Hover over a row in Explorer or use Tab to reveal its checkbox. On a touchscreen, tap **Select files**. Check one file to reveal all boxes. Shift+click selects a range and Ctrl/Cmd+click toggles individual files. Open a file normally or click elsewhere in the workspace to clear the selection.
@@ -90,6 +99,11 @@ Open **GitHub** in the bar on the left and sign in. The panel lists your reposit
 - **Choosing repositories** — Clover lists those you let it use on GitHub. Choose **Choose repositories** to add more, also for an organization. Its owner may have to approve this.
 - **Key** — You can use a key instead of signing in. Choose **Use a key** under **Advanced options**, create one with the link in the window and choose the repositories you want to edit. A key belongs to one account or organization, chosen under **Resource owner**, so add a second key for a second organization. The key for sync also works for any repository you add to it on GitHub.
 - **What changed in a file** — Click a file under **Commit** to see it. New lines are green, changed lines are yellow with the version before in red above them, and removed lines are red. You can keep editing, and the colors follow. The arrows above the code go from change to change, and **Hide changes** returns to the usual view. A notebook shows its cells as one text, without the parts that are the same. A deleted file opens in a window. Clover downloads the committed version from GitHub for this, so you need to be online.
+- **Undo the changes of one file** — Point at it under **Commit** and choose the arrow. The file is then as in the last commit, and a deleted file is back. History still has your version.
+- **Set changes aside** — **Set aside** takes all changes out of your files and keeps them in the Commit panel, for example to get the newest version or to work on something else first. **Bring back** puts them on top of your files as they are then, also on another branch. If the same lines changed meanwhile, the file shows both versions, and the changes stay set aside until you delete them. They are only in this browser.
+- **Earlier commits** — The button at the top of Commit shows what each commit changed. **Use this version** puts a file into your workspace as it was then. For one file, right-click it or its tab and choose **Earlier commits**.
+- **Who changed each line** — Right-click in a C or C++ file, or open the **View** menu. The names and dates of the last commits appear beside the lines, and a click on one shows that commit. This needs a GitHub account or key.
+- **Pull requests** — On any branch but the main one, **Open pull request** at the top of Commit leads to the page on GitHub where you start one.
 - **Branches** — Clover opens the default branch. Click its name at the top of Commit to see the others, and choose one to switch to it. **New branch** starts one from the files you have here, on GitHub too, and takes your uncommitted changes along.
 - **Switching with uncommitted changes** — Clover asks where they go. **Leave** keeps them on their branch: the other branch opens as a second workspace, and choosing the first one again brings you back to them. **Bring** moves them to the other branch, where changes in different lines are combined.
 - **What a commit contains** — Every file you added, changed, renamed or deleted since you opened the repository or last committed. Files you did not touch stay byte for byte the same. Notebooks are saved without their outputs once you edit them.
@@ -128,16 +142,25 @@ For common printf and scanf format warnings, Clover explains the type or argumen
 | Hold Ctrl | See the signature and inline argument names while hovering over a function call or placing the caret inside it. |
 | Ctrl+Shift+Space | Show the current signature and highlight the active argument. Settings → Editor → Function parameters offers Hold Ctrl (default), Automatic and Off. |
 | Right-click / Shift+F10 | Open code actions in a C file, header or notebook code cell. Shift+right-click keeps the browser menu. |
+| Enter or Space / Arrow keys on a map block | Inspect the block / move it on the canvas |
+| Enter or Space on two visual editor ports | Connect an output to an input or change the order of steps |
+| Arrow keys on a block title / Shift+Arrow keys | Move the block / move it farther |
+| Ctrl or Cmd+Z / Ctrl or Cmd+Shift+Z on the board | Undo / redo a visual edit. Inside a field, undo acts on the field. |
+| Ctrl+F12 / Ctrl+Shift+F12 | Go back to where you were before a jump, such as Go to definition, a search result or another file, and forward again |
 | Shift+F12 | Find references to the selected name, in every connected file and notebook. Choose a result to jump to it. |
 | F2 | Preview a rename of any C name, in every connected file and notebook, with History snapshots on apply. Notebooks use document order. Run All afterwards. |
 | F12 / Ctrl or Cmd + click | Go to the C definition, including other cells and workspace globals. Uses a unique declaration if no implementation is available. |
-| Ctrl+K | Search files and commands |
-| Ctrl+Shift+F | Find text across the workspace |
+| Ctrl+K | Search files, functions and commands |
+| Ctrl+. | Fix the problem in this line |
+| F4 | Switch between a source file and its header |
+| Shift+F4 | Two files side by side, or one again |
+| Ctrl+Shift+F | Find and replace text across the workspace |
 | Ctrl+F / Ctrl+G | Find and replace in an editor / go to line. In the hex viewer, find / go to offset |
 | Ctrl+Space / Ctrl+/ | Complete a word, or a header name after `#include` / toggle a comment |
 | Tab / Shift+Tab | Push what follows the caret to the next tab stop, or indent the whole lines of a selection / move the lines back |
 | Alt+Shift+F | Format the active C or C++ file or cell with clang-format |
 | F8 / Shift+F8 | Run the program or all cells / stop |
+| Ctrl+F8 / F9 | Start the [debugger](#debugger) / add or remove a breakpoint |
 | Ctrl+Enter / Shift+Enter | Run the current cell / run it and advance |
 | Ctrl/Cmd+A / Escape in Explorer | Select all files / clear selection |
 | Right-click / Shift+F10 in Explorer | Create, rename, move, copy, download or delete files and folders |
@@ -211,6 +234,32 @@ Run the file that contains `main`. When a function, class or global variable is 
 
 **Virtual files** are isolated to one program run or notebook session. The other workspace files, except notebooks, are readable via `fopen`. New or modified top-level files up to 4 MiB each appear in the terminal's Files panel for download, up to 50 files. They do not overwrite workspace files.
 
+## Code map
+
+Open **Code map** beside the tabs, from **Edit** or with **Ctrl+K**. In a C or C++ editor, right-click a name and choose **Code map** to start there. The map reads the current edits locally, including referenced workspace headers. **All source files** includes C and C++ source files across the workspace, matching a project build. This switch leaves the build settings alone. A notebook uses its declarations followed by its code cells in document order, independent of the order you last ran them.
+
+- **Read the arrows.** A solid arrow points from a caller to a function. A dashed arrow shows a use, such as a function reading a global or a cell reusing another cell’s variable. A loop shows recursion. **×2** means two places in the source, even if a loop runs the call many times.
+- **Inspect a block.** **IN**, **VAR** and **OUT** show parameters, locals and return expressions. The panel includes adjacent documentation comments and matching library signatures when available. Choose **Connections** to follow callers, inspect arguments and see what uses a result. For example, `int total = score(round, 2)` shows which parameter receives `round` and which receives `2`. **Steps** shows the statements and branches in source order. Select a line link or double-click a name to open the source.
+- **Find a symbol.** Search includes variables beyond the first 14 rows on a block. **Focus** shows the selected block and its direct connections. Large diagrams open in this mode automatically. Search and the details panel still cover the whole map.
+- **Arrange and export.** Drag the background to pan, scroll or pinch to zoom, or use the controls below the canvas. Drag a variable out of its block to pin it separately and back to unpin it. The details panel also offers **Pin to map**. **Fit diagram** shows the whole layout. **Reset layout** clears manual positions and pins. **SVG** downloads the current diagram, including blocks outside the viewport. The arrangement lasts until you close the map or change the file set. Moving a block never edits code.
+
+The map uses syntax and names. It reads C and C++ source, headers, notebooks and snippets in `.txt` files. Macro expansion, conditional compilation, overload selection and runtime dispatch can affect the real call path. The map labels missing, ambiguous or indirect targets and warns about incomplete syntax. For actual values during a run, use the [execution visualizer](#execution-visualizer). Maps accept up to 2 MiB of source across the selected files.
+
+## Visual editor
+
+Choose **Edit → Visual editor** or select a function in **Code map** and choose **Edit visually**. In a notebook, select a code or declarations cell. Each board represents one scope, such as a file, function or branch. Use the board selector or **Up one board** to move between them.
+
+To start from scratch, choose **File → New file**, name the file and check **Start with blocks in an empty file**. Add **Main**. To make a program that prints 42, add **Variable**, select the dot beside its value and choose **Operation**. Set the operator to `*` and the two inputs to `6` and `7`. Add **Print number** and choose the variable as its value. **Review code** shows the result before you apply it.
+
+- **Add and connect.** Click a block in the palette or drag it onto the board. Connect a value dot to an input by dragging between them or selecting each in turn. Select an input to see replacement values, including variables and functions in scope. Connecting a variable uses its name. Reusing an expression copies it, so a call used twice runs twice.
+- **Work with arrays.** Start with **Array** and rearrange its list of values. Use **Set item** to write to an index and **Lookup** to read from it. The first index is zero.
+- **Control the order.** Connect an arrow to the top of the step that should come next. Use the properties panel to move, duplicate or remove steps and change parameters. Open a branch or loop to edit its body. Dragging a title only changes the layout.
+- **Review and apply.** Changes stay in a temporary draft until **Apply to code**. Connect or remove loose values first. **Next change** and **Previous change** move between edits on both sides. **Download code** saves a copy of the generated file or the selected cell. Applying updates only the current source and opens the change you selected. It records the edit in **History** and leaves previous notebook results visible until you run again. Closing or switching back to the map asks before discarding a changed draft. Positions last for the editing session.
+
+The board follows the language of the current file or notebook. C++ adds namespaces, classes, streams and range loops. In a notebook, use a declarations cell for functions and a code cell for statements. After applying a change in a project with several programs, choose the program that uses the edited file beside **Run**. Press **F8** to build and run it.
+
+The visual editor preserves unrecognized constructs as **Source** or **Expression** blocks. It keeps untouched formatting and comments, and uses the editor’s indentation setting for new code. Renaming a declaration also changes its uses in raw text, such as `(double)count`. A name that is already used there, or is a word of C or C++, has to be changed before you go on. A warning shows uses that it can’t be sure of, such as one inside a macro, and uses of a variable that you removed. Check other files and cells separately, or rename with F2, which follows them. The board checks connections and fields. Use your compiler to check types and the complete program.
+
 ## Variables and expression watches
 
 Click the eye in the left rail. Enable **Capture on Run**, then run a file or a cell. Pin a variable or enter an expression such as `sum / n`, `a[i] + 1` or `count >= 5`. Adding a watch enables capture for this document. Changed values show the previous and current result.
@@ -219,6 +268,29 @@ Click the eye in the left rail. Enable **Capture on Run**, then run a file or a 
 - Up to 64 visible initialized numeric variables and 32 elements per initialized one-dimensional array are displayed. Pointers, structures and volatile data are skipped. Initialize variables explicitly before using `scanf` to make them eligible.
 - Expressions read captured values only. Decimal numbers, parentheses, arithmetic, comparisons and array subscripts are supported. Integer operations use arbitrary precision with division toward zero. Mixed arithmetic uses floating point. The evaluator does not model C casts or fixed-width overflow. Calls and assignments are rejected.
 - Capture uses a private instrumented build with the same source-size limit as coverage. For unsupported sources, including local macro definitions and `goto`, Clover skips capture and runs the original source. Disabling capture leaves ordinary runs unchanged.
+
+## Debugger
+
+Click beside the number of a line to set a breakpoint, then start the program with the bug beside **Run**, or Ctrl+F8. It stops before that line, and the **Debugger** panel shows:
+
+- **Variables** — with their values. Open structures, unions, arrays and pointers to look inside, for example to follow a linked list. In C++, containers such as `std::vector` and `std::map` show what they hold, and a pointer to a base class shows the object that is really there. What changed since the last step is highlighted.
+- **Watches** — expressions of your own, such as `list->size * 2`. They can use variables, casts and every operator that changes nothing, but they can't call functions.
+- **Call stack** — which function called which, for each thread. Choose one to see its variables and its line.
+- **Breakpoints** — of all files. The pen adds a condition such as `i == 10`, so that the program only stops there when it is true. Right-click beside a line does the same.
+
+| Key | What it does |
+| --- | --- |
+| Ctrl+F8 | Start the debugger. Without a breakpoint it stops at the first line |
+| F9 | Add or remove a breakpoint on the current line |
+| F8 | Continue to the next breakpoint |
+| F10 | Step over: go to the next line of this function |
+| F7 | Step into the function that the line calls |
+| Shift+F7 | Step out: finish this function |
+| Shift+F8 | Stop the program |
+
+**Pause** stops a program that is running, such as one in an endless loop. If a program crashes, the debugger shows the line and the variables at that moment.
+
+It works with C and C++ files, also with several files and with threads. Notebooks have no debugger yet. Programs are built without optimization for it, and the settings of **Run with checks** don't apply. Libraries run without stopping. Values can be looked at, not changed. Breakpoints are kept in this browser, not in your files. **Pause** needs a browser with JSPI, such as Chrome 137, Firefox 153 or Safari 27.
 
 ## Run with checks
 

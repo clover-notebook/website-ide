@@ -197,6 +197,14 @@ export function Preferences({
               (choice) => t(choices[choice]),
             )}
           </Row>
+          <Row
+            name={t("Information on hover")}
+            detail={t(
+              "Rest the pointer on a name to see its type and comment.",
+            )}
+          >
+            {check("hoverInfo")}
+          </Row>
           <Row name={t("Wrap long lines")}>{check("wrap")}</Row>
           <Row
             name={t("Suggest completions")}

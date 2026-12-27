@@ -158,11 +158,15 @@ test("the start page buttons share one shape and the new ones share a color", as
     "New C++ file",
     "New notebook",
     "Open files",
+    "Open folder",
     "Open repository",
   ]);
   expect(new Set(looks.map((look) => look.shape)).size).toBe(1);
-  const [file, , notebook, files, repository] = looks.map((look) => look.color);
+  const [file, , notebook, files, folder, repository] = looks.map(
+    (look) => look.color,
+  );
   expect(notebook).toBe(file);
+  expect(folder).toBe(files);
   expect(repository).toBe(files);
   expect(files).not.toBe(file);
 });
@@ -185,7 +189,8 @@ test("the two tutorials are blue, and guides keep the accent", async ({
   expect(blue).not.toBe(accent);
 
   const entries = section(page, "Get started").getByRole("listitem");
-  await expect(entries).toHaveCount(9);
+  await expect(entries).toHaveCount(10);
+  await expect(entries.filter({ hasText: "Work with blocks" })).toHaveCount(1);
   for (const entry of await entries.all()) {
     const isTutorial = (await entry.innerText()).includes("tutorial");
     await expect(entry.locator("svg")).toHaveCSS(

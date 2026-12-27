@@ -7,6 +7,7 @@ import type { Chart } from "../charts.ts";
 import type { Picture, Sound } from "../media.ts";
 import type { Problem } from "../notebook.ts";
 import type { LibraryBuild } from "../userLibraries/use.ts";
+import type { DebugCommand, DebugStart, Stopped } from "./debugger/protocol.ts";
 export type Source = { path: string; content: string };
 // A program reads the exact bytes of a file.
 export type RunFile = { path: string; data: Uint8Array };
@@ -25,6 +26,8 @@ export type Build = {
   defines?: string[];
   // Finds mistakes with memory and arithmetic while the program runs.
   checked?: boolean;
+  // Lets the user stop it anywhere and look at its variables.
+  debug?: boolean;
 };
 // A build whose answer goes to `reply` instead, so that it can't be taken for a run.
 export type TrialBuild = Build & { trial: { reply: MessagePort } };
@@ -35,7 +38,7 @@ export type CompletionQuery = Build & {
     // A header can be in either, whatever its name is.
     language: Language;
     // A newer query of the same kind replaces one that still waits.
-    kind: "names" | "parameters";
+    kind: "names" | "parameters" | "hover";
     reply: MessagePort;
   };
 };
@@ -71,6 +74,8 @@ export type Execute = {
   fileName: string;
   bytes: Uint8Array<ArrayBuffer>;
   args: string[];
+  // What the program reads as its input, instead of asking the user.
+  input?: Uint8Array;
   files: RunFile[];
   folders?: string[];
   bridge: string;
@@ -79,6 +84,7 @@ export type Execute = {
   profile?: number;
   watches?: number;
   checked?: boolean;
+  debug?: DebugStart;
   notebook?: {
     count: number;
     previous: Trace[];
@@ -125,6 +131,7 @@ export type Event =
   | { type: "sound"; sound: Sound }
   | { type: "input"; ticket?: string }
   | (Frame & { ticket?: string })
+  | { type: "stopped"; stopped: Stopped; ticket?: string }
   | {
       type: "exit";
       code: number;
@@ -136,5 +143,9 @@ export type Event =
     }
   // `problems` say where it happened, in a run with checks.
   | { type: "failed"; message: string; problems?: Problem[] };
-export type Answer = { input?: string | null; controls?: Controls };
+export type Answer = {
+  input?: string | null;
+  controls?: Controls;
+  debug?: DebugCommand;
+};
 export const err = (e: unknown) => (e instanceof Error ? e.message : String(e));

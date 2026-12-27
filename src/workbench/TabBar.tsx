@@ -5,13 +5,16 @@ import {
   MoreHorizontal,
   Plus,
   TriangleAlert,
+  Waypoints,
   X,
 } from "lucide-react";
+import { canMap } from "../codeMap/model";
 import type { Doc, Workspace } from "../model";
 import { basename, dirname } from "../paths";
 import { FileIcon, IconButton, TextOnly } from "../ui/common";
 import { arrowDirection } from "../ui/direction";
 import { Rearrange } from "../ui/Rearrange";
+import { fileBeside } from "../sideBySide";
 import { moveTabs, nextTabPlace } from "../workspace";
 import type { MenuAt } from "./Menu";
 import type { Commands, Menus } from "./types";
@@ -47,11 +50,19 @@ export function TabBar({
   const { drop, start, bar } = useTabDrag(
     (files, before) => moveTabs(w, files, before) !== w,
     c.moveTabs,
+    c.openBeside &&
+      ((f, side) => {
+        const there = open.find(({ id }) => id === side);
+        if (there) c.openOnSide(f, there);
+        else c.openBeside!(f);
+      }),
   );
+  const beside = fileBeside(w);
   const tabClass = (f: Doc) =>
     [
       "tab",
       f === file && "current",
+      f === beside && "beside",
       selection.has(f) && "selected",
       drop?.files.some((g) => g.id === f.id) && "dragged",
       drop?.before === f.id && "drop-before",
@@ -123,6 +134,17 @@ export function TabBar({
         <Plus />
       </IconButton>
       <span className="fill" />
+      {canMap(file) && (
+        <button
+          aria-label={t("Code map")}
+          title={t("Code map")}
+          className="open-code-map"
+          onClick={() => c.codeMap()}
+        >
+          <Waypoints />
+          <span>{textOnly ? t("Map||code") : t("Code map")}</span>
+        </button>
+      )}
       <button
         ref={save.badgeRef}
         className={

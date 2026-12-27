@@ -36,6 +36,11 @@ import {
 } from "../sync/github";
 import { freeWorkspaceName, openTabs } from "../workspace";
 import { useBranches } from "./useBranches";
+import {
+  useUncommitted,
+  type ChangeFiles,
+  type Uncommitted,
+} from "./useUncommitted";
 import type { RepositoryKeys } from "./useRepositoryKeys";
 import type { Notify } from "../notice";
 import { plural, t } from "../i18n/translate.ts";
@@ -50,6 +55,7 @@ export function useRepository({
   others,
   busy: running,
   setWorkspace,
+  changeFiles,
   addOther,
   switchTo,
   onReceive,
@@ -62,6 +68,8 @@ export function useRepository({
   // Whether a program runs. The workspace can't be switched then.
   busy: boolean;
   setWorkspace: Dispatch<SetStateAction<Workspace>>;
+  // The same, for changes that History calls something else.
+  changeFiles: ChangeFiles;
   // Keeps a workspace without showing it.
   addOther: (project: Project) => void;
   // `workspace` replaces the one of the project.
@@ -76,7 +84,7 @@ export function useRepository({
   const [changes, setChanges] = useState<Change[]>([]);
   const [text, setText] = useState(noText);
   const [busy, setBusy] = useState<
-    "committing" | "getting" | "switching" | "creating"
+    "committing" | "getting" | "switching" | "creating" | Uncommitted
   >();
   // Whether the last commit was refused because GitHub has newer changes.
   const [behind, setBehind] = useState(false);
@@ -324,23 +332,40 @@ export function useRepository({
     }
   }
 
+  // Asks GitHub something. Not with the session of the commits, which may be
+  // saving one right now.
+  const ask = <T>(question: (repository: Repository) => Promise<T>) =>
+    withKeys(forReading(keys.all), (token) =>
+      question(
+        new Repository(connectionTo(token, repository!), fetcher, "open"),
+      ),
+    );
+
   // A file as it was in the commit that this workspace is based on.
-  async function readCommitted(path: string): Promise<Doc> {
+  async function readCommittedBytes(path: string) {
     const { files, commit } = repository!;
     const sha = files[path];
     let bytes = committed.current.get(sha);
     if (!bytes) {
-      bytes = await withKeys(forReading(keys.all), (token) =>
-        // Not the session of the commits, which may be saving one right now.
-        new Repository(connectionTo(token, repository!), fetcher, "open").read(
-          sha,
-          { path, commit },
-        ),
-      );
+      bytes = await ask((session) => session.read(sha, { path, commit }));
       committed.current.set(sha, bytes);
     }
-    return docFromBytes(path, bytes);
+    return bytes;
   }
+  const readCommitted = async (path: string): Promise<Doc> =>
+    docFromBytes(path, await readCommittedBytes(path));
+
+  const uncommitted = useUncommitted({
+    opened: repository,
+    current: () => live.current.workspace,
+    read: readCommittedBytes,
+    changeFiles,
+    blocked: !!busy,
+    setBusy,
+    setError,
+    onReceive,
+    notify,
+  });
 
   const branches = useBranches({
     opened: repository,
@@ -383,6 +408,8 @@ export function useRepository({
     commit,
     getChanges,
     readCommitted,
+    ask,
+    uncommitted,
     current: workspace,
     // Every workspace that holds a repository.
     workspaces,

@@ -319,7 +319,8 @@ dialog {
 .app-menu {
   position: fixed;
   width: max-content;
-  min-width: 246px;
+  /* Wider than the entries of View, so that zooming leaves the menu as it is. */
+  min-width: 272px;
   max-width: min(420px, calc(100vw - 12px));
 }
 .file-menu {
@@ -681,6 +682,10 @@ dialog h2 {
   }
 }
 @container page (max-width: 800px) {
+  /* The Run menu has the same choices. */
+  .std.program {
+    display: none;
+  }
   .rail {
     width: var(--compact-width);
   }
@@ -967,6 +972,26 @@ dialog h2 {
 .problems .problem-fixes button {
   width: auto;
   padding: 0;
+}
+.written-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.problems .written-file button {
+  width: auto;
+}
+.written-file :is(.keep, .kept) {
+  color: var(--accent);
+}
+.written-file .kept {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+}
+.written-file .kept svg {
+  width: 14px;
 }
 .problems .format-hint {
   flex-basis: 100%;

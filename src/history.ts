@@ -12,10 +12,18 @@ export type StepKind =
   | "imported"
   | "received"
   | "edited"
+  | "visual"
   | "formatted"
   | "symbol"
   // The paths of other files in it, after those were renamed or moved.
   | "paths"
+  // Replace in all files.
+  | "text"
+  // Back to the last commit.
+  | "undone"
+  // The user's changes were set aside, and brought back.
+  | "aside"
+  | "back"
   | "renamed"
   | "moved"
   | "deleted"
@@ -172,6 +180,16 @@ const step = (
   more: Partial<HistoryStep> = {},
 ): HistoryStep => ({ id: uid(), when, kind, file, ...more });
 
+// What can change many files at once, which then share a line.
+const together: StepKind[] = [
+  "received",
+  "paths",
+  "text",
+  "undone",
+  "aside",
+  "back",
+];
+
 // Adds what changed between two states of the workspace's files.
 export function record(
   steps: HistoryStep[],
@@ -231,7 +249,7 @@ export function record(
         keep: undefined,
         ...lineCounts(previous, file),
       });
-      if (kind === "received" || kind === "paths") add(next);
+      if (together.includes(kind)) add(next);
       else steps = [next, ...steps];
     }
   }
@@ -299,8 +317,13 @@ const titles: Record<StepKind, string> = {
   imported: msg("Imported <b>{file}</b>"),
   received: msg("Received <b>{file}</b>"),
   edited: msg("Edited <b>{file}</b>"),
+  visual: msg("Edited visually in <b>{file}</b>"),
   formatted: msg("Formatted <b>{file}</b>"),
   symbol: msg("Renamed symbol in <b>{file}</b>"),
+  text: msg("Replaced text in <b>{file}</b>"),
+  undone: msg("Undid changes in <b>{file}</b>"),
+  aside: msg("Set aside changes in <b>{file}</b>"),
+  back: msg("Brought back changes in <b>{file}</b>"),
   paths: msg("Updated paths in <b>{file}</b>"),
   renamed: msg("Renamed <b>{file}</b>"),
   moved: msg("Moved <b>{file}</b>"),

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Blocks,
   BookOpen,
   Boxes,
   FolderTree,
@@ -120,6 +121,11 @@ export const guides: Guide[] = [
       </>,
       <>
         {rich(
+          "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.",
+        )}
+      </>,
+      <>
+        {rich(
           'Programs can read files from the workspace, for example with <code>fopen("data/input.txt", "r")</code>.',
         )}
       </>,
@@ -127,9 +133,30 @@ export const guides: Guide[] = [
     action: { label: msg("Compiler settings"), do: (c) => c.showSettings(1) },
   },
   {
+    id: "visual-editor",
+    title: msg("Work with blocks"),
+    summary: msg("Go from source to a diagram and back"),
+    icon: Blocks,
+    steps: () => [
+      rich(
+        "Choose <b>Code map</b> beside the tabs. Select a function to see its callers, the values they pass and the steps in its body.",
+      ),
+      rich(
+        "Choose <b>Edit visually</b> to work on that function. For a blank board, check <b>Start with blocks in an empty file</b> when creating a file, then add <b>Main</b>.",
+      ),
+      t(
+        "Drag blocks onto the board or click to add them. Connect dots to supply values and arrows to change the order. Drag a title to move a block.",
+      ),
+      rich(
+        "Choose <b>Review code</b> to compare the sources. <b>Apply to code</b> updates the file or cell and records the change in History.",
+      ),
+    ],
+    action: { label: msg("New file"), do: (c) => c.create() },
+  },
+  {
     id: "visualize",
     title: msg("See how your code runs"),
-    summary: msg("Visualizer, coverage and profiler"),
+    summary: msg("Debugger, visualizer and profiler"),
     icon: Workflow,
     steps: () => [
       <>
@@ -140,6 +167,11 @@ export const guides: Guide[] = [
       <>
         {rich(
           "<b>Visualize execution</b> records the program. Step forward and back to watch variables, arrays and function calls change.",
+        )}
+      </>,
+      <>
+        {rich(
+          "<b>Debug program</b>, also the bug beside Run, stops where you click beside a line number. Then go on line by line and look at every variable.",
         )}
       </>,
       <>

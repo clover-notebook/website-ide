@@ -91,7 +91,8 @@ dialog.leaving {
   }
 
   /* A file, side panel or terminal page that replaces another. */
-  .content > :is(.notebook, .empty),
+  .content > .empty,
+  .side-file > .notebook,
   .file-contents > :not(.file-bar) {
     animation: arrive var(--motion) var(--motion-ease);
   }
