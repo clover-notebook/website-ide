@@ -319,7 +319,8 @@ dialog {
 .app-menu {
   position: fixed;
   width: max-content;
-  min-width: 246px;
+  /* Wider than the entries of View, so that zooming leaves the menu as it is. */
+  min-width: 272px;
   max-width: min(420px, calc(100vw - 12px));
 }
 .file-menu {
