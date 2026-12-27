@@ -1,15 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  chartLimits,
-  histogram,
-  rangeOf,
-  readCharts,
-  ticks,
-  type Chart,
-} from "../src/charts.ts";
+import { chartLimits, readCharts, type Chart } from "../src/charts.ts";
 import { chartRecorder } from "../src/runtime/chartRecorder.ts";
-import { measure } from "../src/ui/paintChart.ts";
+import { histogram, measure, rangeOf, ticks } from "../src/ui/paintChart.ts";
 
 test("ranges and ticks cover empty, equal and negative values", () => {
   assert.deepEqual(rangeOf([]), [0, 1]);
