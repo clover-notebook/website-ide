@@ -945,6 +945,14 @@ function Workbench({
     searchEditor,
     renameSymbol: () => symbols.renameSymbol(),
     goToDefinition: () => symbols.goToDefinition(),
+    goBack() {
+      if (!navigation.goAlong("back"))
+        notify(t("There is no earlier place to go back to."), "hint");
+    },
+    goForward() {
+      if (!navigation.goAlong("forward"))
+        notify(t("There is no later place to go to."), "hint");
+    },
     findReferences: () => symbols.findReferences(),
     format: () => void format(),
     run,

@@ -29,6 +29,7 @@ export const shortcuts = [
   [msg("Find and replace"), "Ctrl + F"],
   [msg("Search workspace"), "Ctrl + Shift + F"],
   [msg("Go to definition"), msg("F12 / Ctrl + click")],
+  [msg("Go back / forward after a jump"), "Ctrl + F12 / Ctrl + Shift + F12"],
   [msg("Rename symbol"), "F2"],
   [msg("Find references"), "Shift + F12"],
   [msg("Fix problem"), "Ctrl + ."],

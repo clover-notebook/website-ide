@@ -230,6 +230,18 @@ export function applicationMenus(
         disabled: !file,
       },
       {
+        label: t("Go back"),
+        key: "Ctrl F12",
+        do: c.goBack,
+        disabled: !w.files.length,
+      },
+      {
+        label: t("Go forward"),
+        key: "Ctrl Shift F12",
+        do: c.goForward,
+        disabled: !w.files.length,
+      },
+      {
         label: t("Find references"),
         key: "Shift F12",
         do: () => c.findReferences(),

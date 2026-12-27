@@ -140,6 +140,7 @@ For common printf and scanf format warnings, Clover explains the type or argumen
 | Hold Ctrl | See the signature and inline argument names while hovering over a function call or placing the caret inside it. |
 | Ctrl+Shift+Space | Show the current signature and highlight the active argument. Settings → Editor → Function parameters offers Hold Ctrl (default), Automatic and Off. |
 | Right-click / Shift+F10 | Open code actions in a C file, header or notebook code cell. Shift+right-click keeps the browser menu. |
+| Ctrl+F12 / Ctrl+Shift+F12 | Go back to where you were before a jump, such as Go to definition, a search result or another file, and forward again |
 | Shift+F12 | Find references to the selected name, in every connected file and notebook. Choose a result to jump to it. |
 | F2 | Preview a rename of any C name, in every connected file and notebook, with History snapshots on apply. Notebooks use document order. Run All afterwards. |
 | F12 / Ctrl or Cmd + click | Go to the C definition, including other cells and workspace globals. Uses a unique declaration if no implementation is available. |
