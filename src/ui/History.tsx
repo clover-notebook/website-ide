@@ -40,6 +40,7 @@ const icons: Record<StepKind, LucideIcon> = {
   edited: Pencil,
   formatted: WandSparkles,
   symbol: ReplaceAll,
+  text: ReplaceAll,
   paths: FileSymlink,
   renamed: TextCursorInput,
   moved: FolderInput,

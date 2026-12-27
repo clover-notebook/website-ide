@@ -89,6 +89,12 @@
     "many": "{count} файлов изменились на двух устройствах. Обе версии сохранены.",
     "other": "{count} файла изменились на двух устройствах. Обе версии сохранены."
   },
+  "{count} files changed since, so they stay as they are": {
+    "one": "{count} файл с тех пор изменился и остаётся как есть",
+    "few": "{count} файла с тех пор изменились и остаются как есть",
+    "many": "{count} файлов с тех пор изменились и остаются как есть",
+    "other": "{count} файла с тех пор изменились и остаются как есть"
+  },
   "{count} headers": {
     "one": "{count} заголовок",
     "few": "{count} заголовка",
@@ -136,12 +142,6 @@
     "few": "{count} совпадения",
     "many": "{count} совпадений",
     "other": "{count} совпадения"
-  },
-  "{count} matching lines": {
-    "one": "Найдена {count} строка",
-    "few": "Найдено {count} строки",
-    "many": "Найдено {count} строк",
-    "other": "Найдено {count} строки"
   },
   "{count} more complete lines": {
     "one": "ещё {count} полная строка",
@@ -1045,6 +1045,7 @@
   "Hide icons": "Скрыть значки",
   "Hide minimap": "Скрыть мини-карту",
   "Hide output": "Скрыть вывод",
+  "Hide replace": "Скрыть замену",
   "Highlight autosave status": "Подсветить состояние сохранения",
   "Histogram of {names}": "Гистограмма: {names}",
   "History": "История",
@@ -1202,6 +1203,7 @@
   "Manual": "Вручную",
   "Markdown": "Markdown",
   "match case": "с учётом регистра",
+  "Match case": "С учётом регистра",
   "Match replaced on line {line}": "Заменено совпадение в строке {line}",
   "Matches replaced: {count}": "Заменено совпадений: {count}",
   "Mathematical constants": "Математические константы",
@@ -1225,7 +1227,7 @@
   "More": "Ещё",
   "More about execution modes…": "Подробнее о режимах запуска…",
   "More compiler settings…": "Другие настройки компилятора…",
-  "More than {count} matching lines": "Найдено больше {count} строк",
+  "More than {count} matches": "Больше {count} совпадений",
   "Move": "Переместить",
   "Move {name}": "Переместить {name}",
   "Move cell down": "Переместить ячейку вниз",
@@ -1430,6 +1432,7 @@
     "other": "Вставлено {count} файла"
   },
   "Pasted {name}": "Вставлено: {name}",
+  "Pattern (regular expression)": "Шаблон (регулярное выражение)",
   "Pause": "Приостановить",
   "Pause playback": "Пауза",
   "Paused": "Приостановлено",
@@ -1593,11 +1596,22 @@
   "Render Markdown": "Показать Markdown",
   "Repeated names in this selection require renaming. Import separately to preserve them.": "Повторяющиеся имена в этом выборе нужно изменить. Чтобы сохранить их, импортируйте файлы по отдельности.",
   "replace all": "заменить все",
+  "Replace all in {name}": "Заменить все в {name}",
+  "Replace all in all files": "Заменить во всех файлах",
   "Replace and import": "Заменить и импортировать",
   "Replace conflicting files": "Заменить конфликтующие файлы",
+  "Replace this one": "Заменить только это",
+  "Replace with": "Заменить на",
   "Replace||in a file": "Заменить",
   "replace||one match": "заменить",
+  "Replaced {count} matches in {files}": {
+    "one": "Заменено {count} совпадение. Где: {files}",
+    "few": "Заменено {count} совпадения. Где: {files}",
+    "many": "Заменено {count} совпадений. Где: {files}",
+    "other": "Заменено {count} совпадения. Где: {files}"
+  },
   "Replaced <b>{file}</b>": "Заменён <b>{file}</b>",
+  "Replaced text in <b>{file}</b>": "Текст заменён в <b>{file}</b>",
   "Report a problem": "Сообщить о проблеме",
   "Repository": "Репозиторий",
   "Repository or link": "Репозиторий или ссылка",
@@ -1739,6 +1753,7 @@
   "Show me around": "Показать",
   "Show more lines": "Показать больше строк",
   "Show output": "Показать вывод",
+  "Show replace": "Показать замену",
   "Show the argument list while typing or hold Ctrl over a call. Ctrl+Shift+Space opens it on demand.": "Показывает список аргументов при вводе или когда вы держите Ctrl над вызовом. Ctrl+Shift+Пробел открывает его в любой момент.",
   "Show the messages of Clang beside the code.": "Показывает сообщения Clang рядом с кодом.",
   "Show the text": "Показать текст",
@@ -1985,6 +2000,7 @@
     "many": "Будет заменено {count} файлов в {name}. Если нужна резервная копия, сначала экспортируйте ZIP.",
     "other": "Будут заменены {count} файла в {name}. Если нужна резервная копия, сначала экспортируйте ZIP."
   },
+  "This pattern can’t be read: {problem}": "Не удалось прочитать шаблон: {problem}",
   "This permanently removes every earlier version, snapshot and deleted file. The files in your workspace stay as they are.": "Это навсегда удалит все прежние версии, снимки и удалённые файлы. Файлы рабочего пространства останутся как есть.",
   "This program has no main function. Open the file that contains main and run it.": "В этой программе нет функции main. Откройте файл с main и запустите его.",
   "This replaces {library}, which you added before.": "Это заменит {library}, добавленную вами раньше.",
@@ -2026,6 +2042,7 @@
   "Toggle word wrap": "Включить или выключить перенос строк",
   "Too many probes. Try a smaller program.": "Слишком много точек измерения. Попробуйте программу поменьше.",
   "Too many statements to visualize. Try a smaller program.": "Слишком много инструкций для визуализации. Попробуйте программу поменьше.",
+  "Took the replacement back": "Замена отменена",
   "Top to bottom": "Сверху вниз",
   "Transparency": "Прозрачность",
   "Tree": "Дерево",
@@ -2158,6 +2175,7 @@
   "When the program asks for input, type it in the terminal and press <kbd>Enter</kbd>. {key} stops a program.": "Когда программа попросит ввод, напишите его в терминале и нажмите <kbd>Enter</kbd>. {key} останавливает программу.",
   "Where #include looks, besides the folder of the file and the workspace root.": "Где ищет #include, кроме папки файла и корня рабочего пространства.",
   "Which {language} do you write?": "На каком {language} вы пишете?",
+  "Whole word": "Целое слово",
   "Wide character classification": "Классификация широких символов",
   "Wide characters and strings": "Широкие символы и строки",
   "width": "ширина",

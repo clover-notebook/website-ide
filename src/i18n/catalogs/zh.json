@@ -47,6 +47,9 @@
   "{count} files changed on two devices. Both versions were kept.": {
     "other": "{count} 个文件在两台设备上都有更改。两个版本都已保留。"
   },
+  "{count} files changed since, so they stay as they are": {
+    "other": "{count} 个文件此后有更改，因此保持不变"
+  },
   "{count} headers": {
     "other": "{count} 个头文件"
   },
@@ -70,9 +73,6 @@
   },
   "{count} matches": {
     "other": "{count} 个匹配项"
-  },
-  "{count} matching lines": {
-    "other": "找到 {count} 行"
   },
   "{count} more complete lines": {
     "other": "另有 {count} 个完整行"
@@ -916,6 +916,7 @@
   "Hide icons": "隐藏图标",
   "Hide minimap": "隐藏缩略图",
   "Hide output": "隐藏输出",
+  "Hide replace": "隐藏替换",
   "Highlight autosave status": "突出显示保存状态",
   "Histogram of {names}": "{names} 的直方图",
   "History": "历史记录",
@@ -1073,6 +1074,7 @@
   "Manual": "手动",
   "Markdown": "Markdown",
   "match case": "区分大小写",
+  "Match case": "区分大小写",
   "Match replaced on line {line}": "已替换第 {line} 行的匹配项",
   "Matches replaced: {count}": "已替换 {count} 处匹配",
   "Mathematical constants": "数学常量",
@@ -1096,7 +1098,7 @@
   "More": "更多",
   "More about execution modes…": "了解运行模式…",
   "More compiler settings…": "更多编译器设置…",
-  "More than {count} matching lines": "找到超过 {count} 行",
+  "More than {count} matches": "超过 {count} 个匹配项",
   "Move": "移动",
   "Move {name}": "移动 {name}",
   "Move cell down": "下移单元格",
@@ -1295,6 +1297,7 @@
     "other": "已粘贴 {count} 个文件"
   },
   "Pasted {name}": "已粘贴 {name}",
+  "Pattern (regular expression)": "模式（正则表达式）",
   "Pause": "暂停",
   "Pause playback": "暂停",
   "Paused": "已暂停",
@@ -1452,11 +1455,19 @@
   "Render Markdown": "显示 Markdown",
   "Repeated names in this selection require renaming. Import separately to preserve them.": "所选内容中的重复名称需要更改。请分别导入以保留它们。",
   "replace all": "全部替换",
+  "Replace all in {name}": "替换 {name} 中的全部",
+  "Replace all in all files": "在所有文件中替换",
   "Replace and import": "替换并导入",
   "Replace conflicting files": "替换冲突的文件",
+  "Replace this one": "仅替换此处",
+  "Replace with": "替换为",
   "Replace||in a file": "替换",
   "replace||one match": "替换",
+  "Replaced {count} matches in {files}": {
+    "other": "已在 {files} 中替换 {count} 处"
+  },
   "Replaced <b>{file}</b>": "替换了 <b>{file}</b>",
+  "Replaced text in <b>{file}</b>": "替换了 <b>{file}</b> 中的文本",
   "Report a problem": "报告问题",
   "Repository": "仓库",
   "Repository or link": "仓库或链接",
@@ -1595,6 +1606,7 @@
   "Show me around": "带我看看",
   "Show more lines": "显示更多行",
   "Show output": "显示输出",
+  "Show replace": "显示替换",
   "Show the argument list while typing or hold Ctrl over a call. Ctrl+Shift+Space opens it on demand.": "输入时，或按住 Ctrl 指向函数调用时，显示参数列表。Ctrl+Shift+空格可随时打开。",
   "Show the messages of Clang beside the code.": "在代码旁显示 Clang 的消息。",
   "Show the text": "显示文本",
@@ -1838,6 +1850,7 @@
   "This overwrites {count} files in {name}. Export a ZIP first if you need a backup.": {
     "other": "这会替换 {name} 中的 {count} 个文件。如需备份，请先导出 ZIP。"
   },
+  "This pattern can’t be read: {problem}": "无法读取此模式：{problem}",
   "This permanently removes every earlier version, snapshot and deleted file. The files in your workspace stay as they are.": "这会永久移除所有早期版本、快照和已删除的文件。工作区中的文件保持不变。",
   "This program has no main function. Open the file that contains main and run it.": "此程序没有 main 函数。请打开包含 main 的文件并运行。",
   "This replaces {library}, which you added before.": "这会替换您之前添加的 {library}。",
@@ -1879,6 +1892,7 @@
   "Toggle word wrap": "切换自动换行",
   "Too many probes. Try a smaller program.": "测量点过多。请尝试更小的程序。",
   "Too many statements to visualize. Try a smaller program.": "要可视化的语句过多。请尝试更小的程序。",
+  "Took the replacement back": "已撤销替换",
   "Top to bottom": "从上到下",
   "Transparency": "透明度",
   "Tree": "树形",
@@ -2005,6 +2019,7 @@
   "When the program asks for input, type it in the terminal and press <kbd>Enter</kbd>. {key} stops a program.": "程序请求输入时，请在终端中键入并按 <kbd>Enter</kbd>。{key} 可停止程序。",
   "Where #include looks, besides the folder of the file and the workspace root.": "除文件所在文件夹和工作区根目录外，#include 还会查找的位置。",
   "Which {language} do you write?": "你使用哪种 {language}？",
+  "Whole word": "全词匹配",
   "Wide character classification": "宽字符分类",
   "Wide characters and strings": "宽字符与宽字符串",
   "width": "宽度",

@@ -146,6 +146,7 @@ import {
 } from "./workbench/types";
 import { loadTutorial } from "./tutorial/load";
 import { tutorialNames } from "./tutorial/tutorial";
+import { useReplaceText } from "./workbench/useReplaceText";
 import { useAutosave } from "./workbench/useAutosave";
 import { useConnection, type ConnectionState } from "./workbench/useConnection";
 import { useEditorNavigation } from "./workbench/useEditorNavigation";
@@ -493,6 +494,7 @@ function Workbench({
     showDialog,
     notify,
   });
+  const textReplacement = useReplaceText({ workspace: w, history, notify });
   // The breakpoint whose condition is being written, as "id:line".
   const [condition, setCondition] = useState<string>();
   const debug = useDebugger({
@@ -1352,6 +1354,7 @@ function Workbench({
         )}
         {side && (
           <Sidebar
+            {...textReplacement}
             side={side}
             workspace={w}
             file={file}

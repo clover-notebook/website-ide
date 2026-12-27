@@ -47,6 +47,9 @@
   "{count} files changed on two devices. Both versions were kept.": {
     "other": "{count} 個のファイルが 2 台の端末で変更されました。両方の版を残しました。"
   },
+  "{count} files changed since, so they stay as they are": {
+    "other": "その後に変更された {count} 個のファイルはそのままです"
+  },
   "{count} headers": {
     "other": "{count} 個のヘッダー"
   },
@@ -70,9 +73,6 @@
   },
   "{count} matches": {
     "other": "{count} 件の一致"
-  },
-  "{count} matching lines": {
-    "other": "{count} 行が一致"
   },
   "{count} more complete lines": {
     "other": "ほかに {count} 行"
@@ -916,6 +916,7 @@
   "Hide icons": "アイコンを隠す",
   "Hide minimap": "ミニマップを隠す",
   "Hide output": "出力を隠す",
+  "Hide replace": "置換を隠す",
   "Highlight autosave status": "保存状態を強調表示",
   "Histogram of {names}": "{names} のヒストグラム",
   "History": "履歴",
@@ -1073,6 +1074,7 @@
   "Manual": "手動",
   "Markdown": "Markdown",
   "match case": "大文字と小文字を区別",
+  "Match case": "大文字と小文字を区別",
   "Match replaced on line {line}": "{line} 行目の一致を置換しました",
   "Matches replaced: {count}": "{count} 件を置換しました",
   "Mathematical constants": "数学定数",
@@ -1096,7 +1098,7 @@
   "More": "その他",
   "More about execution modes…": "実行モードについて…",
   "More compiler settings…": "その他のコンパイラー設定…",
-  "More than {count} matching lines": "{count} 行を超える一致",
+  "More than {count} matches": "{count} 件を超える一致",
   "Move": "移動",
   "Move {name}": "{name} を移動",
   "Move cell down": "セルを下へ移動",
@@ -1295,6 +1297,7 @@
     "other": "{count} 個のファイルを貼り付けました"
   },
   "Pasted {name}": "{name} を貼り付けました",
+  "Pattern (regular expression)": "パターン（正規表現）",
   "Pause": "一時停止",
   "Pause playback": "一時停止",
   "Paused": "一時停止中",
@@ -1452,11 +1455,19 @@
   "Render Markdown": "Markdown を表示",
   "Repeated names in this selection require renaming. Import separately to preserve them.": "選択内の重複した名前は変更が必要です。そのまま残すには別々にインポートしてください。",
   "replace all": "すべて置換",
+  "Replace all in {name}": "{name} 内をすべて置換",
+  "Replace all in all files": "すべてのファイルで置換",
   "Replace and import": "置き換えてインポート",
   "Replace conflicting files": "競合するファイルを置き換える",
+  "Replace this one": "この箇所だけ置換",
+  "Replace with": "置換後の文字列",
   "Replace||in a file": "置換",
   "replace||one match": "置換",
+  "Replaced {count} matches in {files}": {
+    "other": "{files}で {count} 件を置換しました"
+  },
   "Replaced <b>{file}</b>": "<b>{file}</b> を置き換え",
+  "Replaced text in <b>{file}</b>": "<b>{file}</b> のテキストを置換",
   "Report a problem": "問題を報告",
   "Repository": "リポジトリ",
   "Repository or link": "リポジトリまたはリンク",
@@ -1595,6 +1606,7 @@
   "Show me around": "案内を見る",
   "Show more lines": "さらに行を表示",
   "Show output": "出力を表示",
+  "Show replace": "置換を表示",
   "Show the argument list while typing or hold Ctrl over a call. Ctrl+Shift+Space opens it on demand.": "入力中、または Ctrl を押しながら呼び出しを指したときに引数の一覧を表示します。Ctrl+Shift+Space でいつでも開けます。",
   "Show the messages of Clang beside the code.": "Clang のメッセージをコードの横に表示します。",
   "Show the text": "テキストを表示",
@@ -1838,6 +1850,7 @@
   "This overwrites {count} files in {name}. Export a ZIP first if you need a backup.": {
     "other": "{name} の {count} 個のファイルを置き換えます。バックアップが必要なら、先に ZIP をエクスポートしてください。"
   },
+  "This pattern can’t be read: {problem}": "このパターンは読み取れません: {problem}",
   "This permanently removes every earlier version, snapshot and deleted file. The files in your workspace stay as they are.": "以前の版、スナップショット、削除したファイルがすべて完全に消えます。ワークスペースのファイルはそのまま残ります。",
   "This program has no main function. Open the file that contains main and run it.": "このプログラムには main 関数がありません。main があるファイルを開いて実行してください。",
   "This replaces {library}, which you added before.": "以前に追加した {library} を置き換えます。",
@@ -1879,6 +1892,7 @@
   "Toggle word wrap": "行の折り返しを切り替え",
   "Too many probes. Try a smaller program.": "計測点が多すぎます。もっと小さいプログラムでお試しください。",
   "Too many statements to visualize. Try a smaller program.": "可視化する文が多すぎます。もっと小さいプログラムでお試しください。",
+  "Took the replacement back": "置換を元に戻しました",
   "Top to bottom": "上から下へ",
   "Transparency": "透明度",
   "Tree": "ツリー",
@@ -2005,6 +2019,7 @@
   "When the program asks for input, type it in the terminal and press <kbd>Enter</kbd>. {key} stops a program.": "プログラムが入力を求めたら、ターミナルに入力して <kbd>Enter</kbd> を押します。{key} でプログラムを停止します。",
   "Where #include looks, besides the folder of the file and the workspace root.": "ファイルのフォルダーとワークスペースの最上位に加えて、#include が探す場所です。",
   "Which {language} do you write?": "どの {language} を書きますか？",
+  "Whole word": "単語単位",
   "Wide character classification": "ワイド文字の分類",
   "Wide characters and strings": "ワイド文字と文字列",
   "width": "幅",
