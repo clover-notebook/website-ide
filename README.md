@@ -146,6 +146,7 @@ For common printf and scanf format warnings, Clover explains the type or argumen
 | F12 / Ctrl or Cmd + click | Go to the C definition, including other cells and workspace globals. Uses a unique declaration if no implementation is available. |
 | Ctrl+K | Search files, functions and commands |
 | Ctrl+. | Fix the problem in this line |
+| F4 | Switch between a source file and its header |
 | Shift+F4 | Two files side by side, or one again |
 | Ctrl+Shift+F | Find and replace text across the workspace |
 | Ctrl+F / Ctrl+G | Find and replace in an editor / go to line. In the hex viewer, find / go to offset |

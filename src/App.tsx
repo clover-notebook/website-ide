@@ -41,6 +41,7 @@ import { viewOf } from "./ui/childWindow";
 import { rememberLook } from "./loading/look";
 import { motionScale } from "./motionSpeed";
 import {
+  isHeader,
   isCodeFile,
   languageOf,
   workspaceLanguage,
@@ -151,6 +152,7 @@ import {
 import { loadTutorial } from "./tutorial/load";
 import { tutorialNames } from "./tutorial/tutorial";
 import { SideBySide } from "./workbench/SideBySide";
+import { counterpart } from "./counterpart";
 import { closeSide, fileBeside, openBeside, toggleSides } from "./sideBySide";
 import { useReplaceText } from "./workbench/useReplaceText";
 import { useAutosave } from "./workbench/useAutosave";
@@ -945,6 +947,19 @@ function Workbench({
     searchEditor,
     renameSymbol: () => symbols.renameSymbol(),
     goToDefinition: () => symbols.goToDefinition(),
+    switchToCounterpart:
+      file && !file.cells && isCodeFile(file.name)
+        ? () => {
+            const other = counterpart(file, w.files);
+            if (other) return open({ doc: other });
+            notify(
+              isHeader(file.name)
+                ? t("No source file here has the name of this header.")
+                : t("No header here has the name of this file."),
+              "hint",
+            );
+          }
+        : undefined,
     goBack() {
       if (!navigation.goAlong("back"))
         notify(t("There is no earlier place to go back to."), "hint");

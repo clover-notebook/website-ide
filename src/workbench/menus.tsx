@@ -230,6 +230,12 @@ export function applicationMenus(
         disabled: !file,
       },
       {
+        label: t("Switch between source and header"),
+        key: "F4",
+        do: () => c.switchToCounterpart?.(),
+        disabled: !c.switchToCounterpart,
+      },
+      {
         label: t("Go back"),
         key: "Ctrl F12",
         do: c.goBack,
