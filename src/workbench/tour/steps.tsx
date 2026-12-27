@@ -100,7 +100,7 @@ export const tourSteps: TourStep[] = [
     id: "search",
     title: msg("Find anything"),
     text: () =>
-      rich("Search for any file or command here, or press {key}.", {
+      rich("Search for any file, function or command here, or press {key}.", {
         key: <Key of="Command palette" />,
       }),
     show: [[".top .quick", ".top .mini-search"]],

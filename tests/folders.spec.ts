@@ -260,7 +260,7 @@ test("folders collapse, keep a selection and reveal the open file", async ({
 
   await file(page, "two/util.h").locator(".file-name").click();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a filename or command…").fill("one/util.h");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("one/util.h");
   await page.keyboard.press("Enter");
   await expect(file(page, "one/util.h")).toBeVisible();
   // Tabs with the same file name say which folder they come from.
@@ -316,7 +316,7 @@ test("folders start closed, and all collapse and expand at once", async ({
   // Opening a file still reveals it.
   await collapse.click();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a filename or command…").fill("b.h");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("b.h");
   await page.keyboard.press("Enter");
   await expect(file(page, "src/lib/b.h")).toBeVisible();
   await expect(file(page, "docs/c.md")).toHaveCount(0);

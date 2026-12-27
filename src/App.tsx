@@ -1838,12 +1838,14 @@ function Workbench({
       )}
       {dialog?.type === "palette" && (
         <Palette
-          items={[
-            ...w.files.map((f) => ({
-              label: f.name,
-              do: () => open({ doc: f }),
-              icon: <FileIcon name={f.name} />,
-            })),
+          files={w.files.map((f) => ({
+            label: f.name,
+            do: () => open({ doc: f }),
+            icon: <FileIcon name={f.name} />,
+          }))}
+          sources={w.files}
+          open={open}
+          actions={[
             ...Object.values(menus)
               .flat()
               .filter((action) => !action.zoomRow),
