@@ -85,7 +85,7 @@ export type Dialog =
   | { type: "news"; id?: string }
   | { type: "settings"; tab: number }
   // The choice of C or C++ and its strictness, for the first file someone makes.
-  | { type: "setup"; language: Language }
+  | { type: "setup"; language: Language; visualFile?: string }
   | {
       type: "name";
       purpose: NamePurpose;
@@ -106,6 +106,7 @@ export type Dialog =
   // With a library: gets its latest version.
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
+  | { type: "code-map"; unit: string; offset?: number; edit?: boolean }
   | { type: "remove-repository"; workspace: Workspace }
   // Starts with these files, or with all of the workspace.
   | { type: "print"; files: Doc[] }
@@ -168,6 +169,7 @@ export type Commands = {
   goBack: () => void;
   goForward: () => void;
   findReferences: () => void;
+  codeMap: (unit?: string, offset?: number, edit?: boolean) => void;
   format: () => void;
 
   run: () => void;

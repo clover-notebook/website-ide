@@ -96,6 +96,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/ui/`                            | React components, each with its own CSS file where needed                                 |
 | `src/ui/views/`                      | One module for each type of file that is not shown as text                                |
 | `src/editor/`                        | Code intelligence and CodeMirror extensions: symbols, completion, signatures, diagnostics |
+| `src/codeMap/`, `src/ui/codeMap/`    | Static source analysis and graph layout, then the interactive diagram and SVG export     |
+| `src/visual/`, `src/ui/visual/`      | Lossless block model, source generation and editing operations, then the visual editor     |
 | `src/runtime/`                       | Compiling, running, sessions, coverage, profiler, variables, visualizer                   |
 | `src/runtime/debugger/`              | The debugger: where a program can stop, its variables, watches and steps                  |
 | `src/sync/`                          | Syncing with a private repository: GitHub calls, storage format, merging                  |
@@ -177,6 +179,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How replacing in all files works:** `findInFiles.ts` finds and replaces without React. It looks again when it replaces, because files can change after they were listed. History keeps only a few files, so `useReplaceText.ts` keeps the files from before the last replacement for **Undo**, and leaves alone what was edited since.
 
 **How Rename, Go to definition and Find references work:** `symbols.ts` is the entry point. `symbolIndex.ts` reads each program, meaning a `.c` file or notebook with the workspace headers it includes. `expand.ts` expands macros while keeping where each token was written, and `cParser.ts` works out what every name refers to, including the structure a field belongs to. When a name's meaning is unclear, refuse the rename instead of guessing.
+
+**How Code map and Visual editor work.** Both parse a snapshot locally in `codeMap/map.worker.ts`. The diagram describes possible connections in the source. The editor works on a separate draft of one file or cell. Every untouched block, including unrecognized syntax, must emit the original text exactly. Keep positions separate from execution order. On Apply, check the current document again, preserve notebook output and record one change in History. A rename asks the code map which name each use belongs to (`visual/names.ts`), so it also reaches source without blocks of its own. It must never leave two variables mixed up.
 
 **How going back after a jump works:** every way to go somewhere calls `open` in `useEditorNavigation.ts`, which first keeps where the user was. `places.ts` has the rules, and finds a line again by its text after an edit moved it.
 

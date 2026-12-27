@@ -12,6 +12,7 @@ export type StepKind =
   | "imported"
   | "received"
   | "edited"
+  | "visual"
   | "formatted"
   | "symbol"
   // The paths of other files in it, after those were renamed or moved.
@@ -316,6 +317,7 @@ const titles: Record<StepKind, string> = {
   imported: msg("Imported <b>{file}</b>"),
   received: msg("Received <b>{file}</b>"),
   edited: msg("Edited <b>{file}</b>"),
+  visual: msg("Edited visually in <b>{file}</b>"),
   formatted: msg("Formatted <b>{file}</b>"),
   symbol: msg("Renamed symbol in <b>{file}</b>"),
   text: msg("Replaced text in <b>{file}</b>"),

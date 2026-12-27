@@ -58,6 +58,7 @@ import type { Account } from "./sync/github";
 import { chooseTheme } from "./theme";
 import { themes } from "./themes";
 import { codeActions } from "./ui/codeMenu";
+import "./ui/codeMap/map.css";
 import { fixesFor } from "./workbench/fixes";
 import { rem } from "./ui/scale";
 import { FileIcon, IconButton, TextOnly } from "./ui/common";
@@ -253,6 +254,7 @@ type Arrival = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
 export default function App({
@@ -750,11 +752,18 @@ function Workbench({
     },
     showDialog,
     openWorkspace: (workspace) => switchTo({ workspace, versions: [] }),
-    onDone: (created) => {
+    onDone: (created, visual) => {
       close();
       hideOverlay();
-      if (created && !s.setUp && isRunnable(created))
-        showDialog({ type: "setup", language: languageOf(created) });
+      if (!created) return;
+      if (!s.setUp && isRunnable(created))
+        showDialog({
+          type: "setup",
+          language: languageOf(created),
+          visualFile: visual ? created.id : undefined,
+        });
+      else if (visual)
+        showDialog({ type: "code-map", unit: created.id, edit: true });
     },
   });
   // What Run starts: the program that the user chose, or the file on show. A
@@ -969,6 +978,8 @@ function Workbench({
         notify(t("There is no later place to go to."), "hint");
     },
     findReferences: () => symbols.findReferences(),
+    codeMap: (unit = currentId(), offset, edit = false) =>
+      showDialog({ type: "code-map", unit, offset, edit }),
     format: () => void format(),
     run,
     runCurrent,
@@ -1142,6 +1153,8 @@ function Workbench({
           rename: () => symbols.renameSymbol(id, offset),
           definition: () => symbols.goToDefinition(id, offset),
           references: () => symbols.findReferences(id, offset),
+          codeMap: () => commands.codeMap(id, offset),
+          editVisually: () => commands.codeMap(id, offset, true),
           find: () => searchEditor(view),
           format: () => format(id),
           authors: lineAuthors.toggle(f),
@@ -1752,6 +1765,21 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "code-map" && file && (
+        <Suspense fallback={null}>
+          <CodeMap
+            file={file}
+            files={w.files}
+            project={s.project}
+            cursor={dialog}
+            indent={s.indent}
+            busy={r.busy}
+            commit={(patch) => patchFile(file.id, patch, { kind: "visual" })}
+            open={open}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "references" && (
         <ReferencesDialog
           files={dialog.files}
@@ -1829,8 +1857,8 @@ function Workbench({
               ? (name) => naming.nameUpdates(dialog, name)
               : undefined
           }
-          submit={(name, location, skipped) =>
-            naming.submitName(dialog, name, location, skipped)
+          submit={(name, location, skipped, visual) =>
+            naming.submitName(dialog, name, location, skipped, visual)
           }
           close={close}
         />
@@ -1909,7 +1937,11 @@ function Workbench({
           settings={s}
           language={dialog.language}
           change={changeSettings}
-          close={close}
+          close={() => {
+            if (file && dialog.visualFile === file.id)
+              showDialog({ type: "code-map", unit: file.id, edit: true });
+            else close();
+          }}
         />
       )}
       {touring && (

@@ -3,6 +3,7 @@ import { gotoLine } from "@codemirror/search";
 import {
   Bug,
   BookOpen,
+  Blocks,
   Camera,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -34,10 +35,12 @@ import {
   SlidersHorizontal,
   SquareTerminal,
   Trash2,
+  Waypoints,
   Workflow,
   X,
   Columns2,
 } from "lucide-react";
+import { canMap } from "../codeMap/model";
 import { fixHere } from "../editor/quickFixes";
 import { fileBeside } from "../sideBySide";
 import { serialize, type Doc, type Settings, type Workspace } from "../model";
@@ -254,6 +257,18 @@ export function applicationMenus(
         disabled: !file,
       },
       { label: t("Fix problem"), do: c.editAction(fixHere), key: "Ctrl ." },
+      {
+        label: t("Code map"),
+        do: () => c.codeMap(),
+        disabled: !canMap(file),
+        icon: <Waypoints />,
+      },
+      {
+        label: t("Visual editor"),
+        do: () => c.codeMap(undefined, undefined, true),
+        disabled: !canMap(file),
+        icon: <Blocks />,
+      },
       { label: t("Go to line"), do: c.editAction(gotoLine), key: "Ctrl G" },
       {
         label: t("Toggle comment"),
