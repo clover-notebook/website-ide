@@ -96,6 +96,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/ui/`                            | React components, each with its own CSS file where needed                                 |
 | `src/ui/views/`                      | One module for each type of file that is not shown as text                                |
 | `src/editor/`                        | Code intelligence and CodeMirror extensions: symbols, completion, signatures, diagnostics |
+| `src/editor/vim/`                    | Vim controls: the keys and commands that Clover adds, and where the package differs       |
 | `src/codeMap/`, `src/ui/codeMap/`    | Static source analysis and graph layout, then the interactive diagram and SVG export     |
 | `src/visual/`, `src/ui/visual/`      | Lossless block model, source generation and editing operations, then the visual editor     |
 | `src/runtime/`                       | Compiling, running, sessions, coverage, profiler, variables, visualizer                   |
@@ -173,6 +174,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How changes since a commit are shown:** a click in the Commit panel reaches `useFileChanges.ts`, which gets the committed version by its hash (`readCommitted` in `useRepository.ts`). `editor/changes.ts` marks the differences in the normal editor with `@codemirror/merge`, and `compareText.ts` finds them line by line first, because the library's own comparison gives up on long files. A notebook is compared as one Markdown text (`repositories/compare.ts`) that can't be edited.
 
 **How undoing, setting aside and earlier commits work:** `useUncommitted.ts` changes the files, with the rules in `repositories/undo.ts` and `repositories/setAside.ts`. Changes set aside are in `Workspace.setAside`, with the version of the commit they were made on, so that bringing them back is the same three-way merge as getting changes and works offline. They exist nowhere else: never drop one without asking. `repositories/log.ts` asks GitHub for commits and for the author of each line, which only its GraphQL API knows, and only for people with an account. A pull request starts on GitHub's own page, because Clover's GitHub app may only read and write contents.
+
+**How Vim controls work:** `Settings.vim` turns them on. `host.ts` loads `engine.ts` with the package `@replit/codemirror-vim` only then, and `workbench/useVim.ts` says what `:w`, `:q`, `gt` and the others do here. No command may lose work: `:q!` closes a tab and keeps the changes. `undo.ts` lets one `u` take back a whole command. A selection that the app makes in normal mode turns on visual mode, so code that moves to a place sets only the caret while Vim is on. Try a new shortcut with Vim on too: keys that `engine.ts` or the package handles never reach the others.
 
 **How the search finds names (Ctrl+K):** `editor/names.ts` lists what a file defines from its syntax alone, and `useNames.ts` reads all files bit by bit while the search is open. A file that did not change is never read twice.
 

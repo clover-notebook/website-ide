@@ -42,11 +42,18 @@ export function useEditorNavigation({
     "";
   const currentEditor = () => editors.current.get(currentId());
 
-  function focusCell(id: string) {
+  // With an edge, the caret goes to the first or last line of the cell.
+  function focusCell(id: string, edge?: "first" | "last") {
     requestAnimationFrame(() => {
       revealCell.current(id);
       select(id);
-      editors.current.get(id)?.focus();
+      const view = editors.current.get(id);
+      if (view && edge) {
+        const { doc } = view.state;
+        const { from } = doc.line(edge === "first" ? 1 : doc.lines);
+        view.dispatch({ selection: { anchor: from } });
+      }
+      view?.focus();
       const element = cellElement(id);
       if (element) reveal(element);
     });
@@ -98,8 +105,11 @@ export function useEditorNavigation({
     docs = [location.doc],
     change?: (old: Workspace) => Workspace,
   ) {
-    trail.current = leave(trail.current, here());
+    leaveHere();
     show(location, docs, change);
+  }
+  function leaveHere() {
+    trail.current = leave(trail.current, here());
   }
   function show(
     location: Location,
@@ -135,6 +145,7 @@ export function useEditorNavigation({
     currentEditor,
     focusCell,
     open,
+    leaveHere,
     goAlong,
   };
 }

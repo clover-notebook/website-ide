@@ -417,7 +417,7 @@ type Props = {
   runner: Runner;
   addRef: React.MutableRefObject<(kind: Kind) => void>;
   revealRef: React.MutableRefObject<(id: string) => void>;
-  focusCell: (id: string) => void;
+  focusCell: (id: string, edge?: "first" | "last") => void;
   notify: Notify;
   minimap: boolean;
 };
@@ -487,6 +487,15 @@ export function Notebook({
     focusCell(c.id);
   }
   addRef.current = add;
+  // To the nearest cell in that direction whose code is on show.
+  function leaveCell(from: number, step: 1 | -1) {
+    for (let i = from + step; cells[i]; i += step) {
+      const { id, kind } = cells[i];
+      const isCode = kind !== "markdown" || editing === id;
+      if (isCode && !parents.has(id) && !inputs.has(id))
+        return focusCell(id, step > 0 ? "first" : "last");
+    }
+  }
   function move(i: number, to: number) {
     const next = cells.slice();
     next.splice(to, 0, ...next.splice(i, 1));
@@ -861,6 +870,12 @@ export function Notebook({
                         {...properties}
                         mini
                         md={md}
+                        vim={
+                          properties.vim && {
+                            ...properties.vim,
+                            leaveCell: (step) => leaveCell(i, step),
+                          }
+                        }
                         onRun={(next) => {
                           if (md) {
                             edit("");

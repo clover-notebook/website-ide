@@ -14,6 +14,7 @@ import {
   EditorSelection,
   EditorState,
   Prec,
+  type Extension,
 } from "@codemirror/state";
 import {
   EditorView,
@@ -84,6 +85,7 @@ import { SleepingCode } from "./SleepingCode";
 import { announceChanges, editorMinimap } from "./Minimap";
 import { currentLanguage } from "../i18n/translate";
 import { editorPhrases } from "../editor/phrases";
+import { loadVim, vimHost, type VimHost } from "../editor/vim/host";
 
 const snippets = [
   snippetCompletion("for (int ${i} = 0; ${i} < ${n}; ${i}++) {\n\t${}\n}", {
@@ -315,8 +317,11 @@ function configure(s: Settings, mini = false) {
 export function jump(v: EditorView, line: number, col = 1, len = 0) {
   const row = v.state.doc.line(Math.min(v.state.doc.lines, Math.max(1, line)));
   const from = Math.min(row.to, row.from + Math.max(0, col - 1));
+  // A selection would turn on Vim's visual mode.
+  const usesVim = !!v.state.facet(vimHost)[0]?.();
+  const to = usesVim ? from : Math.min(row.to, from + len);
   v.dispatch({
-    selection: EditorSelection.single(from, Math.min(row.to, from + len)),
+    selection: EditorSelection.single(from, to),
     effects: EditorView.scrollIntoView(from, { y: "center" }),
   });
   v.focus();
@@ -367,6 +372,9 @@ export type EditorProps = {
   onReady: (v: EditorView | null) => void;
   onFocus: (v: EditorView) => void;
   onPosition: (line: number, col: number) => void;
+  // Only while the user edits with the keys of Vim.
+  vim?: VimHost;
+  onVimFailed: () => void;
 };
 export function Editor(p: EditorProps) {
   const root = useRef<HTMLDivElement>(null),
@@ -376,6 +384,7 @@ export function Editor(p: EditorProps) {
   const conf = useRef(new Compartment());
   const changes = useRef(new Compartment());
   const authors = useRef(new Compartment());
+  const vimKeys = useRef(new Compartment());
   const sleeping = useRef<SleepingCode>(null);
   // Changes when the editor is created, so that everything below reaches it.
   const [created, setCreated] = useState(0);
@@ -389,6 +398,9 @@ export function Editor(p: EditorProps) {
       return true;
     }
     const parts = [
+      // First, because in normal mode no other key may do anything.
+      vimKeys.current.of([]),
+      vimHost.of(() => props.current.vim),
       semanticSource.of(() => props.current),
       hoverScope.of(() => ({
         ...props.current.completionScope,
@@ -618,6 +630,27 @@ export function Editor(p: EditorProps) {
       effects: conf.current.reconfigure(configure(p.settings, p.mini)),
     });
   }, [p.settings, p.mini, currentLanguage()]);
+  // A layout effect, so that Vim has the first key too once it was downloaded.
+  const usesVim = !!p.vim;
+  useLayoutEffect(() => {
+    const v = view.current;
+    if (!v || !usesVim) return;
+    let stopped = false;
+    const turnOn = (keys: Extension) => {
+      if (!stopped) v.dispatch({ effects: vimKeys.current.reconfigure(keys) });
+    };
+    const loaded = loadVim();
+    if (loaded instanceof Promise)
+      loaded.then(turnOn, () => {
+        if (!stopped) props.current.onVimFailed();
+      });
+    else turnOn(loaded);
+    return () => {
+      stopped = true;
+      if (view.current === v)
+        v.dispatch({ effects: vimKeys.current.reconfigure([]) });
+    };
+  }, [usesVim, p.identity, p.name, created]);
   useEffect(() => {
     view.current?.dispatch({ effects: displayCoverage.of(p.coverage ?? []) });
   }, [p.coverage, p.identity, p.name, created]);

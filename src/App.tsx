@@ -193,6 +193,7 @@ import {
   type RepositoryList,
 } from "./workbench/useRepositoryList";
 import { useShortcuts } from "./workbench/useShortcuts";
+import { useVim } from "./workbench/useVim";
 import { useGitHubAccount } from "./workbench/useGitHubAccount";
 import { useSignIn, type SignInState } from "./workbench/useSignIn";
 import { useSync } from "./workbench/useSync";
@@ -1047,6 +1048,16 @@ function Workbench({
     },
     toggleAuthors: lineAuthors.toggle,
   };
+  const vim = useVim({
+    enabled: s.vim,
+    workspace: w,
+    file,
+    beside,
+    commands,
+    navigation,
+    save: save.highlight,
+    notify,
+  });
   const chooseProgram = programActions(
     file?.cells ? [] : programsOf(w.files),
     chosen?.name,
@@ -1236,6 +1247,8 @@ function Workbench({
       onFocus: () => {
         select(id);
       },
+      vim: vim.host,
+      onVimFailed: vim.onFailed,
       onPosition: (a, b) => navigation.setPosition([a, b]),
       onRun: (advance) => {
         r.run(f, c ? i : undefined);
@@ -1760,6 +1773,7 @@ function Workbench({
         runner={r}
         problems={shownProblems.problems}
         position={navigation.position}
+        vimMode={vim.mode}
         sync={sync.status}
         repository={repository}
         commands={commands}
