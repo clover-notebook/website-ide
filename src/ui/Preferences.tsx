@@ -212,6 +212,14 @@ export function Preferences({
           >
             {check("autoComplete")}
           </Row>
+          <Row
+            name={t("Vim controls")}
+            detail={t(
+              "Edit with the keys and modes of Vim, in files and notebooks. Type :help in an editor for a short guide.",
+            )}
+          >
+            {check("vim")}
+          </Row>
           <MinimapControls
             look={s.minimapLook}
             change={(minimapLook) => change({ minimapLook })}

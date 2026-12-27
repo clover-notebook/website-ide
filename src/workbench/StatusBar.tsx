@@ -61,6 +61,7 @@ export function StatusBar({
   runner: r,
   problems,
   position,
+  vimMode,
   sync,
   repository,
   commands: c,
@@ -72,6 +73,8 @@ export function StatusBar({
   runner: Runner;
   problems: Problem[];
   position: number[];
+  /** Only while Vim controls are on and loaded. */
+  vimMode?: string;
   sync: SyncStatus;
   repository: RepositoryState;
   commands: Commands;
@@ -129,6 +132,16 @@ export function StatusBar({
       <span className="fill" />
       {editing && (
         <>
+          {vimMode && (
+            <button
+              className="vim-mode"
+              title={t("Vim controls")}
+              onClick={() => c.showDialog({ type: "guide", id: "vim" })}
+            >
+              {/* Vim's own words, which people know in English. */}
+              {vimMode.toUpperCase()}
+            </button>
+          )}
           <button className="location" onClick={c.editAction(gotoLine)}>
             {t("Ln {line}, Col {column}", {
               line: position[0],

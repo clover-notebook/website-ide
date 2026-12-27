@@ -216,6 +216,8 @@ export type Settings = ThemeSettings & {
   // Programs stop at the first mistake with memory or arithmetic.
   runChecks: boolean;
   autoComplete: boolean;
+  // Edit with the keys and modes of Vim. See editor/vim.
+  vim: boolean;
   print: PrintOptions;
 };
 export const defaults: Settings = {
@@ -252,6 +254,7 @@ export const defaults: Settings = {
   liveCheck: true,
   runChecks: false,
   autoComplete: true,
+  vim: false,
   print: defaultPrintOptions,
 };
 export const uid = () => crypto.randomUUID();

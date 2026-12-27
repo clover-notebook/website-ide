@@ -4,6 +4,7 @@ import {
   BookOpen,
   Boxes,
   FolderTree,
+  Keyboard,
   Play,
   ShieldCheck,
   Workflow,
@@ -217,6 +218,33 @@ export const guides: Guide[] = [
       label: msg("Open Libraries"),
       do: (c) => c.showSide("Libraries"),
     },
+  },
+  {
+    id: "vim",
+    title: msg("Vim controls"),
+    summary: msg("Edit with the keys and modes of Vim"),
+    icon: Keyboard,
+    steps: () => [
+      rich(
+        "Turn on <b>Vim controls</b> in Settings. Every editor then starts in normal mode, where keys are commands. <kbd>i</kbd> lets you type and <kbd>Esc</kbd> goes back. The status bar shows the mode.",
+      ),
+      rich(
+        "<code>:q</code> closes the tab, and even <code>:q!</code> keeps your changes. <code>:w</code> is never needed, because Clover saves as you type.",
+      ),
+      rich(
+        "<code>:e list.c</code> opens a file, <code>:vs</code> shows two side by side and <kbd>gt</kbd> goes to the next tab. <code>:make</code> runs the program.",
+      ),
+      rich(
+        "<kbd>gd</kbd> goes to a definition, <kbd>gr</kbd> lists references, <kbd>gf</kbd> opens an included file and <kbd>]d</kbd> goes to the next problem. <kbd>Ctrl+O</kbd> goes back.",
+      ),
+      rich(
+        "In a notebook, <kbd>j</kbd> on the last line of a cell goes to the next cell, and <kbd>k</kbd> on the first line to the one before.",
+      ),
+      rich(
+        'Browsers keep <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> and <kbd>Ctrl+T</kbd> for themselves. To copy to other programs, use <kbd>"+y</kbd>.',
+      ),
+    ],
+    action: { label: msg("Editor settings"), do: (c) => c.showSettings(0) },
   },
   {
     id: "save",
