@@ -34,7 +34,12 @@ export type Stopped = {
   reason: "start" | "breakpoint" | "step" | "pause" | "crash";
   // Why it crashed, or what is wrong with the condition of the breakpoint.
   message?: string;
-  threads: { id: number; frames: StackFrame[]; hidden: number }[];
+  threads: {
+    id: number;
+    number: number;
+    frames: StackFrame[];
+    hidden: number;
+  }[];
   // The thread that stopped, and what is on show.
   current: number;
   thread: number;

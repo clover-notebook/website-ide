@@ -129,6 +129,24 @@ export function useDebugger({
     if (place && !isOpen) openFile(place);
   }, [stopped]);
 
+  // Steps can come faster than the program takes them.
+  const early = useRef<Go[]>([]);
+  const lastGo = useRef(0);
+  function go(way: Go) {
+    if (stopped?.reason === "crash") return;
+    const isEarly = performance.now() - lastGo.current < 400;
+    if (stopped) {
+      lastGo.current = performance.now();
+      runner.debug({ go: way });
+    } else if (isEarly && early.current.length < 5) early.current.push(way);
+  }
+  useEffect(() => {
+    if (!debugging || (stopped && stopped.reason !== "step"))
+      early.current = [];
+    const next = stopped && early.current.shift();
+    if (next) go(next);
+  }, [debugging]);
+
   const hinted = useRef(false);
   function change(id: string, next: Mark[]) {
     setMarks((before) => {
@@ -180,7 +198,7 @@ export function useDebugger({
         ),
       );
     },
-    go: (go: Go) => stopped && runner.debug({ go }),
+    go,
     pause: () => runner.debug({ pause: true }),
     choose: (thread: number, index: number) => look({ thread, frame: index }),
     opened,

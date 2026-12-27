@@ -193,6 +193,9 @@ export function debugSession(
   type Kept = { frames: Uint32Array; limit: number };
   const waiting = new Map<number, Kept>();
   let thread = 0;
+  // The program knows them by an address. People count them from 1.
+  const numbered = new Map([[0, 0]]);
+  let started = 0;
   const framesNow = () =>
     new Uint32Array(memory(), get("frames"), get("depth") * 2).slice();
 
@@ -336,7 +339,7 @@ export function debugSession(
   function view(): Stopped {
     const ids = [thread, ...[...waiting.keys()].filter((id) => id !== thread)];
     const threads = ids
-      .sort((one, two) => one - two)
+      .sort((one, two) => numbered.get(one)! - numbered.get(two)!)
       .map((id) => ({
         id,
         frames: stackOf(id).map(({ point }) => ({
@@ -347,6 +350,7 @@ export function debugSession(
       }))
       .map(({ id, frames }) => ({
         id,
+        number: numbered.get(id)!,
         // An endless recursion would be too long to show.
         frames: frames.slice(0, mostShown),
         hidden: Math.max(0, frames.length - mostShown),
@@ -529,12 +533,14 @@ export function debugSession(
       const kept = waiting.get(next);
       waiting.delete(next);
       thread = next;
+      if (!numbered.has(next)) numbered.set(next, ++started);
       const frames = kept?.frames ?? new Uint32Array();
       new Uint32Array(memory(), get("frames"), frames.length).set(frames);
       set("depth", frames.length / 2);
       set("limit", kept?.limit ?? (step || !get("limit") ? 0 : everywhere));
     },
     ended(id: number) {
+      numbered.delete(id);
       if (id === thread) set("depth", 0);
       else waiting.delete(id);
     },

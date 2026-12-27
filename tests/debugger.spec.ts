@@ -46,7 +46,7 @@ const value = (page: Page, name: string) =>
   panel(page)
     .locator(".debug-row")
     .filter({ has: page.locator("code").getByText(name, { exact: true }) })
-    .locator("output");
+    .locator(".value");
 const lit = (page: Page) => page.locator(".cm-playback");
 
 test.beforeEach(async ({ page }) => {
@@ -249,6 +249,7 @@ int main() {
   await panel(page)
     .getByRole("button", { name: /^shape / })
     .click();
+  await panel(page).getByRole("button", { name: /^\* / }).click();
   await expect(panel(page)).toContainText("radius");
   await page.keyboard.press("F8");
   await expect(page.locator(".console")).toContainText("2312");

@@ -85,11 +85,13 @@ function Rows({
         const changed = before !== undefined && before !== row.value;
         const text = (
           <>
-            <code>{row.name}</code>
+            <code>{row.name}</code>{" "}
             {row.problem ? (
               <span className="problem">{translateMessage(row.problem)}</span>
             ) : (
-              <output className={changed ? "changed" : ""}>{row.value}</output>
+              <span className={"value" + (changed ? " changed" : "")}>
+                {row.value}
+              </span>
             )}
           </>
         );
@@ -371,13 +373,13 @@ export function DebuggerPanel({
       </Section>
       {stopped && (
         <Section title={t("Call stack")}>
-          {stopped.threads.map(({ id, frames, hidden }) => (
+          {stopped.threads.map(({ id, number, frames, hidden }) => (
             <div key={id}>
               {stopped.threads.length > 1 && (
                 <h4>
                   {id === 0
                     ? t("Main thread")
-                    : t("Thread {number}", { number: id })}
+                    : t("Thread {number}", { number })}
                 </h4>
               )}
               <ol className="debug-frames">

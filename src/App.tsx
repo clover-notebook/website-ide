@@ -875,7 +875,7 @@ function Workbench({
       if (file && !r.busy && isRunnable(file))
         void r.run(file, undefined, "debug");
     },
-    step: debug.stopped ? debug.go : undefined,
+    step: debug.active ? debug.go : undefined,
     toggleBreakpoint() {
       const view = file && editors.current.get(file.id);
       if (view && canStop)

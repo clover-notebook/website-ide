@@ -158,7 +158,7 @@ export type Commands = {
   runCurrent: () => void;
   // Starts the debugger, or does nothing while a program runs.
   debug: () => void;
-  // Missing unless a program is stopped in it.
+  // Missing unless a program is in it.
   step?: (go: Go) => void;
   toggleBreakpoint: () => void;
   stop: () => void;

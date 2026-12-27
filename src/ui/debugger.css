@@ -90,14 +90,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.debug-row output {
+.debug-row .value {
   overflow: hidden;
   color: var(--fg);
   font: 12px var(--mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.debug-row output.changed {
+.debug-row .value.changed {
   color: var(--accent);
   font-weight: 600;
 }
