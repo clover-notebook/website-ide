@@ -105,3 +105,23 @@ test("every text has a translation in every language", () => {
       language,
     );
 });
+
+test("translations keep the names of tools, libraries and file formats", () => {
+  for (const language of translatedLanguages) {
+    for (const [english, value] of Object.entries(readCatalog(language))) {
+      const names =
+        english.match(
+          /\b(?:SQLite|GitHub|WebAssembly|Clang|Markdown|JSON|CSV|CMake|Makefile)\b/g,
+        ) ?? [];
+      for (const name of names) {
+        for (const text of typeof value === "string"
+          ? [value]
+          : Object.values(value))
+          assert.ok(
+            text.includes(name),
+            `${language} lost ${name} in ${english}`,
+          );
+      }
+    }
+  }
+});

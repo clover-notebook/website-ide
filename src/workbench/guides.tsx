@@ -37,7 +37,7 @@ export const guides: Guide[] = [
   {
     id: "run",
     title: msg("Run a program"),
-    summary: msg("Build, run and answer input"),
+    summary: msg("Build, run and enter data"),
     icon: Play,
     steps: () => [
       <>
@@ -176,7 +176,7 @@ export const guides: Guide[] = [
       </>,
       <>
         {rich(
-          "<b>Run with checks</b>, also the shield beside Run, stops at the first mistake with memory or numbers and shows its line.",
+          "Turn on <b>Run with checks</b> using the shield next to Run. The program stops at the first memory or arithmetic error and shows the line where it occurred.",
         )}
       </>,
       <>

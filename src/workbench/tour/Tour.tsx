@@ -158,7 +158,7 @@ export function Tour({
             className="primary"
             onClick={() => (last ? close() : go(index + 1))}
           >
-            {last ? t("Start coding") : t("Next")}
+            {last ? t("Start coding") : t("Next||tour")}
             {!last && <ArrowRight />}
           </button>
         </footer>

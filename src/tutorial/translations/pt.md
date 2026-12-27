@@ -1,6 +1,6 @@
 # Primeiros passos com notebooks
 
-Um notebook do Clover é um programa em C cortado em pequenas partes, chamadas **células**. Você as executa uma por vez e vê cada resultado logo abaixo do código. Notas como esta podem ficar entre elas.
+Este notebook contém um programa em C dividido em **células**. Execute uma de cada vez para ver o resultado logo abaixo de cada célula. Você pode inserir notas como esta entre as células. Também é possível criar notebooks em C++.
 
 Clique na célula abaixo e pressione **Ctrl+Enter**, ou o botão ▶ dela. A primeira execução baixa o compilador, então demora um pouco mais.
 

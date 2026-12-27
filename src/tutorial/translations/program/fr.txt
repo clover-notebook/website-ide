@@ -2,8 +2,8 @@ Découvrir les fichiers source
 
 Ce fichier est un programme C complet, prêt à être exécuté.
 Appuyez sur "Exécuter" en haut à droite, ou sur F8 au clavier.
-La première exécution télécharge le compilateur, elle prend
-donc plus de temps.
+La première exécution prend un peu plus de temps, car
+Clover télécharge le compilateur.
 @
 Vos propres fonctions vont ici, au-dessus de main.
 @
@@ -18,9 +18,10 @@ Tapez un nombre dans le terminal et appuyez sur Entrée.
 @
 En cas de problème
 
-- Supprimez un point-virgule et exécutez. L’erreur est
-  signalée sur sa ligne, et "Problèmes" les liste toutes.
-  Remettez-le et exécutez de nouveau.
+- Supprimez un point-virgule et lancez le programme. Clover
+  signale l’erreur sur la ligne concernée. Le panneau
+  "Problèmes" recense toutes les erreurs. Remettez le
+  point-virgule et relancez le programme.
 - Si un programme ne se termine jamais, appuyez sur
   "Arrêter", à la place de "Exécuter".
 

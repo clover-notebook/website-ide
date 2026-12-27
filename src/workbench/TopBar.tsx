@@ -180,8 +180,10 @@ export function TopBar({
         textLabel={t("Checks")}
         title={
           s.runChecks
-            ? t("Checks are on: a run stops at mistakes with memory or numbers")
-            : t("Run with checks: stop at mistakes with memory or numbers")
+            ? t(
+                "Checks are on. Execution stops on memory or arithmetic errors.",
+              )
+            : t("Run with checks and stop on memory or arithmetic errors")
         }
         className={"checks" + (s.runChecks ? " mint" : "")}
         aria-pressed={s.runChecks}

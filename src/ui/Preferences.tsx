@@ -282,7 +282,7 @@ export function Preferences({
           <Row
             name={t("Run with checks")}
             detail={t(
-              "Stop at the first mistake with memory or numbers and show its line. Programs run slower with it.",
+              "Stop at the first memory or arithmetic error and show the affected line. These checks slow down execution.",
             )}
           >
             {check("runChecks")}

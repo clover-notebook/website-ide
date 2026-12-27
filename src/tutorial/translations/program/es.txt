@@ -30,7 +30,7 @@ Qué hacer después
 - Cada archivo con su propio main es un programa aparte.
   Ejecuta el que está abierto.
 - Un programa puede usar varios archivos. Ejecuta el que
-  tiene main, y los demás que necesita se encuentran solos.
+  contiene main y Clover buscará los demás archivos necesarios.
 
 Este archivo es tuyo, cambia lo que quieras. Para obtener una
 copia nueva, elimínalo y abre otra vez el tutorial desde

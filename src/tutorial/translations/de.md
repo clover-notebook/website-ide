@@ -1,6 +1,6 @@
 # Erste Schritte mit Notebooks
 
-Ein Clover-Notebook ist ein C-Programm, das in kleine Teile geschnitten ist, die **Zellen**. Sie führen sie einzeln aus und sehen jedes Ergebnis direkt unter dem Code. Dazwischen können Notizen wie diese stehen.
+In diesem Notebook ist ein C-Programm in **Zellen** aufgeteilt. Führen Sie die Zellen einzeln aus. Das Ergebnis erscheint direkt unter der jeweiligen Zelle. Dazwischen können Sie Notizen wie diese einfügen. Sie können auch Notebooks für C++ erstellen.
 
 Klicken Sie auf die Zelle unten und drücken Sie **Strg+Eingabe** oder ihre Schaltfläche ▶. Die erste Ausführung lädt den Compiler herunter und dauert deshalb etwas länger.
 

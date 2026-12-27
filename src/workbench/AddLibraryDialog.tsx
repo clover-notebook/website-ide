@@ -342,7 +342,7 @@ function Review({
                 "and {count} other headers",
               )}
         </dd>
-        <dt>{t("Compiled")}</dt>
+        <dt>{t("What gets compiled")}</dt>
         <dd title={library.sources.join("\n")}>
           {compiled > 0
             ? plural(compiled, "{count} source file", "{count} source files")
