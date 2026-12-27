@@ -85,6 +85,8 @@ export function useSearchShortcuts(
       const view = current();
       const inEditor = view?.dom.contains(e.target);
       const inSearch = side === "Search" && !!e.target.closest(".sidebar");
+      // Outside of insert mode, Vim turns the page with Ctrl+F.
+      if (!e.shiftKey && inEditor && e.target.closest(".cm-vimMode")) return;
       const find = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f";
       if (find && e.shiftKey) {
         // Another editor searches its own project.

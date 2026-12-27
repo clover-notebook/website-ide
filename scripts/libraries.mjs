@@ -20,9 +20,9 @@ const repositories = [
   // Never change them here: programs must find the same files everywhere.
   {
     name: "clover-libraries",
-    commit: "ac88cc9ff3f6626b8418ce3b9addffa9431ea5d51c4eb967d0617bc5d88f6e18",
+    commit: "bd61bc37d9903e8dd227cc6a827210aca695bc4feeff86399d961459198c1f45",
     listHash:
-      "3a9d58590041ca208905b60be2bb0da688a334f3121ce54eb8ede3eed6217c3e",
+      "be3103a999f97e65487fa961b79268862e6d6ce7fe11b4bf8b680cdddb93ff13",
     folder: "clover/",
   },
 ];

@@ -108,7 +108,7 @@ test("the translated map legend fits beside or below the controls on a phone", a
   await page.setViewportSize({ width: 320, height: 760 });
   await page.locator(".open-code-map").click();
   const legend = page.locator(".map-legend");
-  await expect(legend).toContainText("Использует");
+  await expect(legend).toContainText("Использования");
   await expect(legend).toBeInViewport({ ratio: 1 });
 });
 

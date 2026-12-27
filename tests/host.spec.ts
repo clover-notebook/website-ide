@@ -162,6 +162,28 @@ test("shortcuts, links and settings go to the editor around it", async ({
     .toMatchObject({ settings: { theme: "light", themeFromSystem: false } });
 });
 
+test("Vim's :w and :q save and close in the editor around it", async ({
+  page,
+}) => {
+  const frame = await open(page, notebook("int a;"), {
+    settings: { vim: true },
+  });
+  await expect(frame.locator(".vim-keys").first()).toBeVisible();
+  await frame.locator(".cm-content").first().click();
+  await page.keyboard.type("0ix\n");
+  await page.keyboard.press("Escape");
+  await page.keyboard.type(":w\n");
+  await expect.poll(() => types(page)).toContain("save");
+  await page.keyboard.type("x:q\n");
+  await expect.poll(() => types(page)).toContain("close");
+  const all = await received(page);
+  expect(all.at(-1)).toEqual({ type: "close" });
+  expect(JSON.stringify(all.at(-2))).toContain("nt a;");
+  // Its keys stay in the page.
+  expect(all.filter(({ type }) => type === "key")).toEqual([]);
+  await expect(frame.locator(".cm-content").first()).toBeVisible();
+});
+
 test("C++ renames the notebook, and other files open in the editor", async ({
   page,
 }) => {

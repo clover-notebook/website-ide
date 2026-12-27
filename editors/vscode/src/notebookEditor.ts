@@ -134,6 +134,11 @@ class Shown {
       case "save":
         await this.edits;
         return void (await this.document.save());
+      case "close":
+        await this.edits;
+        return void vscode.commands.executeCommand(
+          "workbench.action.closeActiveEditor",
+        );
       case "settings":
         return this.memory.keepSettings(message.settings);
       case "libraries":

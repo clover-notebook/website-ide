@@ -75,9 +75,9 @@ export const describeContext = (parts: ContextPart[]) =>
 export const referenceKinds = {
   Call: msg("Call"),
   "Indirect call": msg("Indirect call"),
-  Use: msg("Use"),
+  Use: msg("Use||noun"),
   Write: msg("Write"),
-  Update: msg("Update"),
+  Update: msg("Update||noun"),
   Address: msg("Address"),
   "Write element": msg("Write element"),
   "Update element": msg("Update element"),

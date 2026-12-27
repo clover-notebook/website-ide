@@ -17,8 +17,8 @@ const typingPause = 150;
 const runningPause = 1500;
 
 /** Keeps the notebook on show and the other editor around it in step. Does
- * nothing when Clover Notebook runs on its own. Returns what saves the
- * notebook. */
+ * nothing when Clover Notebook runs on its own. Returns what has the
+ * other editor save or close the notebook. */
 export function useHost({
   workspace,
   setWorkspace,
@@ -91,6 +91,22 @@ export function useHost({
     return () => clearTimeout(timer.current);
   }, [doc, busy]);
 
+  // A shortcut or a click can close the notebook in the other editor, which must
+  // have the last words by then.
+  useEffect(() => {
+    if (!host) return;
+    const leave = (event: KeyboardEvent) => {
+      const { ctrlKey, metaKey, altKey, key } = event;
+      if (ctrlKey || metaKey || altKey || /^F\d+$/.test(key)) sendText();
+    };
+    addEventListener("keydown", leave, true);
+    addEventListener("blur", sendText);
+    return () => {
+      removeEventListener("keydown", leave, true);
+      removeEventListener("blur", sendText);
+    };
+  }, []);
+
   const first = useRef(settings);
   useEffect(() => {
     if (settings !== first.current) host?.send({ type: "settings", settings });
@@ -147,10 +163,10 @@ export function useHost({
     [],
   );
 
-  return () => {
+  return (type: "save" | "close") => {
     // An editor may not save a file that it believes has no changes, so it must
     // know the last words first.
     sendText();
-    host?.send({ type: "save" });
+    host?.send({ type });
   };
 }

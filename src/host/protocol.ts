@@ -36,6 +36,8 @@ export type ToHost =
   // Without a text, nothing changed since the last "edit".
   | { type: "flushed"; id: number; text?: string }
   | { type: "save" }
+  // Closes the notebook, for `:q` in Vim. The editor asks about unsaved changes.
+  | { type: "close" }
   | { type: "settings"; settings: unknown }
   | { type: "libraries"; libraries: unknown }
   | { type: "show"; path: string; line?: number; column?: number }

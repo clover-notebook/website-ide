@@ -18,7 +18,7 @@ Without `?host`, nothing of this runs. It also has no effect on the published we
 
 ### Messages
 
-`src/host/protocol.ts` lists all messages. They are plain JSON. The page looks for a function `window.cloverHost(json)` to send them. If there is none, it sends `{ clover: message }` to the window around it with `postMessage`. It receives `{ clover: message }` through `postMessage` in both cases.
+`src/host/protocol.ts` lists all messages. They are plain JSON. The page is in a frame, and exchanges `{ clover: message }` with the page around it through `postMessage`.
 
 1. The page sends `ready`, and the editor answers with `open`: the notebook, the other files, light or dark, and the settings and libraries that the page sent earlier.
 2. The page sends `edit` with the full text after each change, `write` for a file that a program made and the user keeps, and `rename` when a notebook changes between C and C++.

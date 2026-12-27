@@ -194,6 +194,7 @@ import {
   type RepositoryList,
 } from "./workbench/useRepositoryList";
 import { useShortcuts } from "./workbench/useShortcuts";
+import { useVim } from "./workbench/useVim";
 import { useGitHubAccount } from "./workbench/useGitHubAccount";
 import { useSignIn, type SignInState } from "./workbench/useSignIn";
 import { useSync } from "./workbench/useSync";
@@ -798,7 +799,7 @@ function Workbench({
       file.cells.findIndex((c) => c.id === currentId()),
     );
   };
-  const saveInHost = useHost({
+  const askHost = useHost({
     workspace: w,
     setWorkspace,
     settings: s,
@@ -807,6 +808,7 @@ function Workbench({
     run,
     stop: () => r.stop(),
   });
+  const saveHere = host ? () => askHost("save") : save.highlight;
   async function format(id = currentId()) {
     const view = editors.current.get(id);
     if (!view || !file || !isCEditor(file, id))
@@ -1060,6 +1062,17 @@ function Workbench({
     },
     toggleAuthors: lineAuthors.toggle,
   };
+  const vim = useVim({
+    enabled: s.vim,
+    workspace: w,
+    file,
+    beside,
+    commands,
+    navigation,
+    save: saveHere,
+    closeInHost: host ? () => askHost("close") : undefined,
+    notify,
+  });
   const chooseProgram = programActions(
     file?.cells ? [] : programsOf(w.files),
     chosen?.name,
@@ -1135,7 +1148,7 @@ function Workbench({
         toggleFocus();
       else if (!dialog) hideOverlay();
     },
-    onSave: host ? saveInHost : save.highlight,
+    onSave: saveHere,
     onDownload: (target) => {
       const inExplorer =
         side === "Explorer" && sidebarRef.current?.contains(target);
@@ -1249,6 +1262,8 @@ function Workbench({
       onFocus: () => {
         select(id);
       },
+      vim: vim.host,
+      onVimFailed: vim.onFailed,
       onPosition: (a, b) => navigation.setPosition([a, b]),
       onRun: (advance) => {
         r.run(f, c ? i : undefined);
@@ -1774,6 +1789,7 @@ function Workbench({
         runner={r}
         problems={shownProblems.problems}
         position={navigation.position}
+        vimMode={vim.mode}
         sync={sync.status}
         repository={repository}
         commands={commands}

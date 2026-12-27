@@ -96,6 +96,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/ui/`                            | React components, each with its own CSS file where needed                                 |
 | `src/ui/views/`                      | One module for each type of file that is not shown as text                                |
 | `src/editor/`                        | Code intelligence and CodeMirror extensions: symbols, completion, signatures, diagnostics |
+| `src/editor/vim/`                    | Vim controls: the keys and commands that Clover adds, and where the package differs       |
 | `src/codeMap/`, `src/ui/codeMap/`    | Static source analysis and graph layout, then the interactive diagram and SVG export     |
 | `src/visual/`, `src/ui/visual/`      | Lossless block model, source generation and editing operations, then the visual editor     |
 | `src/runtime/`                       | Compiling, running, sessions, coverage, profiler, variables, visualizer                   |
@@ -148,7 +149,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 **How the user's own libraries work:** `read.ts` turns a folder of files into a `UserLibrary`, which says what to compile and what programs can include. Each is one record in IndexedDB, outside the workspaces. For a run, `use.ts` finds the libraries that the program reaches, and `runtime/userLibraries.ts` compiles them in a folder of their own and keeps the compiled files in the browser's cache. [docs/libraries.md](docs/libraries.md) describes the format for users, and `examples/library/` and `examples/library-cpp/` are the examples that the app also offers. Keep them all in step. A C++ file of a library is compiled in the standard that its files need (`neededCpp` in `read.ts`), not in the one of the program.
 
-**How charts, pictures and sound work:** `execute.ts` provides the functions of `plot.h`, `picture.h` and `sound.h`. `chartRecorder.ts` and `mediaRecorder.ts` check and collect the data, and `Plot.tsx` and `Media.tsx` show it.
+**How charts, pictures and sound work:** `execute.ts` provides the functions of `plot.h`, `picture.h` and `sound.h`. `chartRecorder.ts` and `mediaRecorder.ts` check and collect the data, and `Plot.tsx` and `Media.tsx` show it. The code that draws charts is `plot/chart.js` in clover-libraries, and `paintChart.ts` adds only types and translations. The web page of other programs uses the same file, and its styles copy ours: when you change how charts, pictures or sounds look, or the Light or Gray theme, change `shared/page.css` or `plot/` there too.
 
 **How long notebooks stay fast:** `Editor.tsx` creates the editor of a cell when the cell comes near the screen (`nearView.ts`). Until then `SleepingCode.ts` shows its code as plain text of exactly the same size, so keep `sleepingCode.css` in step with the editor's styles. `editors.current.get(id)` creates a missing editor at once, so commands work on every cell. Every key press renders the notebook, so parts with many elements, such as `CellTools`, are memoized.
 
@@ -177,6 +178,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How changes since a commit are shown:** a click in the Commit panel reaches `useFileChanges.ts`, which gets the committed version by its hash (`readCommitted` in `useRepository.ts`). `editor/changes.ts` marks the differences in the normal editor with `@codemirror/merge`, and `compareText.ts` finds them line by line first, because the library's own comparison gives up on long files. A notebook is compared as one Markdown text (`repositories/compare.ts`) that can't be edited.
 
 **How undoing, setting aside and earlier commits work:** `useUncommitted.ts` changes the files, with the rules in `repositories/undo.ts` and `repositories/setAside.ts`. Changes set aside are in `Workspace.setAside`, with the version of the commit they were made on, so that bringing them back is the same three-way merge as getting changes and works offline. They exist nowhere else: never drop one without asking. `repositories/log.ts` asks GitHub for commits and for the author of each line, which only its GraphQL API knows, and only for people with an account. A pull request starts on GitHub's own page, because Clover's GitHub app may only read and write contents.
+
+**How Vim controls work:** `Settings.vim` turns them on. `host.ts` loads `engine.ts` with the package `@replit/codemirror-vim` only then, and `workbench/useVim.ts` says what `:w`, `:q`, `gt` and the others do here. No command may lose work: `:q!` closes a tab and keeps the changes. `undo.ts` lets one `u` take back a whole command. A selection that the app makes in normal mode turns on visual mode, so code that moves to a place sets only the caret while Vim is on. Try a new shortcut with Vim on too: keys that `engine.ts` or the package handles never reach the others.
 
 **How the search finds names (Ctrl+K):** `editor/names.ts` lists what a file defines from its syntax alone, and `useNames.ts` reads all files bit by bit while the search is open. A file that did not change is never read twice.
 
