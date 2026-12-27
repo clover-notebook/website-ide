@@ -138,6 +138,7 @@ For common printf and scanf format warnings, Clover explains the type or argumen
 | Tab / Shift+Tab | Push what follows the caret to the next tab stop, or indent the whole lines of a selection / move the lines back |
 | Alt+Shift+F | Format the active C or C++ file or cell with clang-format |
 | F8 / Shift+F8 | Run the program or all cells / stop |
+| Ctrl+F8 / F9 | Start the [debugger](#debugger) / add or remove a breakpoint |
 | Ctrl+Enter / Shift+Enter | Run the current cell / run it and advance |
 | Ctrl/Cmd+A / Escape in Explorer | Select all files / clear selection |
 | Right-click / Shift+F10 in Explorer | Create, rename, move, copy, download or delete files and folders |
@@ -219,6 +220,29 @@ Click the eye in the left rail. Enable **Capture on Run**, then run a file or a 
 - Up to 64 visible initialized numeric variables and 32 elements per initialized one-dimensional array are displayed. Pointers, structures and volatile data are skipped. Initialize variables explicitly before using `scanf` to make them eligible.
 - Expressions read captured values only. Decimal numbers, parentheses, arithmetic, comparisons and array subscripts are supported. Integer operations use arbitrary precision with division toward zero. Mixed arithmetic uses floating point. The evaluator does not model C casts or fixed-width overflow. Calls and assignments are rejected.
 - Capture uses a private instrumented build with the same source-size limit as coverage. For unsupported sources, including local macro definitions and `goto`, Clover skips capture and runs the original source. Disabling capture leaves ordinary runs unchanged.
+
+## Debugger
+
+Click beside the number of a line to set a breakpoint, then start the program with the bug beside **Run**, or Ctrl+F8. It stops before that line, and the **Debugger** panel shows:
+
+- **Variables** — with their values. Open structures, unions, arrays and pointers to look inside, for example to follow a linked list. In C++, containers such as `std::vector` and `std::map` show what they hold, and a pointer to a base class shows the object that is really there. What changed since the last step is highlighted.
+- **Watches** — expressions of your own, such as `list->size * 2`. They can use variables, casts and every operator that changes nothing, but they can't call functions.
+- **Call stack** — which function called which, for each thread. Choose one to see its variables and its line.
+- **Breakpoints** — of all files. The pen adds a condition such as `i == 10`, so that the program only stops there when it is true. Right-click beside a line does the same.
+
+| Key | What it does |
+| --- | --- |
+| Ctrl+F8 | Start the debugger. Without a breakpoint it stops at the first line |
+| F9 | Add or remove a breakpoint on the current line |
+| F8 | Continue to the next breakpoint |
+| F10 | Step over: go to the next line of this function |
+| F7 | Step into the function that the line calls |
+| Shift+F7 | Step out: finish this function |
+| Shift+F8 | Stop the program |
+
+**Pause** stops a program that is running, such as one in an endless loop. If a program crashes, the debugger shows the line and the variables at that moment.
+
+It works with C and C++ files, also with several files and with threads. Notebooks have no debugger yet. Programs are built without optimization for it, and the settings of **Run with checks** don't apply. Libraries run without stopping. Values can be looked at, not changed. Breakpoints are kept in this browser, not in your files. **Pause** needs a browser with JSPI, such as Chrome 137, Firefox 153 or Safari 27.
 
 ## Run with checks
 

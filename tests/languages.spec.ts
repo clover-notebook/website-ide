@@ -136,7 +136,8 @@ const withoutMarks = (page: Page) =>
         if (sign === "⟦") depth++;
         else if (sign === "⟧") depth--;
         else outside += depth ? " " : sign;
-      if (outside.trim() === "sum / n, a[i]…") return;
+      // Examples of what to type, in C.
+      if (["sum / n, a[i]…", "list->size * 2"].includes(outside.trim())) return;
       const words =
         outside.replace(/\w+\.ccnb/g, "").match(/\p{L}{3,}/gu) ?? [];
       if (words.some((word) => !names.has(word)) && !element.closest(own))
