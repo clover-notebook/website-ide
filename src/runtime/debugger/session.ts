@@ -249,6 +249,9 @@ export function debugSession(
     word: (at: number) => word(at),
     global,
   };
+  // The linker leaves out what no code uses, and gives it this address.
+  const isThere = (variable: Variable) =>
+    variable.place(0, machine) !== 0xffffffff;
   function itemOf(variable: Variable, base: number): Item {
     const at = variable.place(base, machine);
     if (at === undefined) throw new Unreadable(msg("Its place is not known"));
@@ -272,7 +275,9 @@ export function debugSession(
         for (let place = around; ;) {
           place = place.includes("::") ? place.replace(/::[^:]*$/, "") : "";
           const full = place ? place + "::" + name : name;
-          const global = info.globals.find((other) => other.name === full);
+          const global = info.globals.find(
+            (other) => other.name === full && isThere(other),
+          );
           if (global) return itemOf(global, 0);
           const constant = info.constantNamed(full);
           if (constant) return constant;
@@ -372,7 +377,7 @@ export function debugSession(
       ),
       globals: rowsOf(
         info.globals
-          .filter(({ file }) => isOwn(file))
+          .filter((variable) => isOwn(variable.file) && isThere(variable))
           .map((variable) => ({
             name: variable.name,
             item: () => itemOf(variable, 0),
