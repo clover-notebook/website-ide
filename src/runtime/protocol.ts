@@ -74,6 +74,8 @@ export type Execute = {
   fileName: string;
   bytes: Uint8Array<ArrayBuffer>;
   args: string[];
+  // What the program reads as its input, instead of asking the user.
+  input?: Uint8Array;
   files: RunFile[];
   folders?: string[];
   bridge: string;

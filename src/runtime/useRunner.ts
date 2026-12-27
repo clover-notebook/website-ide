@@ -63,6 +63,7 @@ import {
   type Step,
 } from "../notebook";
 import { download } from "../ui/common";
+import { chosenProgram } from "../project/programs";
 import { projectOptions } from "../project/projectOptions";
 import type { UserLibrary } from "../userLibraries/library";
 import { librariesFor, trialName, trialProgram } from "../userLibraries/use";
@@ -558,13 +559,27 @@ export function useRunner(
       );
     const { problem } = projectOptions(workspace.files, file.name);
     if (problem) return notify(problem, "error");
+    // The program that the user chose, or only this file.
+    const chosenOne = chosenProgram(workspace);
+    const program = chosenOne?.doc.id === file.id ? chosenOne : undefined;
+    const inputFile =
+      program?.input &&
+      workspace.files.find((doc) => doc.name === program.input);
+    if (program?.input && !inputFile)
+      return notify(
+        t(
+          "{file} is missing. {name} reads its input from it. Choose another file in Project settings.",
+          { file: program.input, name: program.name },
+        ),
+        "error",
+      );
     const session = sessions.get(file.id);
     const visualize = action === "visualize";
     const analyze = visualize || action === "coverage" || action === "profile";
     const fileName = programPath(file);
     let args, planned, instrumented, measured, profiled;
     try {
-      args = argv(s.args);
+      args = argv(program?.args ?? s.args);
       if (notebook)
         planned = planNotebook(
           notebook,
@@ -639,7 +654,9 @@ export function useRunner(
     }
     append(
       [
-        t(actions[action]) + " " + file.name,
+        t(actions[action]) + " " + (program?.name ?? file.name),
+        ...(program?.args ? [program.args] : []),
+        ...(inputFile ? ["< " + inputFile.name] : []),
         ...(selected == null ? [] : [cellLabel(selected, ordered)]),
       ].join(" · "),
       "cmd",
@@ -970,6 +987,7 @@ export function useRunner(
           coverage: measurement?.sites.length,
           fileName,
           args: runArgs,
+          input: inputFile ? fileBytes(inputFile) : undefined,
           notebook: plan && {
             count: plan.steps.length,
             previous,

@@ -265,6 +265,11 @@ footer {
   gap: 5px;
   font-size: 13px;
 }
+.std.program span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .std svg,
 .run button + button svg {
   width: 14px;

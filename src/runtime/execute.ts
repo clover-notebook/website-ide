@@ -178,8 +178,8 @@ export async function execute(job: Execute, host: Host) {
     );
     return 0;
   };
-  let input: Uint8Array = new Uint8Array(),
-    eof = false;
+  let input = job.input ?? new Uint8Array(),
+    eof = !!job.input;
   const originalRead = wasi.wasiImport.fd_read;
   const read = (fd: number, ptr: number, len: number, nread: number) => {
     if (fd !== 0) return originalRead(fd, ptr, len, nread);

@@ -7,6 +7,7 @@ import {
   parents,
   resolvePath,
 } from "../paths.ts";
+import type { Program } from "./programs.ts";
 import { defineName, type BuildOptions } from "./buildOptions.ts";
 import { readCMake, type CMakeOptions } from "./cmake.ts";
 import { readMakefile } from "./makefile.ts";
@@ -28,6 +29,10 @@ export type ProjectOptions = BuildOptions & {
   // The user's settings, and where they are or would be.
   file: ProjectFile;
   path: string;
+  // The programs that the user listed, with paths from the workspace root.
+  programs?: Program[];
+  // The programs of the build file, with all of their source files.
+  targets: { name: string; sources: string[] }[];
   // Why the file of the settings can't be read.
   problem?: string;
 };
@@ -103,11 +108,13 @@ class Project {
       add(path, read);
     }
     // One in a folder is a part of the one above it.
+    let targets: ProjectOptions["targets"] = [];
     const top = files.findLast((path) => basename(path) === "CMakeLists.txt");
     if (top) {
       let read = this.cmakes.get(top);
       if (!read)
         this.cmakes.set(top, (read = readCMake(top, { read: this.read })));
+      targets = read.programs;
       const own = read.programs.find(({ sources }) =>
         sources.includes(program),
       );
@@ -121,13 +128,17 @@ class Project {
       defines: lastOfEach(found.defines),
     };
 
-    const settings = this.settings
-      .filter(
-        ({ name }) =>
-          basename(name) === projectFileName &&
-          isInside(program, dirname(name)),
-      )
-      .sort((a, b) => b.name.length - a.name.length)[0];
+    const all = this.settings.filter(
+      ({ name }) => basename(name) === projectFileName,
+    );
+    const settings =
+      all
+        .filter(({ name }) => isInside(program, dirname(name)))
+        .sort((a, b) => b.name.length - a.name.length)[0] ??
+      // For the project as a whole, which can be in a folder of the workspace.
+      (program
+        ? undefined
+        : all.sort((a, b) => a.name.length - b.name.length)[0]);
     let file: ProjectFile = {};
     let problem: string | undefined;
     try {
@@ -142,6 +153,12 @@ class Project {
         file.include?.map((folder) => fromRoot(path, folder)) ?? build.include,
       defines: file.defines ? lastOfEach(file.defines) : build.defines,
       build,
+      programs: file.programs?.map(({ input, ...own }) => ({
+        ...own,
+        main: fromRoot(path, own.main),
+        ...(input && { input: fromRoot(path, input) }),
+      })),
+      targets,
       from,
       file,
       path,
