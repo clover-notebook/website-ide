@@ -46,43 +46,56 @@ const views = Object.values(
 
 const textLabel = msg("Text");
 
+const viewsFor = (file: Doc) =>
+  file.cells ? [] : views.filter((view) => view.opens(file));
+
 // Which view each file is shown with. A file opens with its first view, or as
 // text when it has none, and keeps the choice made for it until a reload.
-export function useFileViews(file?: Doc) {
+export function useFileViews(shown: Doc[]) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [target, setTarget] = useState<Location>();
-  const matching =
-    file && !file.cells ? views.filter((view) => view.opens(file)) : [];
-  const labels = matching.map((view) => view.label);
-  if (matching.length && !file?.bytes) labels.push(textLabel);
   const choose = (doc: Doc, label: string) =>
     setChosen((old) => ({ ...old, [doc.id]: label }));
   // There is nothing to view in an empty file. Remember that, so that the
   // editor stays while the first characters are typed.
-  const blank = !!file && !file.bytes && !file.source.trim();
-  if (file && matching.length && blank && !chosen[file.id])
-    choose(file, textLabel);
-  const wanted = file && chosen[file.id];
-  const label = labels.find((name) => name === wanted) ?? labels[0];
+  for (const file of shown)
+    if (
+      !file.bytes &&
+      !file.source.trim() &&
+      !chosen[file.id] &&
+      viewsFor(file).length
+    )
+      choose(file, textLabel);
+  function of(file: Doc) {
+    const matching = viewsFor(file);
+    const labels = matching.map((view) => view.label);
+    if (matching.length && !file.bytes) labels.push(textLabel);
+    const wanted = chosen[file.id];
+    const label = labels.find((name) => name === wanted) ?? labels[0];
+    return {
+      labels,
+      label,
+      // Undefined means the text editor.
+      View:
+        matching.find((view) => view.label === label)?.View ??
+        (file.bytes ? BinaryFile : undefined),
+      choose,
+      target: target?.doc.id === file.id ? target : undefined,
+    };
+  }
   return {
-    labels,
-    label,
-    // Undefined means the text editor.
-    View:
-      matching.find((view) => view.label === label)?.View ??
-      (file?.bytes ? BinaryFile : undefined),
-    choose,
+    of,
     showText: (doc: Doc) => choose(doc, textLabel),
-    target: target?.doc.id === file?.id ? target : undefined,
     // A page shows its own headings. Any other line needs the text.
     goTo: (location: Location) => {
-      const page = location.doc.id === file?.id && label !== textLabel;
+      const file = shown.find(({ id }) => id === location.doc.id);
+      const page = file && of(file).label !== textLabel;
       if (location.heading && page) setTarget(location);
       else if (location.line) choose(location.doc, textLabel);
     },
   };
 }
-export type FileViews = ReturnType<typeof useFileViews>;
+export type FileViews = ReturnType<ReturnType<typeof useFileViews>["of"]>;
 
 // One file in the way chosen for it, below a bar to choose another way.
 export function FileContents({

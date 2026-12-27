@@ -69,6 +69,8 @@ export function useShortcuts({
       // The rest acts on the main window, which may be out of sight.
       else if (!inMainWindow) return;
       else if (e.key === "F2" && inEditor(e)) commands.renameSymbol();
+      else if (e.key === "F4" && e.shiftKey && !mod && !e.altKey)
+        commands.toggleSides?.();
       else if (mod && k === "k") commands.showDialog({ type: "palette" });
       else if (mod && k === "o") commands.pickFiles();
       else if (mod && k === "p" && !e.shiftKey && !e.altKey) commands.print();

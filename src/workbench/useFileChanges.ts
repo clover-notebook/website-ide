@@ -30,7 +30,7 @@ export type ShownChanges = {
 export function useFileChanges({
   repository,
   workspace,
-  file,
+  shown,
   running,
   editors,
   open,
@@ -39,7 +39,8 @@ export function useFileChanges({
 }: {
   repository: RepositoryState;
   workspace: Workspace;
-  file?: Doc;
+  // The files on the screen.
+  shown: Doc[];
   running: boolean;
   editors: RefObject<Editors>;
   // Opens a file as text.
@@ -111,7 +112,8 @@ export function useFileChanges({
     if (view) goToChange(view, "first");
   }, [chosen]);
 
-  const current = chosen?.id === file?.id ? chosen : undefined;
+  const file = shown.find(({ id }) => id === chosen?.id);
+  const current = file && chosen;
   // The results of a run appear in the notebook itself.
   useEffect(() => {
     if (running && file?.cells) hide();

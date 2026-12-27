@@ -83,6 +83,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/tutorial/`                      | The two tutorials: a notebook written as one Markdown file, and a C file                  |
 | `src/workbench/news/`                | The updates under "What’s new", one file each in `entries/`, and their window             |
 | `src/matchItems.ts`                  | Which lines two versions of a text share, for merging and for showing changes             |
+| `src/sideBySide.ts`, `src/counterpart.ts` | Two files on show at once, and the header or source that belongs to a file              |
 | `src/paths.ts`, `src/explorer.ts`    | Paths and include lookup, the Explorer's visible rows                                     |
 | `src/App.tsx`                        | Owns the workspace, settings and history, and connects the parts below                    |
 | `src/workbench/`                     | The window around the editor: bars, menus, dialogs, shortcuts, autosave, file commands    |
@@ -158,6 +159,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How mistakes show while typing:** `useLiveCheck.ts` asks for them after a pause and decides whether those of the last build or these are on show. `editor/liveCheck.ts` picks the program to check: a notebook in the order its cells ran, or for a header a program that includes it. The worker answers with the same warnings as a build. A run always goes first.
 
 **How links that open code work:** everything is after the `#`, so it never reaches a server. `link.ts` reads and makes the links, `useLinks.ts` opens them, and `place.ts` keeps single files in workspaces of their own. Code that isn't ours sets `Workspace.untrusted`, and `run` in `useRunner.ts`, which every way to run something passes, asks first. `official.ts` decides what is ours. Never let a link, a name or anything else that a stranger can write take part in that decision, and treat any doubt as not ours. A copy or another branch of untrusted code is untrusted too.
+
+**How two files side by side work:** `Workspace.active` is the one in use, and everything that knows one open file follows it. `Workspace.beside` is the other. `sideBySide.ts` has the rules, and `SideBySide.tsx` makes a file active before a click or a key in it is handled. What is drawn for a file therefore takes that file, never the active one.
 
 **How changes since a commit are shown:** a click in the Commit panel reaches `useFileChanges.ts`, which gets the committed version by its hash (`readCommitted` in `useRepository.ts`). `editor/changes.ts` marks the differences in the normal editor with `@codemirror/merge`, and `compareText.ts` finds them line by line first, because the library's own comparison gives up on long files. A notebook is compared as one Markdown text (`repositories/compare.ts`) that can't be edited.
 

@@ -69,18 +69,31 @@ export function useEditorNavigation({
     else if (view && !doc.cells) view.focus();
   }, [workspace]);
 
-  function open(location: Location, docs = [location.doc]) {
+  function open(
+    location: Location,
+    docs = [location.doc],
+    show = (old: Workspace) => openTabs(old, location.doc, docs),
+  ) {
     const { doc } = location;
     pending.current = location;
     if (doc.id !== workspace.active) {
       setPosition([1, 1]);
       select("");
     }
-    setWorkspace((old) => openTabs(old, doc, docs));
+    setWorkspace(show);
     onOpen(location);
+  }
+  // Going to the file on the other side with a click moves no cursor.
+  function showPosition(id: string) {
+    const state = editors.current.get(id)?.state;
+    if (!state) return setPosition([1, 1]);
+    const { head } = state.selection.main;
+    const line = state.doc.lineAt(head);
+    setPosition([line.number, head - line.from + 1]);
   }
   return {
     editors,
+    showPosition,
     selected,
     select,
     position,
