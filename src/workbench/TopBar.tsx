@@ -95,10 +95,10 @@ export function TopBar({
       <button
         className="quick"
         onClick={() => c.showDialog({ type: "palette" })}
-        aria-label={t("Search files and commands")}
+        aria-label={t("Search files, functions and commands")}
       >
         <Search />
-        <span>{t("Search files and commands")}</span>
+        <span>{t("Search files, functions and commands")}</span>
         {keyHint("Ctrl K")}
       </button>
       <span className="fill" />

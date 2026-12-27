@@ -29,7 +29,7 @@ test("the View menu holds only display options and the palette keeps the rest", 
     await expect(menu.getByText(name, { exact: true })).toHaveCount(0);
   await page.locator(".curtain").click();
 
-  const search = page.getByPlaceholder("Type a filename or command…");
+  const search = page.getByPlaceholder("Type a filename, function or command…");
   const rail = page.getByRole("navigation", { name: "Workspace navigation" });
   for (const name of [
     "GitHub",

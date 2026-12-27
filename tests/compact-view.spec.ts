@@ -91,7 +91,7 @@ test("text controls survive reload and remain usable on a narrow screen", async 
   ).toHaveText("Dock");
   await page.getByLabel("Close panel").click();
   await page.getByLabel("Command palette", { exact: true }).click();
-  await page.getByPlaceholder("Type a filename or command…").fill("Hide icons");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("Hide icons");
   await page.keyboard.press("Enter");
   await expect(page.locator(".rail svg").first()).toBeVisible();
   await expect(page.locator(".app")).toHaveAttribute("data-density", "compact");
