@@ -13,6 +13,7 @@ import {
   Pencil,
   Scissors,
   Search,
+  UserRoundSearch,
   WandSparkles,
 } from "lucide-react";
 
@@ -22,6 +23,8 @@ type Commands = {
   references: () => void;
   find: () => void;
   format: () => void;
+  // Shows who last changed each line. Missing where nobody could know.
+  authors?: () => void;
   notify: Notify;
   busy: boolean;
   // The caret is on a name rather than a keyword, number, string or comment.
@@ -99,6 +102,15 @@ export function codeActions(
       do: commands.references,
       disabled: !commands.symbol,
     },
+    ...(commands.authors
+      ? [
+          {
+            label: t("Who changed each line"),
+            icon: <UserRoundSearch />,
+            do: commands.authors,
+          },
+        ]
+      : []),
     {
       label: t("Cut"),
       key: "Ctrl X",

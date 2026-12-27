@@ -63,6 +63,8 @@ import { markdown } from "@codemirror/lang-markdown";
 import { buildFileExtension } from "../editor/buildFiles";
 import { codeHighlight } from "../editor/codeColors";
 import { tabKey } from "../editor/tabKey";
+import { lineAuthors } from "../editor/authors";
+import type { Commit } from "../repositories/log";
 import { showChanges, type ChangeCounts } from "../editor/changes";
 import { commentMarks } from "../editor/commentMarks";
 import { conflictActions } from "../editor/conflictActions";
@@ -346,6 +348,10 @@ export type EditorProps = {
   // and null is for a file that is new as a whole.
   before?: string | null;
   onChangeCounts?: (counts: ChangeCounts) => void;
+  // Who last changed each line of the text in the last commit.
+  authors?: { committed: string; authors: Commit[] };
+  // Shows a commit that the user chose there.
+  onCommit?: (sha: string) => void;
   md?: boolean;
   settings: Settings;
   problems: Problem[];
@@ -369,6 +375,7 @@ export function Editor(p: EditorProps) {
   const playback = useRef(new Compartment());
   const conf = useRef(new Compartment());
   const changes = useRef(new Compartment());
+  const authors = useRef(new Compartment());
   const sleeping = useRef<SleepingCode>(null);
   // Changes when the editor is created, so that everything below reaches it.
   const [created, setCreated] = useState(0);
@@ -389,6 +396,7 @@ export function Editor(p: EditorProps) {
         valueOf: props.current.valueOf,
       })),
       askClang.of((...query) => props.current.complete(...query)),
+      authors.current.of([]),
       p.breakpoints
         ? breakpointGutter({
             toggle: (line) => props.current.onBreakpoint?.(line),
@@ -629,6 +637,18 @@ export function Editor(p: EditorProps) {
         v.dispatch({ effects: changes.current.reconfigure([]) });
     };
   }, [p.before, p.identity, p.name, created]);
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !p.authors) return;
+    const marks = lineAuthors(p.authors, (sha) =>
+      props.current.onCommit?.(sha),
+    );
+    v.dispatch({ effects: authors.current.reconfigure(marks) });
+    return () => {
+      if (view.current === v)
+        v.dispatch({ effects: authors.current.reconfigure([]) });
+    };
+  }, [p.authors, p.identity, p.name, created]);
   useEffect(() => {
     const v = view.current;
     const line = p.playbackLine;

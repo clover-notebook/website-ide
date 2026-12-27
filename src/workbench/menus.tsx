@@ -22,6 +22,7 @@ import {
   FolderOpen,
   FolderPlus,
   Folders,
+  GitCommitHorizontal,
   Globe,
   Link,
   ListChecks,
@@ -89,6 +90,7 @@ export function applicationMenus(
     hasOthers,
     hasCode,
     focused,
+    authorsShown,
   }: {
     workspace: Workspace;
     file?: Doc;
@@ -101,6 +103,7 @@ export function applicationMenus(
     hasOthers: boolean;
     hasCode: boolean;
     focused: boolean;
+    authorsShown: boolean;
   },
 ): Menus {
   const canRun = isRunnable(program);
@@ -275,6 +278,15 @@ export function applicationMenus(
               checked: !!fileBeside(w),
               do: c.toggleSides,
               disabled: !file,
+            },
+          ]
+        : []),
+      ...(file && c.toggleAuthors(file)
+        ? [
+            {
+              label: t("Who changed each line"),
+              checked: authorsShown,
+              do: c.toggleAuthors(file)!,
             },
           ]
         : []),
@@ -784,6 +796,13 @@ export function fileActions(
   if (explorer?.hasFolders) items.push(move(c, { files }));
   if (explorer && !many) items.push(copyPath(c, f.name));
   if (!many) items.push(...copyLink(c.copyLink(undefined, f)));
+  const earlier = many ? undefined : c.earlierCommits(f);
+  if (earlier)
+    items.push({
+      label: t("Earlier commits"),
+      icon: <GitCommitHorizontal />,
+      do: earlier,
+    });
   return [
     ...items,
     {

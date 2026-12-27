@@ -2,7 +2,7 @@ import { docFromBytes } from "../contents.ts";
 import { matchItems } from "../matchItems.ts";
 import { MAX_FILE, type Cell, type Doc } from "../model.ts";
 import { withCells } from "../workspace.ts";
-import { writeConflict } from "./conflicts.ts";
+import { writeConflict, type OtherVersion } from "./conflicts.ts";
 
 // Three-way merge inside a file. Changes in different places are combined. Where
 // both sides changed the same lines, both versions are kept for the user.
@@ -61,7 +61,12 @@ export function mergeItems(base: string[], mine: string[], theirs: string[]) {
   return chunks;
 }
 
-export function mergeText(base: string, mine: string, theirs: string) {
+export function mergeText(
+  base: string,
+  mine: string,
+  theirs: string,
+  from?: OtherVersion,
+) {
   const [a, b, c] = [base, mine, theirs].map((text) => text.split("\n"));
   const lines: string[] = [];
   for (const chunk of mergeItems(a, b, c)) {
@@ -82,13 +87,18 @@ export function mergeText(base: string, mine: string, theirs: string) {
     lines.push(...ours.slice(0, head));
     ours = ours.slice(head, ours.length - tail);
     other = other.slice(head, other.length - tail);
-    lines.push(...writeConflict(ours, other), ...after);
+    lines.push(...writeConflict(ours, other, from), ...after);
   }
   return lines.join("\n");
 }
 
 // Cells that nobody touched keep their ids and outputs.
-function mergeCells(base: Cell[], mine: Cell[], theirs: Cell[]) {
+function mergeCells(
+  base: Cell[],
+  mine: Cell[],
+  theirs: Cell[],
+  from?: OtherVersion,
+) {
   const code = (cells: Cell[]) =>
     cells.map(({ kind, source }) => kind + "\n" + source);
   const cells: Cell[] = [];
@@ -115,6 +125,7 @@ function mergeCells(base: Cell[], mine: Cell[], theirs: Cell[]) {
             before[i].source,
             cell.source,
             other[i].source,
+            from,
           );
           return source === cell.source
             ? cell
@@ -131,13 +142,19 @@ export function mergeDoc(
   mine: Doc,
   baseBytes: Uint8Array | undefined,
   theirBytes: Uint8Array,
+  from?: OtherVersion,
 ): Doc | undefined {
   const theirs = docFromBytes(mine.name, theirBytes);
   const base = baseBytes && docFromBytes(mine.name, baseBytes);
   const all = base ? [mine, theirs, base] : [mine, theirs];
   if (all.some((doc) => doc.bytes)) return;
   if (all.every((doc) => doc.cells)) {
-    const cells = mergeCells(base?.cells ?? [], mine.cells!, theirs.cells!);
+    const cells = mergeCells(
+      base?.cells ?? [],
+      mine.cells!,
+      theirs.cells!,
+      from,
+    );
     if (!cells) return;
     return {
       ...withCells(mine, cells),
@@ -150,7 +167,12 @@ export function mergeDoc(
     };
   }
   if (all.some((doc) => doc.cells)) return;
-  const source = mergeText(base?.source ?? "", mine.source, theirs.source);
+  const source = mergeText(
+    base?.source ?? "",
+    mine.source,
+    theirs.source,
+    from,
+  );
   if (new TextEncoder().encode(source).length > MAX_FILE) return;
   const sameFormat =
     JSON.stringify(mine.format) === JSON.stringify(base?.format);
