@@ -263,6 +263,9 @@ const inDebugger: RunWay = {
 // Source files that Clover adds to a program.
 const ourUnit = /^(__)?clover_\w+\.c$/;
 
+// Adds what Clang would change below its messages.
+const suggestFixes = "-fdiagnostics-parseable-fixits";
+
 // Clang offers thousands of names after "std::", and what it understood of a
 // program is far longer than the program.
 const logLimit = 150_000,
@@ -594,6 +597,7 @@ self.onmessage = ({
           "-fsyntax-only",
           [
             ...warningFlags(job.settings.strictness, job.notebook),
+            suggestFixes,
             ...(header ? headerAlone : []),
             ...ownHeaderFlags(job.files),
           ],
@@ -603,6 +607,7 @@ self.onmessage = ({
         if (asked.answered)
           problems = diagnostics(
             readableLog(asked.text, job.libraries ?? []),
+            job.code,
           ).problems;
       } catch {
         // Without the compiler nothing is known. A build says why.
@@ -828,6 +833,7 @@ async function build(job: Build, send = report) {
       ...(job.notebook ? ["-fbracket-depth", String(MAX_STEPS + 256)] : []),
       "-DRAYMATH_STATIC_INLINE",
       ...warningFlags(s.strictness, job.notebook),
+      suggestFixes,
       ...ownHeaderFlags(files),
     ];
     compiler.prepare(
@@ -849,7 +855,7 @@ async function build(job: Build, send = report) {
         )),
       );
     } catch (error) {
-      const { text, problems } = diagnostics(readableLog(logs, added));
+      const { text, problems } = diagnostics(readableLog(logs, added), code);
       send({ type: "compiled", problems, text: text || err(error) });
       return;
     }
@@ -879,7 +885,7 @@ __attribute__((constructor)) static void __clover_stdio(void) {
         failure = err(e);
         return null;
       });
-    const { text, problems } = diagnostics(readableLog(logs, added));
+    const { text, problems } = diagnostics(readableLog(logs, added), code);
     const bytes = result ? new Uint8Array(result.bytes) : undefined;
     send({ type: "compiled", problems, text: text || failure, bytes });
   } catch (e) {

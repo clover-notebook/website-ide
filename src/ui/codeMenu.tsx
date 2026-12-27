@@ -1,11 +1,13 @@
 import type { Notify } from "../notice";
 import { t } from "../i18n/translate";
+import { fixesAt } from "../editor/quickFixes";
 import { toggleComment } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
 import {
   ArrowRightToLine,
   ClipboardPaste,
   Copy,
+  Lightbulb,
   ListTree,
   MessageSquareCode,
   Pencil,
@@ -67,9 +69,17 @@ export function codeActions(
     }
   }
 
+  const fixes = fixesAt(view.state, offset);
   return [
+    ...fixes.map(({ label, apply }, i) => ({
+      label,
+      key: i ? undefined : "Ctrl .",
+      icon: <Lightbulb />,
+      do: () => apply(view),
+    })),
     {
       label: t("Rename symbol"),
+      divider: fixes.length > 0,
       key: "F2",
       icon: <Pencil />,
       do: commands.rename,

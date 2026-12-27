@@ -57,6 +57,7 @@ import type { Account } from "./sync/github";
 import { chooseTheme } from "./theme";
 import { themes } from "./themes";
 import { codeActions } from "./ui/codeMenu";
+import { fixesFor } from "./workbench/fixes";
 import { rem } from "./ui/scale";
 import { FileIcon, IconButton, TextOnly } from "./ui/common";
 import { Editor, type EditorProps } from "./ui/Editor";
@@ -707,6 +708,7 @@ function Workbench({
     });
   }
   const shownProblems = useLiveCheck(w, file, s, r);
+  const applyFix = fixesFor(w, patchFile, notify);
   // The program whose project settings are on show.
   const program =
     (isRunnable(file) ? file : w.files.find((f) => isRunnable(f)))?.name ?? "";
@@ -1090,6 +1092,7 @@ function Workbench({
       identity: id,
       onDefinition: (offset) => symbols.goToDefinition(id, offset),
       onReferences: (offset) => symbols.findReferences(id, offset),
+      onFix: applyFix,
       onCodeMenu: (view, offset, x, y) => {
         const items = codeActions(view, offset, {
           rename: () => symbols.renameSymbol(id, offset),
@@ -1283,6 +1286,7 @@ function Workbench({
       problems={shownProblems.problems}
       s={s}
       onProblem={onProblem}
+      onFix={applyFix}
       addHeaderFolder={(folder) => {
         setWorkspace((old) => {
           const built =
