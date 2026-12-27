@@ -324,7 +324,7 @@
   "Adds concepts, ranges and coroutines.": "新增概念、范围和协程。",
   "Adds optional values and structured bindings.": "新增可选值和结构化绑定。",
   "Adds static assertions and generic macros.": "新增静态断言和泛型宏。",
-  "Advance": "递进",
+  "Advance": "更新",
   "Advanced options": "高级选项",
   "After": "之后",
   "Algorithms and views for ranges": "用于范围的算法和视图",
@@ -2338,6 +2338,7 @@
   "Update {name}": "更新 {name}",
   "Update element": "更新元素",
   "Update library": "更新库",
+  "Update||noun": "更新",
   "Updated {count} paths in {files}": {
     "other": "已更新 {files}中的 {count} 个路径"
   },
@@ -2360,6 +2361,7 @@
   "Use the included libraries": "使用内置的库",
   "Use this version": "使用此版本",
   "Use those of {file}": "使用 {file} 中的设置",
+  "Use||noun": "使用",
   "Used {name} after the end of the block that it belongs to.": "在 {name} 所属的代码块结束后使用了它。",
   "Used a null pointer to {type}.": "使用了指向 {type} 的空指针。",
   "Used a variable after the end of the block that it belongs to.": "在变量所属的代码块结束后使用了它。",
