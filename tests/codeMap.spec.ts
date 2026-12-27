@@ -114,9 +114,48 @@ test("the context menu selects a bound symbol and search navigates the full map 
   await page.keyboard.press("Escape");
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a filename or command…").fill("Code map");
+  await page.getByRole("dialog").getByRole("textbox").fill("Code map");
   await page.keyboard.press("Enter");
   await expect(diagram(page)).toBeVisible();
+});
+
+test("map navigation and visual edits follow the active file in a split editor", async ({
+  page,
+}) => {
+  const header = "static inline int twice(int n) { return n * 2; }";
+  const program = '#include "calc.h"\nint main(void) { return twice(21); }';
+  await load(page, "calc.h", header);
+  await load(page, "calc.c", program);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Shift+F4");
+  const side = (name: string) =>
+    page.getByRole("region", { name, exact: true }).locator(".cm-content");
+  const tab = page.locator(".tab.current");
+  await expect(side("calc.h")).toBeVisible();
+  await expect(tab).toContainText("calc.c");
+  await show(page);
+  await button(page, "Function twice").click();
+  await details(page).getByTitle("Open in editor").click();
+  await expect(tab).toContainText("calc.h");
+  await expect.poll(() => selection(page)).toBe("twice");
+  await page.keyboard.press("Control+F12");
+  await expect(tab).toContainText("calc.c");
+  await expect(side("calc.c")).toBeFocused();
+
+  // Right-clicking in the other pane must target its file immediately.
+  await side("calc.h")
+    .getByText("twice", { exact: true })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Visual editor" }).click();
+  await button(page, "Inspect Multiply").click();
+  await page.getByLabel("Right", { exact: true }).fill("3");
+  await button(page, "Review code").click();
+  const changed = header.replace("* 2", "* 3");
+  await expect(page.getByLabel("Generated source")).toHaveText(changed);
+  await button(page, "Apply to code").click();
+  await expect(tab).toContainText("calc.h");
+  await expect(side("calc.h")).toHaveText(changed);
+  await expect(side("calc.c")).toContainText("return twice(21);");
 });
 
 test("zoom, drag and reset leave the current edit and undo stack intact", async ({

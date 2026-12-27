@@ -198,9 +198,7 @@ test("an existing C++ function opens from its map and edits only the chosen oper
   await click("Apply to code");
   await expect(page.locator(".cm-content")).toContainText("return n * 7;");
   await page.keyboard.press("Control+k");
-  await page
-    .getByPlaceholder("Type a filename or command…")
-    .fill("Visual editor");
+  await page.getByRole("dialog").getByRole("textbox").fill("Visual editor");
   await page.keyboard.press("Enter");
   await click("Add Print text");
   await dialog(page)
