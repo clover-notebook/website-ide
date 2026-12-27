@@ -35,7 +35,9 @@ import {
   Trash2,
   Workflow,
   X,
+  Columns2,
 } from "lucide-react";
+import { fileBeside } from "../sideBySide";
 import { serialize, type Doc, type Settings, type Workspace } from "../model";
 import type { Runner } from "../runtime/useRunner";
 import { chooseTheme } from "../theme";
@@ -263,6 +265,17 @@ export function applicationMenus(
         keepOpen: true,
         do: () => c.changeSettings({ minimap: !s.minimap }),
       },
+      ...(c.toggleSides
+        ? [
+            {
+              label: t("Two files side by side"),
+              key: "Shift F4",
+              checked: !!fileBeside(w),
+              do: c.toggleSides,
+              disabled: !file,
+            },
+          ]
+        : []),
       { label: t("Zoom"), zoomRow: true, do: () => {} },
       {
         label: focused ? t("Exit focus view") : t("Focus view"),
@@ -738,6 +751,13 @@ export function fileActions(
           do: () => c.closeTabs(files),
         },
   ];
+  const { openBeside } = c;
+  if (openBeside && !many)
+    items.push({
+      label: t("Open beside"),
+      icon: <Columns2 />,
+      do: () => openBeside(f),
+    });
   if (explorer && !many) items.push(...newItems(c, dirname(f.name)));
   if (!many)
     items.push({

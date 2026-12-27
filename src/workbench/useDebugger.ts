@@ -174,8 +174,9 @@ export function useDebugger({
     active: !!debugging,
     stopped,
     frame,
-    // The line to light up in the open file.
-    line: isOpen && isCurrent ? frame?.line : undefined,
+    // The line to light up in a file, if the program stopped there.
+    lineIn: (id: string) =>
+      isCurrent && place.id === id ? frame?.line : undefined,
     outdated: !!place && !isCurrent,
     marks,
     toggle,

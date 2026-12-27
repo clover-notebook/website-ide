@@ -214,7 +214,9 @@ export function listenForHints(
       hover && pointer ? v.posAtCoords(pointer) : v.state.selection.main.head;
     if (pos == null) return false;
     const w = workspace(),
-      file = w.files.find((f) => f.id === w.active);
+      // The pointer can be on the other of two files side by side.
+      shown = v.dom.closest<HTMLElement>("[data-file]")?.dataset.file,
+      file = w.files.find((f) => f.id === (shown ?? w.active));
     if (!file) return false;
     const tree = syntaxTree(v.state);
     const added = headers();

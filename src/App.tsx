@@ -31,7 +31,6 @@ import {
   isC23,
   newDoc,
   unique,
-  type Cell,
   type Doc,
   type Kind,
   type Settings,
@@ -146,6 +145,8 @@ import {
 } from "./workbench/types";
 import { loadTutorial } from "./tutorial/load";
 import { tutorialNames } from "./tutorial/tutorial";
+import { SideBySide } from "./workbench/SideBySide";
+import { closeSide, fileBeside, openBeside, toggleSides } from "./sideBySide";
 import { useReplaceText } from "./workbench/useReplaceText";
 import { useAutosave } from "./workbench/useAutosave";
 import { useConnection, type ConnectionState } from "./workbench/useConnection";
@@ -214,6 +215,7 @@ import {
   isMarkdown,
   isRunnable,
   moveTabs,
+  openTabs,
   prependLine,
   patchDoc,
   sameSource,
@@ -343,6 +345,16 @@ function Workbench({
   useZoom(s.zoom);
   const narrow = useNarrow();
   const file = w.files.find((f) => f.id === w.active);
+  // A narrow screen has room for one.
+  const beside = narrow ? undefined : fileBeside(w);
+  const shownFiles =
+    file && beside
+      ? w.beside!.first
+        ? [beside, file]
+        : [file, beside]
+      : file
+        ? [file]
+        : [];
   const liveWorkspace = useRef(w);
   liveWorkspace.current = w;
   const headerDocs = useHeaderDocs(userLibraries.list);
@@ -391,6 +403,8 @@ function Workbench({
   const sidebarRef = useRef<HTMLElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const addCell = useRef<(kind: Kind) => void>(() => {});
+  const unusedAdd = useRef<(kind: Kind) => void>(() => {});
+  const unusedReveal = useRef<(id: string) => void>(() => {});
   const tree = useFileTree(w);
   const selection = useFileSelection(w, tree.rows);
   const breakpoints = useBreakpoints(w.files);
@@ -463,7 +477,8 @@ function Workbench({
     closeMenu();
   };
 
-  const fileViews = useFileViews(file);
+  const fileViews = useFileViews(shownFiles);
+  const View = file && fileViews.of(file).View;
   // Assigned below, because showing changes needs the navigation first.
   const hideChanges = useRef<(opened: Doc) => void>(() => {});
   const navigation = useEditorNavigation({
@@ -594,7 +609,7 @@ function Workbench({
   const fileChanges = useFileChanges({
     repository,
     workspace: w,
-    file,
+    shown: shownFiles,
     running: !!r.busy,
     editors,
     open(doc) {
@@ -644,7 +659,8 @@ function Workbench({
   // tour shows.
   useLayoutEffect(() => {
     setFocused(false);
-  }, [w.active, r.busy, side, r.panel, touring]);
+    // Going to the other of two files side by side opens nothing.
+  }, [shownFiles.map(({ id }) => id).join(), r.busy, side, r.panel, touring]);
   function toggleFocus() {
     // Which editors are visible depends on the new layout.
     relayout(() => setFocused(!focused));
@@ -672,9 +688,6 @@ function Workbench({
       r.clearProblems();
   }
   const update = (f: Doc) => patchFile(f.id, () => f);
-  function changeCells(next: Cell[]) {
-    if (file) update(withCells(file, next));
-  }
   function onProblem(p: Problem) {
     if (!p.file) {
       r.show("Terminal");
@@ -859,8 +872,6 @@ function Workbench({
     else notify(t("There is no text or code to print here."), "hint");
   }
 
-  // Any C or C++ file, also a header with functions in it.
-  const canStop = !!file && !file.cells && isCodeFile(file.name);
   const commands: Commands = {
     ...fileCommands,
     downloadWebPage: markdownExport.downloadWebPage,
@@ -892,6 +903,22 @@ function Workbench({
     pickFolder: () => pickFolder((files) => void openFolder(files)),
     open,
     closeTabs: (files) => setWorkspace((old) => closeTabs(old, files)),
+    openBeside: narrow
+      ? undefined
+      : (doc) => {
+          if (openBeside(w, doc) === w)
+            return notify(t("Open another file first."), "hint");
+          open({ doc }, [doc], (old) => openBeside(old, doc));
+        },
+    openOnSide: (doc, side) =>
+      open({ doc }, [doc], (old) => openTabs(openTabs(old, side), doc)),
+    toggleSides: narrow
+      ? undefined
+      : () => {
+          if (file && toggleSides(w) === w)
+            return notify(t("Open another file first."), "hint");
+          setWorkspace(toggleSides);
+        },
     moveTabs: (files, before) =>
       setWorkspace((old) => moveTabs(old, files, before)),
     editAction: (run) => () => {
@@ -914,7 +941,7 @@ function Workbench({
     step: debug.active ? debug.go : undefined,
     toggleBreakpoint() {
       const view = file && editors.current.get(file.id);
-      if (view && canStop)
+      if (view && isCodeFile(file.name))
         debug.toggle(
           file.id,
           view.state.doc.lineAt(view.state.selection.main.head).number,
@@ -979,7 +1006,7 @@ function Workbench({
     hasOthers: others.length > 0,
     hasCode: file?.cells
       ? file.cells.some((c) => c.kind !== "markdown")
-      : !!file && !fileViews.View,
+      : !!file && !View,
     focused,
   });
   const folders = allFolders(w);
@@ -1048,15 +1075,16 @@ function Workbench({
     },
   });
 
-  // Only point at source that still matches the recorded run.
-  const recorded = r.visualization?.file;
-  const highlighted =
-    r.panel === "Visualizer" && recorded && file && sameSource(recorded, file)
-      ? r.visualization?.steps[r.stepIndex]
-      : undefined;
-  function editor(i = -1): EditorProps {
-    const f = file!,
-      c = f.cells?.[i],
+  function editor(f: Doc, i = -1): EditorProps {
+    // Any C or C++ file, also a header with functions in it.
+    const canStop = !f.cells && isCodeFile(f.name);
+    // Only point at source that still matches the recorded run.
+    const recorded = r.visualization?.file;
+    const highlighted =
+      r.panel === "Visualizer" && recorded && sameSource(recorded, f)
+        ? r.visualization?.steps[r.stepIndex]
+        : undefined;
+    const c = f.cells?.[i],
       id = c?.id ?? f.id;
     return {
       identity: id,
@@ -1080,11 +1108,8 @@ function Workbench({
           ? r.coverage.lines.filter((l) => l.cell === i)
           : undefined,
       playbackLine:
-        !c && debug.line
-          ? debug.line
-          : highlighted?.cell === i
-            ? highlighted.line
-            : undefined,
+        (c ? undefined : debug.lineIn(f.id)) ??
+        (highlighted?.cell === i ? highlighted.line : undefined),
       breakpoints: canStop ? (debug.marks[f.id] ?? noMarks) : undefined,
       onBreakpoint: (line) => debug.toggle(f.id, line),
       onMoveBreakpoints: (marks) => debug.change(f.id, marks),
@@ -1113,7 +1138,10 @@ function Workbench({
           y,
         );
       },
-      before: c ? undefined : fileChanges.shown?.before,
+      before:
+        c || fileChanges.shown?.id !== f.id
+          ? undefined
+          : fileChanges.shown.before,
       onChangeCounts: fileChanges.setCounts,
       complete: (text, pos, kind) => r.complete(f, i, text, pos, kind),
       completionScope: {
@@ -1150,11 +1178,83 @@ function Workbench({
       onChange: (text) => {
         if (c && f.cells && text !== c.source) {
           const next = f.cells.with(i, { ...c, source: text });
-          changeCells(next);
+          update(withCells(f, next));
         } else if (!c && text !== f.source) update({ ...f, source: text });
       },
     };
   }
+
+  const fileContents = (doc: Doc) => {
+    const changes =
+      fileChanges.shown?.id === doc.id ? fileChanges.shown : undefined;
+    if (doc.cells && changes)
+      return (
+        <NotebookChanges
+          key={doc.id}
+          file={doc}
+          shown={changes}
+          close={fileChanges.hide}
+        />
+      );
+    if (doc.cells)
+      return (
+        <Notebook
+          key={doc.id}
+          file={doc}
+          active={selected}
+          chooseMode={() => showDialog({ type: "execution" })}
+          select={select}
+          change={(cells) => update(withCells(doc, cells))}
+          editor={(i) => editor(doc, i)}
+          runner={r}
+          // Commands from outside go to the notebook in use.
+          revealRef={doc === file ? navigation.revealCell : unusedReveal}
+          addRef={doc === file ? addCell : unusedAdd}
+          focusCell={navigation.focusCell}
+          notify={notify}
+          minimap={s.minimap}
+        />
+      );
+    return (
+      <FileContents
+        key={doc.id}
+        file={doc}
+        files={w.files}
+        views={fileViews.of(doc)}
+        open={open}
+        showText={(line, col) => {
+          fileViews.showText(doc);
+          open({ doc, line, col });
+        }}
+        download={() => commands.exportFile()}
+        editor={() => (
+          <>
+            {changes && (
+              <ChangesBar
+                shown={changes}
+                counts={fileChanges.counts}
+                view={() => editors.current.get(doc.id)}
+                close={fileChanges.hide}
+              />
+            )}
+            {doc.name.endsWith(".c") && (
+              <LanguageOffer
+                file={doc}
+                newName={cppName(w, doc)}
+                rename={() => naming.renameToCpp(doc)}
+              />
+            )}
+            <Editor key="editor" {...editor(doc)} />
+          </>
+        )}
+        exportMenu={
+          isMarkdown(doc)
+            ? (e) => menuAt("export", exportActions(commands, doc), e, true)
+            : undefined
+        }
+      />
+    );
+  };
 
   const palette = useTheme(s);
   useMotionSpeed(s.motionSpeed);
@@ -1560,74 +1660,17 @@ function Workbench({
             }}
           >
             {file ? (
-              file.cells && fileChanges.shown ? (
-                <NotebookChanges
-                  key={file.id}
-                  file={file}
-                  shown={fileChanges.shown}
-                  close={fileChanges.hide}
-                />
-              ) : file.cells ? (
-                <Notebook
-                  key={file.id}
-                  file={file}
-                  active={selected}
-                  chooseMode={() => showDialog({ type: "execution" })}
-                  select={select}
-                  change={changeCells}
-                  editor={editor}
-                  runner={r}
-                  revealRef={navigation.revealCell}
-                  addRef={addCell}
-                  focusCell={navigation.focusCell}
-                  notify={notify}
-                  minimap={s.minimap}
-                />
-              ) : (
-                <FileContents
-                  key={file.id}
-                  file={file}
-                  files={w.files}
-                  views={fileViews}
-                  open={open}
-                  showText={(line, col) => {
-                    fileViews.showText(file);
-                    open({ doc: file, line, col });
-                  }}
-                  download={() => commands.exportFile()}
-                  editor={() => (
-                    <>
-                      {fileChanges.shown && (
-                        <ChangesBar
-                          shown={fileChanges.shown}
-                          counts={fileChanges.counts}
-                          view={() => editors.current.get(file.id)}
-                          close={fileChanges.hide}
-                        />
-                      )}
-                      {file.name.endsWith(".c") && (
-                        <LanguageOffer
-                          file={file}
-                          newName={cppName(w, file)}
-                          rename={() => naming.renameToCpp(file)}
-                        />
-                      )}
-                      <Editor key="editor" {...editor()} />
-                    </>
-                  )}
-                  exportMenu={
-                    isMarkdown(file)
-                      ? (e) =>
-                          menuAt(
-                            "export",
-                            exportActions(commands, file),
-                            e,
-                            true,
-                          )
-                      : undefined
-                  }
-                />
-              )
+              <SideBySide
+                shown={shownFiles}
+                active={file.id}
+                activate={(doc) => {
+                  setWorkspace((old) => openTabs(old, doc));
+                  navigation.showPosition(doc.id);
+                }}
+                close={(doc) => setWorkspace((old) => closeSide(old, doc))}
+              >
+                {fileContents}
+              </SideBySide>
             ) : (
               <StartPage
                 workspace={w}
@@ -1642,7 +1685,7 @@ function Workbench({
       <StatusBar
         file={file}
         language={language}
-        editing={!fileViews.View}
+        editing={!View}
         settings={s}
         runner={r}
         problems={shownProblems.problems}

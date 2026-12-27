@@ -45,6 +45,9 @@ export type Workspace = {
   files: Doc[];
   tabs: string[];
   active: string;
+  // The file next to the active one, for two files side by side, and whether it
+  // is the first of the two. Use fileBeside to read it.
+  beside?: { file: string; first?: boolean };
   name: string;
   // Folders to keep even when empty. Those that hold files may be missing here:
   // use allFolders to list every folder.

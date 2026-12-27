@@ -121,6 +121,12 @@ export type Commands = {
   pickFolder: () => void;
   open: (location: Location, docs?: Doc[]) => void;
   closeTabs: (files: Doc[]) => void;
+  // Shows it next to the active file. Missing where there is no room for two.
+  openBeside?: (file: Doc) => void;
+  // Shows it in the place of one of two files side by side.
+  openOnSide: (file: Doc, side: Doc) => void;
+  // Shows a second file next to the active one, or only the active one again.
+  toggleSides?: () => void;
   // Before the tab with this id, or last when it is null.
   moveTabs: (files: Doc[], before: string | null) => void;
   duplicate: (files: Doc[]) => void;

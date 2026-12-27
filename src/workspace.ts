@@ -80,10 +80,19 @@ export function patchDoc(
   };
 }
 
-export function openTabs(w: Workspace, active: Doc, docs = [active]) {
+export function openTabs(
+  w: Workspace,
+  active: Doc,
+  docs = [active],
+): Workspace {
   return {
     ...w,
     active: active.id,
+    // Going to the file on the other side changes no side.
+    ...(w.beside?.file === active.id &&
+      w.active !== active.id && {
+        beside: { file: w.active, first: !w.beside.first },
+      }),
     tabs: [...new Set([...w.tabs, ...docs.map((f) => f.id)])],
     recent: recentIds(w, [
       active.id,
@@ -97,8 +106,11 @@ export function openTabs(w: Workspace, active: Doc, docs = [active]) {
 export function closeTabs(w: Workspace, docs: Doc[]): Workspace {
   const ids = new Set(docs.map((f) => f.id));
   const tabs = w.tabs.filter((id) => !ids.has(id));
+  // Of two files side by side, the other one stays.
+  const other = w.beside && tabs.find((id) => id === w.beside!.file);
   const active = ids.has(w.active)
-    ? (w.tabs
+    ? (other ??
+      w.tabs
         .slice(0, w.tabs.indexOf(w.active))
         .findLast((id) => !ids.has(id)) ??
       tabs[0] ??
@@ -110,7 +122,9 @@ export function closeTabs(w: Workspace, docs: Doc[]): Workspace {
     ...(w.recent ?? []),
     ...[w.active, ...w.tabs].filter((id) => ids.has(id)),
   ]);
-  return { ...w, tabs, active, recent };
+  const closed = { ...w, tabs, active, recent };
+  if (!other || other === active) delete closed.beside;
+  return closed;
 }
 
 // Places tabs before the tab with the id `before`, or last when it is null. They

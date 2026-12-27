@@ -20,6 +20,7 @@ export const shortcuts = [
   [msg("Explorer · Download selected"), "Ctrl + Shift + S"],
   [msg("Explorer · Delete selected"), msg("Delete||key")],
   [msg("Tabs · Move left / right"), msg("Ctrl + Shift + Left / Right")],
+  [msg("Two files side by side"), "Shift + F4"],
   [msg("Highlight autosave status"), "Ctrl + S"],
   [msg("Download active file"), "Ctrl + Shift + S"],
   [msg("Print or export file"), "Ctrl + P"],
