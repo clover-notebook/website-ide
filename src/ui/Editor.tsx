@@ -65,6 +65,7 @@ import { showChanges, type ChangeCounts } from "../editor/changes";
 import { commentMarks } from "../editor/commentMarks";
 import { conflictActions } from "../editor/conflictActions";
 import { clangOptions, cppOptions, type Suggest } from "../editor/completion";
+import { hoverScope, informationOnHover } from "../editor/hover";
 import { headerNames } from "../editor/headerNames";
 import type { UserLibrary } from "../userLibraries/library";
 import type { Problem } from "../notebook";
@@ -290,6 +291,7 @@ function configure(s: Settings, mini = false) {
     indentUnit.of(" ".repeat(s.indent)),
     EditorView.theme({}, { dark: resolveTheme(s).scheme === "dark" }),
     s.inlineErrors ? inlineMessages : [],
+    s.hoverInfo ? informationOnHover : [],
     s.wrap ? EditorView.lineWrapping : [],
     s.minimap && !mini ? editorMinimap : [],
     // Here, because it only places the cursor again for a new configuration.
@@ -331,6 +333,8 @@ export type EditorProps = {
   mini?: boolean;
   coverage?: CoverageLine[];
   playbackLine?: number;
+  // The value of a variable while the debugger is stopped in this file.
+  valueOf?: (name: string) => string | undefined;
   // Where the debugger stops. Missing where it can't.
   breakpoints?: Mark[];
   onBreakpoint?: (line: number) => void;
@@ -376,6 +380,11 @@ export function Editor(p: EditorProps) {
     }
     const parts = [
       semanticSource.of(() => props.current),
+      hoverScope.of(() => ({
+        ...props.current.completionScope,
+        id: props.current.identity,
+        valueOf: props.current.valueOf,
+      })),
       askClang.of((...query) => props.current.complete(...query)),
       p.breakpoints
         ? breakpointGutter({

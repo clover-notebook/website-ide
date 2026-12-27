@@ -156,6 +156,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 **How Clang answers the editor:** `ask` in `compiler.worker.ts` has it look at a program without building it. `precompiled.ts` lets it read the headers of the C++ library only once, which is most of the time.
 
+**How information on hover works:** `editor/hover.ts` asks Clang what could be written at the start of the name, which is quick and gives exact types. `hoverInfo.ts` combines the answer with what `declarations.ts` reads from the syntax of the file and its headers: the declaration as it was written, and its comment. When they don’t agree on which declaration it is, only Clang’s answer shows.
+
 **How mistakes show while typing:** `useLiveCheck.ts` asks for them after a pause and decides whether those of the last build or these are on show. `editor/liveCheck.ts` picks the program to check: a notebook in the order its cells ran, or for a header a program that includes it. The worker answers with the same warnings as a build. A run always goes first.
 
 **How links that open code work:** everything is after the `#`, so it never reaches a server. `link.ts` reads and makes the links, `useLinks.ts` opens them, and `place.ts` keeps single files in workspaces of their own. Code that isn't ours sets `Workspace.untrusted`, and `run` in `useRunner.ts`, which every way to run something passes, asks first. `official.ts` decides what is ours. Never let a link, a name or anything else that a stranger can write take part in that decision, and treat any doubt as not ours. A copy or another branch of untrusted code is untrusted too.

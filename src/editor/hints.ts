@@ -3,6 +3,7 @@ import {
   Decoration,
   EditorView,
   WidgetType,
+  closeHoverTooltips,
   showTooltip,
   type Tooltip,
 } from "@codemirror/view";
@@ -147,7 +148,9 @@ export function listenForHints(
       active.dispatch({ effects: show.of(null) });
     active = view;
     previous = key;
-    view?.dispatch({ effects: show.of(call ?? null) });
+    view?.dispatch({
+      effects: call ? [show.of(call), closeHoverTooltips] : show.of(null),
+    });
   }
   // Clang knows methods, constructors and which of several functions fit.
   function cppCall(

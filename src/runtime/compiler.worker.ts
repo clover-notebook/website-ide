@@ -563,7 +563,10 @@ self.onmessage = ({
       const place = `-code-completion-at=${job.fileName}:${line}:${column}`;
       let later: (() => Promise<void> | undefined) | undefined;
       try {
-        const asked = await ask(job, language, "-fsyntax-only", [place]);
+        const asked = await ask(job, language, "-fsyntax-only", [
+          place,
+          ...(kind === "hover" ? withComments : []),
+        ]);
         later = asked.later;
         // A partially typed expression can still yield useful results.
         reply.postMessage(
@@ -640,6 +643,13 @@ const projectFlags = ({ include = [], defines = [] }: Build) => [
   ...defines.map((define) => "-D" + define),
 ];
 
+const withComments = [
+  "-code-completion-macros",
+  "-code-completion-brief-comments",
+  // Also those that are not written for Doxygen, as in raylib.
+  "-fparse-all-comments",
+];
+
 const headerAlone = [
   "-Wno-pragma-once-outside-header",
   "-Wno-unused-function",
@@ -675,6 +685,9 @@ async function ask(
     "-DRAYMATH_STATIC_INLINE",
     "-fbracket-depth",
     String(MAX_STEPS + 256),
+    // The bundled libraries count as system headers. Only "hover" needs their
+    // comments, but prepared headers must be made with the same option.
+    "-fretain-comments-from-system-headers",
   ];
   const libraryFiles = [
     ...bundledHeaders(job),

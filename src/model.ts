@@ -187,6 +187,8 @@ export type Settings = ThemeSettings & {
   ligatures: boolean;
   indent: number;
   parameterHelp: ParameterHelp;
+  // What a name is, when the pointer rests on it.
+  hoverInfo: boolean;
   wrap: boolean;
   minimap: boolean;
   minimapLook: MinimapLook;
@@ -225,6 +227,7 @@ export const defaults: Settings = {
   ligatures: false,
   indent: 4,
   parameterHelp: "Hold Ctrl",
+  hoverInfo: true,
   wrap: false,
   minimap: true,
   minimapLook: defaultMinimapLook,
