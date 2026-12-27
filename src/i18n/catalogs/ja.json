@@ -2034,7 +2034,7 @@
   "Starting the compiler…": "コンパイラーを起動中…",
   "Statement": "文",
   "Statements": "文",
-  "Step": "ステップ",
+  "Step": "増分",
   "Step into": "ステップイン",
   "Step out": "ステップアウト",
   "Step over": "ステップオーバー",
@@ -2348,8 +2348,9 @@
     "other": "{count} 件のパスを更新する"
   },
   "Update {name}": "{name} を更新",
-  "Update element": "要素を更新",
+  "Update element": "要素の更新",
   "Update library": "ライブラリを更新",
+  "Update||noun": "更新",
   "Updated {count} paths in {files}": {
     "other": "{files}の {count} 件のパスを更新しました"
   },
@@ -2372,6 +2373,7 @@
   "Use the included libraries": "内蔵のライブラリを使う",
   "Use this version": "この版を使う",
   "Use those of {file}": "{file} のものを使う",
+  "Use||noun": "使用",
   "Used {name} after the end of the block that it belongs to.": "{name} を、それが属するブロックの終わりの後で使いました。",
   "Used a null pointer to {type}.": "{type} へのヌルポインターを使いました。",
   "Used a variable after the end of the block that it belongs to.": "変数を、それが属するブロックの終わりの後で使いました。",
