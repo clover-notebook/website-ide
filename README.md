@@ -202,6 +202,10 @@ The name of a file decides its language: `.cpp`, `.cc`, `.cxx` and `.C` are C++,
 
 Not available on the web: symbolic links, permissions and free space in `<filesystem>`. Files that a program puts in `temp_directory_path()` disappear when it ends. Running C++ needs a browser with WebAssembly exceptions: Chrome or Edge 137, Firefox 131, Safari 18.4 or later.
 
+### In other editors
+
+An extension for **VS Code** opens `.ccnb` and `.cppcnb` files with the same notebook and compiler, inside your own project. It is not in the Marketplace yet. [How it works and how to try it](docs/editors.md)
+
 ### Compiler settings
 
 **Compiler settings** offer every version of C: C90 (also called C89), C99, C11, C17 (also called C18), C23 and their GNU variants. The default is C17. Workspaces share the same compiler and interface settings. The C menu shows the ISO publication year beside each standard. In Compiler settings, select an optimization level to see how it affects build time, speed or file size. You can also set arguments and a run timeout. **Strictness** decides how many warnings you see. The first C or C++ file or notebook that you create opens a small window that asks for the standard and the strictness, with an example. **Guided setup** opens it again.

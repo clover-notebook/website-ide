@@ -1,7 +1,9 @@
 import { useLayoutEffect } from "react";
 import { zoomShortcut } from "../zoom";
+import { host } from "../host/host";
 import type { Commands } from "./types";
 
+const forEditor = ["k", "o", "p", "b", "n", ",", "`"];
 const inEditor = (e: KeyboardEvent) =>
   !!(e.target as HTMLElement)?.closest(".cm-editor");
 
@@ -33,6 +35,8 @@ export function useShortcuts({
       const mod = e.ctrlKey || e.metaKey,
         k = e.key.toLowerCase();
       if (mod && k === "s" && !e.altKey && !e.isComposing) {
+        // There, it saves under another name.
+        if (host && e.shiftKey) return;
         e.preventDefault();
         if (e.repeat) return;
         if (!e.shiftKey) return onSave();
@@ -68,6 +72,8 @@ export function useShortcuts({
       } else if (mod && k === "enter" && !inEditor(e)) commands.runCurrent();
       // The rest acts on the main window, which may be out of sight.
       else if (!inMainWindow) return;
+      // Another editor has these for its own window.
+      else if (host && mod && forEditor.includes(k)) return;
       else if (e.key === "F2" && inEditor(e)) commands.renameSymbol();
       else if (e.key === "F12" && mod && !e.altKey) {
         if (e.shiftKey) commands.goForward();

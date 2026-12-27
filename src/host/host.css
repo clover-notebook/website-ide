@@ -1,0 +1,10 @@
+/* Another editor has tabs, a place for the account and its own way to save. */
+[data-hosted] :is(.tabline, .sync-status) {
+  display: none;
+}
+[data-hosted] .top {
+  height: 44px;
+}
+[data-hosted] .top .run button {
+  height: 28px;
+}

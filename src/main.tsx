@@ -10,6 +10,8 @@ import {
 import { previewedScene } from "./loading/preview";
 import { switchLanguage, takeLinkedLanguage } from "./i18n/load";
 import { loadLibraryFunctions } from "./editor/signatures";
+import { host } from "./host/host";
+import { openFromHost } from "./host/start";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "@fontsource/jetbrains-mono/latin-700.css";
 import "./ui/scale.css";
@@ -24,9 +26,10 @@ import "./ui/direction.css";
 if (previewedScene(location.search) === undefined) {
   const root = createRoot(document.getElementById("root")!);
   const linkedLanguage = takeLinkedLanguage();
-  restore()
+  // In another editor, that one keeps the files and the settings.
+  (host ? openFromHost(host) : restore())
     .then(
-      (initial) => ({ initial, writable: true }),
+      (initial) => ({ initial, writable: !host }),
       () => ({
         initial: {
           workspace: starter(),
@@ -51,5 +54,5 @@ if (previewedScene(location.search) === undefined) {
     // Without them, the editor only misses help. The next start tries again.
     .then(() => loadLibraryFunctions().catch(() => {}));
 }
-if ("serviceWorker" in navigator)
+if ("serviceWorker" in navigator && !host)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

@@ -39,6 +39,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Package the VS Code extension
+        run: |
+          npm run editors
+          cd editors/vscode/dist
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies -o "$RUNNER_TEMP/clover-notebook.vsix"
+      - name: Keep the VS Code extension
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: ${{ runner.temp }}/clover-notebook.vsix
+          retention-days: 14
       - name: Share the build with the browser jobs
         uses: actions/upload-artifact@v7
         with:

@@ -6,6 +6,8 @@ import {
 } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
+import { sendKey } from "../host/forward";
+import { host } from "../host/host";
 import type { Side } from "./Sidebar";
 
 type Origin = {
@@ -85,7 +87,9 @@ export function useSearchShortcuts(
       const inSearch = side === "Search" && !!e.target.closest(".sidebar");
       const find = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f";
       if (find && e.shiftKey) {
-        searchWorkspace();
+        // Another editor searches its own project.
+        if (host) sendKey(host, e);
+        else searchWorkspace();
       } else if (find && view && (inEditor || inSearch)) {
         searchEditor(view);
       } else if (e.key === "Escape" && inSearch) {
