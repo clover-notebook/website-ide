@@ -50,6 +50,11 @@ export function RemoveRepositoryDialog({
           </ul>
         </>
       )}
+      {workspace.setAside && (
+        <p className="error">
+          {t("The changes you set aside in it will be lost too.")}
+        </p>
+      )}
       <p>
         {t(
           "{path} stays on GitHub, and you can open it again at any time. Its History and notebook outputs are only in this browser and will be deleted.",

@@ -5,7 +5,7 @@ import type { RenamePlan, Target } from "../editor/symbols";
 import type { ImportBatch } from "../imports";
 import type { Language } from "../language";
 import type { RepositoryLink } from "../links/link";
-import type { Doc, Settings, Workspace } from "../model";
+import type { Doc, SetAside, Settings, Workspace } from "../model";
 import type { TutorialKind } from "../tutorial/tutorial";
 import type { Location, Side } from "../ui/Sidebar";
 import type { UserLibrary } from "../userLibraries/library";
@@ -100,6 +100,9 @@ export type Dialog =
   | { type: "import"; batch: ImportBatch }
   | { type: "library-check"; language: Language; header?: string }
   | { type: "deleted-file"; file: Doc }
+  // With a path: only those of this file. `start` is the one to show first.
+  | { type: "commits"; path?: string; start?: string }
+  | { type: "forget-aside"; aside: SetAside }
   // With a library: gets its latest version.
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
@@ -188,4 +191,8 @@ export type Commands = {
   toggleFocus: () => void;
   changeSettings: (patch: Partial<Settings>) => void;
   zoom: (change: ZoomChange) => void;
+  // Both are missing for a file that is not in the last commit of a repository.
+  earlierCommits: (file: Doc) => (() => void) | undefined;
+  // Shows or hides who last changed each line.
+  toggleAuthors: (file: Doc) => (() => void) | undefined;
 };

@@ -62,6 +62,8 @@ export type Workspace = {
   // Present if the workspace is one branch of a repository on GitHub. Such a
   // workspace is saved with commits and is left out of sync.
   repository?: OpenedRepository;
+  // Changes that the user took out of the files to bring them back later.
+  setAside?: SetAside[];
   // Present while it holds code from a link that the user has not trusted yet.
   // Nothing in it runs until then, and it is not synced. The value says which
   // repository the code is from, if any: "owner/name".
@@ -75,6 +77,8 @@ export type OpenedRepository = {
   // "owner/name"
   path: string;
   branch: string;
+  // Missing in workspaces from before Clover needed it.
+  defaultBranch?: string;
   isPrivate: boolean;
   commit: string;
   // Git blob hash of each file, by path.
@@ -85,6 +89,15 @@ export type OpenedRepository = {
   rewritten: Record<string, string>;
   // Files that Clover can't open. They stay as they are on GitHub.
   skipped: string[];
+};
+export type SetAside = {
+  id: string;
+  when: number;
+  // Where the changes were made.
+  branch: string;
+  // Each file as it was in the commit and with the changes. One of the two is
+  // missing for a new or a deleted file.
+  files: { path: string; before?: Uint8Array; after?: Uint8Array }[];
 };
 // What this device and GitHub had in common after the last sync. It is saved with
 // the workspace it describes: a newer or older copy would make a sync mistake old

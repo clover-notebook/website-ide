@@ -1,0 +1,44 @@
+.cm-authors {
+  width: 190px;
+  border-right: 1px solid var(--edge);
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 11px;
+}
+.cm-authors .cm-gutterElement {
+  padding: 0;
+  cursor: pointer;
+}
+.cm-authors .cm-gutterElement:hover {
+  background: var(--hover);
+}
+.cm-author {
+  display: flex;
+  gap: 8px;
+  height: 100%;
+  padding-inline: 12px 8px;
+  color: var(--soft);
+}
+.cm-author-first {
+  box-shadow: inset 0 1px var(--edge);
+}
+.cm-author span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-author time {
+  flex: none;
+  color: var(--muted);
+}
+.cm-author-none {
+  color: var(--change-added);
+}
+@container page (max-width: 800px) {
+  .cm-authors {
+    width: 96px;
+  }
+  .cm-author time {
+    display: none;
+  }
+}

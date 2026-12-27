@@ -639,6 +639,45 @@ export class Repository {
       );
     return bytes;
   }
+  // The answer to one question about the repository, such as its commits.
+  ask(path: string) {
+    return this.#json(path);
+  }
+  // Some answers, such as who wrote a line, GitHub gives only this way, and only
+  // to someone with an account.
+  async query(query: string, variables: Record<string, string>) {
+    const [owner, name] = this.connection.path.split("/");
+    const answer = await send(this.#fetch, this.connection.token, "/graphql", {
+      method: "POST",
+      body: { query, variables: { owner, name, ...variables } },
+      signal: this.#signal,
+    });
+    const { data, errors } = await answer.json();
+    // It says so in the text, with a status that means success.
+    if (!data?.repository)
+      throw new GitHubError(
+        "missing",
+        errors?.[0]?.message ?? t("GitHub can't be reached."),
+      );
+    return data.repository;
+  }
+  // A file by its path in any commit, when its hash is not known.
+  async readAt(path: string, commit: string) {
+    const response =
+      this.connection.token === noKey
+        ? await this.#readPublic(path, commit)
+        : await this.#send(`contents/${encodePath(path)}?ref=${commit}`, {
+            raw: true,
+          });
+    return new Uint8Array(
+      await response.arrayBuffer().catch(() => {
+        throw new GitHubError(
+          "offline",
+          t("The connection to GitHub was lost."),
+        );
+      }),
+    );
+  }
   // By hash. Fails as a whole if one file can't be read.
   async readAll(shas: Iterable<string>, onRead?: () => void) {
     const result = new Map<string, Uint8Array>();

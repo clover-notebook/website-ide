@@ -110,6 +110,10 @@ import {
   workspaceActions,
 } from "./workbench/menus";
 import { CommitPanel } from "./workbench/CommitPanel";
+import { CommitsDialog } from "./workbench/CommitsDialog";
+import { ForgetAsideDialog } from "./workbench/ForgetAsideDialog";
+import { committedPath, useAuthors } from "./workbench/useAuthors";
+import { takeVersion, versionProblem } from "./repositories/undo";
 import { AddKeyDialog } from "./workbench/AddKeyDialog";
 import { AccountPicture } from "./workbench/GitHubAccount";
 import { GitHubPanel } from "./workbench/GitHubPanel";
@@ -568,6 +572,7 @@ function Workbench({
     others,
     busy: r.busy,
     setWorkspace: history.because({ kind: "received" }),
+    changeFiles: (kind) => history.because({ kind }),
     addOther(project) {
       sync.restart();
       setOthers((old) => [...(old ?? noProjects), project]);
@@ -618,6 +623,14 @@ function Workbench({
       fileViews.showText(doc);
     },
     showDeleted: (file) => showDialog({ type: "deleted-file", file }),
+    notify,
+  });
+  const lineAuthors = useAuthors({
+    repository,
+    open(doc) {
+      open({ doc });
+      fileViews.showText(doc);
+    },
     notify,
   });
   hideChanges.current = fileChanges.leaveNotebook;
@@ -992,6 +1005,13 @@ function Workbench({
       changeSettings({ zoom });
       notify(t("Zoom {zoom}%", { zoom }));
     },
+    earlierCommits(doc) {
+      const path = committedPath(repository, doc);
+      return path === undefined
+        ? undefined
+        : () => showDialog({ type: "commits", path });
+    },
+    toggleAuthors: lineAuthors.toggle,
   };
   const chooseProgram = programActions(
     file?.cells ? [] : programsOf(w.files),
@@ -1010,6 +1030,7 @@ function Workbench({
       ? file.cells.some((c) => c.kind !== "markdown")
       : !!file && !View,
     focused,
+    authorsShown: lineAuthors.isShown(file),
   });
   const folders = allFolders(w);
   const explorerState = {
@@ -1100,6 +1121,7 @@ function Workbench({
           references: () => symbols.findReferences(id, offset),
           find: () => searchEditor(view),
           format: () => format(id),
+          authors: lineAuthors.toggle(f),
           busy: r.busy,
           symbol: onSymbol(c?.source ?? f.source, offset),
           notify,
@@ -1147,6 +1169,13 @@ function Workbench({
           ? undefined
           : fileChanges.shown.before,
       onChangeCounts: fileChanges.setCounts,
+      authors: lineAuthors.shown?.id === f.id ? lineAuthors.shown : undefined,
+      onCommit: (start) =>
+        showDialog({
+          type: "commits",
+          path: committedPath(repository, f),
+          start,
+        }),
       complete: (text, pos, kind) => r.complete(f, i, text, pos, kind),
       completionScope: {
         file: f,
@@ -1964,6 +1993,37 @@ function Workbench({
       )}
       {dialog?.type === "deleted-file" && (
         <DeletedFileDialog file={dialog.file} close={close} />
+      )}
+      {dialog?.type === "commits" && (
+        <CommitsDialog
+          repository={repository}
+          path={dialog.path}
+          start={dialog.start}
+          take={(version) => {
+            const problem = versionProblem(w, version);
+            if (problem) return notify(problem, "error");
+            history.because({ kind: "restored" })((old) =>
+              takeVersion(old, version),
+            );
+            close();
+            notify(
+              t("{name} is as it was in that commit. Undo it in History.", {
+                name: basename(version.name),
+              }),
+            );
+          }}
+          close={close}
+        />
+      )}
+      {dialog?.type === "forget-aside" && (
+        <ForgetAsideDialog
+          aside={dialog.aside}
+          confirm={() => {
+            repository.uncommitted.forget(dialog.aside.id);
+            close();
+          }}
+          close={close}
+        />
       )}
       {dialog?.type === "new-branch" && (
         <NewBranchDialog repository={repository} close={close} />

@@ -73,7 +73,7 @@ function receiveCells(old: Cell[], next: Cell[]) {
   });
 }
 
-function receiveDoc(doc: Doc, bytes: Uint8Array): Doc {
+export function receiveDoc(doc: Doc, bytes: Uint8Array): Doc {
   const next = docFromBytes(doc.name, bytes);
   if (!doc.cells || !next.cells) return { ...next, id: doc.id };
   return {
@@ -84,9 +84,8 @@ function receiveDoc(doc: Doc, bytes: Uint8Array): Doc {
 }
 
 // "src/list.c" becomes "src/list-github.c", within the length limit for names.
-export function githubCopyName(path: string, files: Doc[]) {
+export function githubCopyName(path: string, files: Doc[], mark = "-github") {
   const [stem, extension] = splitExtension(basename(path));
-  const mark = "-github";
   const copy =
     stem.slice(0, maxName - mark.length - extension.length) + mark + extension;
   return unique(join(dirname(path), copy), files);
@@ -112,6 +111,7 @@ export function applyMerge(
     base,
     repository,
     combine,
+    copyMark,
   }: {
     steps: Step[];
     remote: RemoteWorkspace;
@@ -120,6 +120,8 @@ export function applyMerge(
     repository: number;
     // Puts both versions in one file, if it can.
     combine?: (doc: Doc, theirs: Uint8Array) => Doc | undefined;
+    // What the name of the other version ends in, instead of "-github".
+    copyMark?: string;
   },
 ): Merged {
   let w = old;
@@ -180,7 +182,7 @@ export function applyMerge(
         replace(doc, combined);
         received.push(path);
       } else {
-        const copy = add(githubCopyName(path, w.files), next!);
+        const copy = add(githubCopyName(path, w.files, copyMark), next!);
         conflicts.push({ path, copy });
       }
     } else {
