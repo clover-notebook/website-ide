@@ -57,7 +57,7 @@ test("search reveals the matching editor inside a folded chapter", async ({
   await expect(code).toBeHidden();
   await page.keyboard.press("Control+Shift+f");
   await page.getByPlaceholder("Search all files").fill("double amplitude");
-  await page.locator(".match").first().click();
+  await page.locator(".search-match button").first().click();
   await expect(code).toBeVisible();
   await expect(code).toBeFocused();
   await expect(code).toBeInViewport();

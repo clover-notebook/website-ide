@@ -61,6 +61,10 @@
     "one": "{count} fichier a changé sur deux appareils. Les deux versions ont été gardées.",
     "other": "{count} fichiers ont changé sur deux appareils. Les deux versions ont été gardées."
   },
+  "{count} files changed since, so they stay as they are": {
+    "one": "{count} fichier a changé depuis, il reste donc tel quel",
+    "other": "{count} fichiers ont changé depuis, ils restent donc tels quels"
+  },
   "{count} headers": {
     "one": "{count} en-tête",
     "other": "{count} en-têtes"
@@ -92,10 +96,6 @@
   "{count} matches": {
     "one": "{count} résultat",
     "other": "{count} résultats"
-  },
-  "{count} matching lines": {
-    "one": "{count} ligne trouvée",
-    "other": "{count} lignes trouvées"
   },
   "{count} more complete lines": {
     "one": "{count} ligne complète de plus",
@@ -960,6 +960,7 @@
   "Hide icons": "Masquer les icônes",
   "Hide minimap": "Masquer la minimap",
   "Hide output": "Masquer la sortie",
+  "Hide replace": "Masquer le remplacement",
   "Highlight autosave status": "Mettre en évidence l’état de l’enregistrement",
   "Histogram of {names}": "Histogramme de {names}",
   "History": "Historique",
@@ -1117,6 +1118,7 @@
   "Manual": "Manuel",
   "Markdown": "Markdown",
   "match case": "respecter la casse",
+  "Match case": "Respecter la casse",
   "Match replaced on line {line}": "Remplacement effectué à la ligne {line}",
   "Matches replaced: {count}": "Remplacements effectués : {count}",
   "Mathematical constants": "Constantes mathématiques",
@@ -1140,7 +1142,7 @@
   "More": "Plus",
   "More about execution modes…": "En savoir plus sur les modes d’exécution…",
   "More compiler settings…": "Plus de réglages du compilateur…",
-  "More than {count} matching lines": "Plus de {count} lignes trouvées",
+  "More than {count} matches": "Plus de {count} résultats",
   "Move": "Déplacer",
   "Move {name}": "Déplacer {name}",
   "Move cell down": "Descendre la cellule",
@@ -1341,6 +1343,7 @@
     "other": "{count} fichiers collés"
   },
   "Pasted {name}": "{name} collé",
+  "Pattern (regular expression)": "Motif (expression régulière)",
   "Pause": "Suspendre",
   "Pause playback": "Mettre en pause",
   "Paused": "En pause",
@@ -1500,11 +1503,20 @@
   "Render Markdown": "Afficher le Markdown",
   "Repeated names in this selection require renaming. Import separately to preserve them.": "Les noms en double de cette sélection doivent être renommés. Importez-les séparément pour les conserver.",
   "replace all": "tout remplacer",
+  "Replace all in {name}": "Tout remplacer dans {name}",
+  "Replace all in all files": "Remplacer dans tous les fichiers",
   "Replace and import": "Remplacer et importer",
   "Replace conflicting files": "Remplacer les fichiers en conflit",
+  "Replace this one": "Remplacer celui-ci",
+  "Replace with": "Remplacer par",
   "Replace||in a file": "Remplacer",
   "replace||one match": "remplacer",
+  "Replaced {count} matches in {files}": {
+    "one": "{count} résultat remplacé dans {files}",
+    "other": "{count} résultats remplacés dans {files}"
+  },
   "Replaced <b>{file}</b>": "Remplacement de <b>{file}</b>",
+  "Replaced text in <b>{file}</b>": "Texte remplacé dans <b>{file}</b>",
   "Report a problem": "Signaler un problème",
   "Repository": "Dépôt",
   "Repository or link": "Dépôt ou lien",
@@ -1644,6 +1656,7 @@
   "Show me around": "Faire la visite",
   "Show more lines": "Afficher plus de lignes",
   "Show output": "Afficher la sortie",
+  "Show replace": "Afficher le remplacement",
   "Show the argument list while typing or hold Ctrl over a call. Ctrl+Shift+Space opens it on demand.": "Affiche la liste des arguments pendant la saisie, ou en maintenant Ctrl sur un appel. Ctrl+Maj+Espace l’ouvre à la demande.",
   "Show the messages of Clang beside the code.": "Affiche les messages de Clang à côté du code.",
   "Show the text": "Afficher le texte",
@@ -1888,6 +1901,7 @@
     "one": "Cela remplace {count} fichier de {name}. Exportez d’abord un ZIP si vous avez besoin d’une sauvegarde.",
     "other": "Cela remplace {count} fichiers de {name}. Exportez d’abord un ZIP si vous avez besoin d’une sauvegarde."
   },
+  "This pattern can’t be read: {problem}": "Ce motif est illisible : {problem}",
   "This permanently removes every earlier version, snapshot and deleted file. The files in your workspace stay as they are.": "Cela supprime définitivement toutes les versions antérieures, les instantanés et les fichiers supprimés. Les fichiers de votre espace de travail restent tels quels.",
   "This program has no main function. Open the file that contains main and run it.": "Ce programme n’a pas de fonction main. Ouvrez le fichier qui contient main et exécutez-le.",
   "This replaces {library}, which you added before.": "Cela remplace {library}, que vous avez ajoutée auparavant.",
@@ -1929,6 +1943,7 @@
   "Toggle word wrap": "Activer ou désactiver le retour à la ligne",
   "Too many probes. Try a smaller program.": "Trop de points de mesure. Essayez un programme plus petit.",
   "Too many statements to visualize. Try a smaller program.": "Trop d’instructions à visualiser. Essayez un programme plus petit.",
+  "Took the replacement back": "Remplacement annulé",
   "Top to bottom": "De haut en bas",
   "Transparency": "Transparence",
   "Tree": "Arborescence",
@@ -2057,6 +2072,7 @@
   "When the program asks for input, type it in the terminal and press <kbd>Enter</kbd>. {key} stops a program.": "Quand le programme demande une saisie, écrivez-la dans le terminal et appuyez sur <kbd>Entrée</kbd>. {key} arrête un programme.",
   "Where #include looks, besides the folder of the file and the workspace root.": "Où #include cherche, en plus du dossier du fichier et de la racine de l’espace de travail.",
   "Which {language} do you write?": "Quel {language} écrivez-vous ?",
+  "Whole word": "Mot entier",
   "Wide character classification": "Classification des caractères larges",
   "Wide characters and strings": "Caractères et chaînes larges",
   "width": "largeur",
