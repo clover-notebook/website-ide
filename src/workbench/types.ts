@@ -118,6 +118,7 @@ export type Commands = {
   // Shows where everything is.
   startTour: () => void;
   pickFiles: () => void;
+  pickFolder: () => void;
   open: (location: Location, docs?: Doc[]) => void;
   closeTabs: (files: Doc[]) => void;
   // Before the tab with this id, or last when it is null.

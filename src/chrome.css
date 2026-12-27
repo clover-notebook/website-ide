@@ -972,6 +972,26 @@ dialog h2 {
   width: auto;
   padding: 0;
 }
+.written-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.problems .written-file button {
+  width: auto;
+}
+.written-file :is(.keep, .kept) {
+  color: var(--accent);
+}
+.written-file .kept {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+}
+.written-file .kept svg {
+  width: 14px;
+}
 .problems .format-hint {
   flex-basis: 100%;
   color: var(--accent);

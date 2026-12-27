@@ -71,6 +71,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/storageSpace.ts`                | How much space the browser gives, making room, and asking it to keep the work             |
 | `src/history.ts`                     | The lines of History: what changed, how many are kept, going back to one                  |
 | `src/imports.ts`                     | Reads imported files and ZIPs, plans name conflicts                                       |
+| `src/folderImport.ts`, `src/keepFiles.ts` | Opens a whole folder, and keeps the files that a program wrote                       |
 | `src/libraries.ts`, `src/catalog.ts` | Library examples and the library picker's data                                            |
 | `src/documentation.ts`               | Links to the documentation of every library                                               |
 | `src/userLibraries/`                 | The user's own libraries: reading, checking and describing them, and which a program uses |

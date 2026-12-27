@@ -82,6 +82,9 @@
   justify-content: center;
   gap: 8px;
 }
+.start-actions .line-break {
+  flex-basis: 100%;
+}
 .start-actions button {
   padding: 9px 16px;
   border: 1px solid transparent;
