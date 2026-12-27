@@ -46,8 +46,30 @@ import { isPrintable } from "../print/sections";
 import { isMarkdown, isRunnable } from "../workspace";
 import { ConnectedAs } from "./GitHubAccount";
 import { website } from "./links";
+import type { Program } from "../project/programs";
 import type { Action, Commands, Entry, Menus } from "./types";
 import { plural, t } from "../i18n/translate";
+
+// Chooses what Run starts. Empty if the project lists no programs.
+export function programActions(
+  programs: Program[],
+  chosen: string | undefined,
+  choose: (name?: string) => void,
+): Action[] {
+  if (!programs.length) return [];
+  return [
+    {
+      label: t("Run the open file"),
+      checked: chosen === undefined,
+      do: () => choose(),
+    },
+    ...programs.map(({ name }) => ({
+      label: t("Run {name}", { name }),
+      checked: chosen === name,
+      do: () => choose(name),
+    })),
+  ];
+}
 
 // The menu bar. The command palette offers these actions and paletteActions.
 // View holds only display options that have no button or Settings row.
@@ -57,6 +79,8 @@ export function applicationMenus(
     workspace: w,
     file,
     settings: s,
+    program,
+    chooseProgram,
     runner: r,
     hasOthers,
     hasCode,
@@ -64,6 +88,10 @@ export function applicationMenus(
   }: {
     workspace: Workspace;
     file?: Doc;
+    // What Run starts, which can be another file.
+    program?: Doc;
+    // One entry for each program of the project, if it has any.
+    chooseProgram: Action[];
     settings: Settings;
     runner: Runner;
     hasOthers: boolean;
@@ -71,7 +99,7 @@ export function applicationMenus(
     focused: boolean;
   },
 ): Menus {
-  const canRun = isRunnable(file);
+  const canRun = isRunnable(program);
   const ordered = file?.executionMode === "top-to-bottom";
   const compact = s.density !== "default";
   const textOnly = s.density === "text";
@@ -238,6 +266,7 @@ export function applicationMenus(
       },
     ],
     Run: [
+      ...chooseProgram,
       {
         label: file?.cells ? t("Run all cells") : t("Run program"),
         key: "F8",
@@ -298,27 +327,27 @@ export function applicationMenus(
           ? t("Visualize all cells")
           : t("Visualize execution"),
         icon: <Workflow />,
-        do: () => file && r.run(file, undefined, "visualize"),
+        do: () => program && r.run(program, undefined, "visualize"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Run with coverage"),
-        do: () => file && r.run(file, undefined, "coverage"),
+        do: () => program && r.run(program, undefined, "coverage"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Profile execution"),
-        do: () => file && r.run(file, undefined, "profile"),
+        do: () => program && r.run(program, undefined, "profile"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Build only"),
-        do: () => file && r.run(file, undefined, "check"),
+        do: () => program && r.run(program, undefined, "check"),
         disabled: r.busy || !canRun,
       },
       {
         label: t("Export WebAssembly"),
-        do: () => file && r.run(file, undefined, "wasm"),
+        do: () => program && r.run(program, undefined, "wasm"),
         disabled: r.busy || !canRun,
       },
       { label: t("Stop"), key: "Shift F8", do: c.stop, disabled: !r.busy },

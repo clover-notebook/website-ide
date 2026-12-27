@@ -120,6 +120,11 @@ export const guides: Guide[] = [
       </>,
       <>
         {rich(
+          "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.",
+        )}
+      </>,
+      <>
+        {rich(
           'Programs can read files from the workspace, for example with <code>fopen("data/input.txt", "r")</code>.',
         )}
       </>,

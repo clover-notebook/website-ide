@@ -28,15 +28,38 @@ What you change in the window is kept in this file, beside the build file or at 
 ```json
 {
   "include": ["include", "lib/list/inc"],
-  "defines": { "VERSION": "\"1.2\"", "MAX_ITEMS": 64, "NO_COLOR": true }
+  "defines": { "VERSION": "\"1.2\"", "MAX_ITEMS": 64, "NO_COLOR": true },
+  "programs": [
+    {
+      "name": "app",
+      "main": "src/main.c",
+      "arguments": "--size 20",
+      "input": "data/numbers.txt"
+    },
+    { "name": "tests", "main": "tests/run.c" }
+  ]
 }
 ```
 
-| Field     | What it sets                                                                                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `include` | The folders where `#include` looks, from the folder of this file, in this order. They come after the folder of the including file and before the top of the workspace. |
-| `defines` | The macros. `true` is a macro without a value, like `-DNO_COLOR`. A text in C needs its own quotes: `"\"1.2\""`.                                                       |
+| Field      | What it sets                                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `include`  | The folders where `#include` looks, from the folder of this file, in this order. They come after the folder of the including file and before the top of the workspace. |
+| `defines`  | The macros. `true` is a macro without a value, like `-DNO_COLOR`. A text in C needs its own quotes: `"\"1.2\""`.                                                       |
+| `programs` | What **Run** can start, described below.                                                                                                                               |
 
 A field that is there replaces what the build file says, and a missing one follows it. **Use those of Makefile** in the window goes back to the build file.
+
+## Programs
+
+A project often has more than one program, such as the app and its tests. Each has:
+
+- `name`: any text, different for each program
+- `main`: its file with `main`. **Run** finds the other source files that it needs, as always.
+- `arguments`: what `argv` gets, as you would type it in a terminal. It replaces the arguments in Settings.
+- `input`: a file of the workspace that the program reads as if it were typed. Its input ends where the file does, like `app < numbers.txt` in a terminal.
+
+Without this field, the programs are those of `add_executable` in a `CMakeLists.txt` whose sources have one file with `main`. A `Makefile` has no clear list of programs, so add them yourself.
+
+Choose a program beside **Run** or in the **Run** menu. It then starts whichever file is open, also with **Debug program** and the other tools. **Run the open file** goes back to the usual way. A notebook always runs itself.
 
 The settings are for your programs. [Your libraries](libraries.md) have their own.

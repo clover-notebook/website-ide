@@ -97,6 +97,7 @@ import {
 import { Menu, useMenu } from "./workbench/Menu";
 import {
   applicationMenus,
+  programActions,
   exportActions,
   fileActions,
   folderActions,
@@ -113,7 +114,9 @@ import { GitHubPanel } from "./workbench/GitHubPanel";
 import { basename } from "./paths";
 import { useLiveCheck } from "./runtime/useLiveCheck";
 import { ProjectDialog } from "./workbench/ProjectDialog";
-import { changeProject } from "./project/changeProject";
+import { changePrograms, changeProject } from "./project/changeProject";
+import type { BuildOptions } from "./project/buildOptions";
+import { chosenProgram, programsOf, type Program } from "./project/programs";
 import { projectOptions } from "./project/projectOptions";
 import { NewBranchDialog } from "./workbench/NewBranchDialog";
 import { NewRepositoryDialog } from "./workbench/NewRepositoryDialog";
@@ -712,7 +715,27 @@ function Workbench({
         showDialog({ type: "setup", language: languageOf(created) });
     },
   });
-  const run = () => file && r.run(file);
+  // What Run starts: the program that the user chose, or the file on show. A
+  // notebook always runs itself.
+  const chosen = chosenProgram(w);
+  const target = file?.cells ? file : (chosen?.doc ?? file);
+  function saveProject(
+    old: Workspace,
+    options: BuildOptions,
+    programs: Program[],
+  ): Workspace {
+    const next = changePrograms(changeProject(old, program, options), programs);
+    // Who lists the first programs wants to run them.
+    if (!programsOf(old.files).length && programs.length)
+      return { ...next, program: programs[0].name };
+    const before = chosenProgram(old);
+    if (!before || programs.some(({ name }) => name === before.name))
+      return next;
+    // The chosen one has another name now, or is gone.
+    const renamed = programs.find(({ main }) => main === before.main);
+    return { ...next, program: renamed?.name };
+  }
+  const run = () => target && r.run(target);
   const runCurrent = () => {
     if (!file?.cells) return run();
     r.run(
@@ -872,8 +895,8 @@ function Workbench({
     run,
     runCurrent,
     debug: () => {
-      if (file && !r.busy && isRunnable(file))
-        void r.run(file, undefined, "debug");
+      if (target && !r.busy && isRunnable(target))
+        r.run(target, undefined, "debug");
     },
     step: debug.active ? debug.go : undefined,
     toggleBreakpoint() {
@@ -928,10 +951,17 @@ function Workbench({
       notify(t("Zoom {zoom}%", { zoom }));
     },
   };
+  const chooseProgram = programActions(
+    file?.cells ? [] : programsOf(w.files),
+    chosen?.name,
+    (name) => setWorkspace((old) => ({ ...old, program: name })),
+  );
   const menus = applicationMenus(commands, {
     workspace: w,
     file,
     settings: s,
+    program: target,
+    chooseProgram,
     runner: r,
     hasOthers: others.length > 0,
     hasCode: file?.cells
@@ -1267,6 +1297,9 @@ function Workbench({
       )}
       <TopBar
         file={file}
+        program={target}
+        programName={file?.cells ? undefined : chosen?.name}
+        choosePrograms={chooseProgram}
         language={language}
         settings={s}
         runner={r}
@@ -1449,7 +1482,7 @@ function Workbench({
                 debug={debug}
                 files={w.files}
                 start={
-                  r.busy || !isRunnable(file) || file?.cells
+                  r.busy || !isRunnable(target) || target?.cells
                     ? undefined
                     : commands.debug
                 }
@@ -1745,8 +1778,8 @@ function Workbench({
         <ProjectDialog
           workspace={w}
           program={program}
-          save={(options) =>
-            setWorkspace((old) => changeProject(old, program, options))
+          save={(options, programs) =>
+            setWorkspace((old) => saveProject(old, options, programs))
           }
           openFile={(path) => {
             const doc = w.files.find((f) => f.name === path);

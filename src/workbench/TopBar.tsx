@@ -37,6 +37,9 @@ export function TopBar({
   file,
   language,
   settings: s,
+  program,
+  programName,
+  choosePrograms,
   runner: r,
   menus,
   openMenu,
@@ -44,6 +47,10 @@ export function TopBar({
   commands: c,
 }: {
   file?: Doc;
+  // What Run starts, and its name if the project lists it.
+  program?: Doc;
+  programName?: string;
+  choosePrograms: Action[];
   language: Language;
   settings: Settings;
   runner: Runner;
@@ -54,7 +61,7 @@ export function TopBar({
   commands: Commands;
 }) {
   const textOnly = useContext(TextOnly);
-  const canRun = isRunnable(file);
+  const canRun = isRunnable(program);
   const cpp = language === "c++";
   const chooseStandard: Action[] = cpp
     ? cppStandards
@@ -121,6 +128,32 @@ export function TopBar({
         </IconButton>
       </div>
       <span className="separator" />
+      {choosePrograms.length > 0 && (
+        <button
+          className="std program"
+          aria-label={t("Program to run")}
+          title={program && t("Run starts {file}", { file: program.name })}
+          aria-haspopup="menu"
+          aria-expanded={openMenu === "programs"}
+          onClick={(e) =>
+            menuAt(
+              "programs",
+              [
+                ...choosePrograms,
+                {
+                  label: t("Project settings…"),
+                  do: () => c.showDialog({ type: "project" }),
+                },
+              ],
+              e,
+              true,
+            )
+          }
+        >
+          <span>{programName ?? t("Open file")}</span>
+          <ChevronDown />
+        </button>
+      )}
       <button
         className="std"
         aria-label={cpp ? t("C++ standard") : t("C standard")}
@@ -179,7 +212,9 @@ export function TopBar({
               ? t("Stop (Shift+F8)")
               : file?.cells
                 ? t("Run all cells from a fresh session (F8)")
-                : t("Run (F8)")
+                : programName
+                  ? t("Run {name} (F8)", { name: programName })
+                  : t("Run (F8)")
           }
         >
           {r.busy ? (

@@ -681,6 +681,10 @@ dialog h2 {
   }
 }
 @container page (max-width: 800px) {
+  /* The Run menu has the same choices. */
+  .std.program {
+    display: none;
+  }
   .rail {
     width: var(--compact-width);
   }

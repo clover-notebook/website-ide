@@ -51,6 +51,9 @@ export type Workspace = {
   folders?: string[];
   // Ids of the files opened last, newest first. Use recentFiles to read them.
   recent?: string[];
+  // The name of the program of the project that Run starts. Missing when it is
+  // the file on show.
+  program?: string;
   // Present once the workspace has been synced with GitHub.
   sync?: SyncState;
   // Present if the workspace is one branch of a repository on GitHub. Such a
