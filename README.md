@@ -258,7 +258,7 @@ To start from scratch, choose **File → New file**, name the file and check **S
 
 The board follows the language of the current file or notebook. C++ adds namespaces, classes, streams and range loops. In a notebook, use a declarations cell for functions and a code cell for statements. After applying a change in a project with several programs, choose the program that uses the edited file beside **Run**. Press **F8** to build and run it.
 
-The visual editor preserves unrecognized constructs as **Source** or **Expression** blocks. It keeps untouched formatting and comments, and uses the editor’s indentation setting for new code. Renaming a declaration updates direct references it can identify in the draft. Review any raw text and ambiguous calls. Check other files separately. The board checks connections and fields. Use your compiler to check types and the complete program.
+The visual editor preserves unrecognized constructs as **Source** or **Expression** blocks. It keeps untouched formatting and comments, and uses the editor’s indentation setting for new code. Renaming a declaration also changes its uses in raw text, such as `(double)count`. A name that is already used there, or is a word of C or C++, has to be changed before you go on. A warning shows uses that it can’t be sure of, such as one inside a macro, and uses of a variable that you removed. Check other files and cells separately, or rename with F2, which follows them. The board checks connections and fields. Use your compiler to check types and the complete program.
 
 ## Variables and expression watches
 

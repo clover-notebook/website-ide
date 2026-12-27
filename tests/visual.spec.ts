@@ -166,6 +166,55 @@ test("review visits separate changes and typed renames leave unrelated bindings 
     .toContain("return answer + keep;");
 });
 
+test("a rename keeps the result of a program, refuses a taken name and warns about a removed variable", async ({
+  page,
+}) => {
+  const original = [
+    "#include <stdio.h>",
+    "int count = 100;",
+    "int main(void) {",
+    "  int count = 4;",
+    "  int sum = 54;",
+    '  printf("mean %.2f\\n", (double)sum / count);',
+    "  return 0;",
+    "}",
+    "",
+  ].join("\n");
+  await load(page, "mean.c", original);
+  await edit(page);
+  const click = (name: string) => button(page, name).click();
+  await click("Inspect count");
+  const name = field(page, "Name");
+  await name.fill("sum");
+  await expect(dialog(page)).toContainText("sum is already used here");
+  await click("Add Print text");
+  await expect(dialog(page).getByRole("alert")).toContainText("already used");
+  await click("Review code");
+  await expect(button(page, "Apply to code")).toBeDisabled();
+  await click("Show block");
+  await name.fill("students");
+  await expect(dialog(page)).not.toContainText("already used");
+  await click("Review code");
+  await expect
+    .poll(() => generated(page).textContent())
+    .toBe(
+      original
+        .replace("int count = 4", "int students = 4")
+        .replace("/ count", "/ students"),
+    );
+  await click("Apply to code");
+  await page.keyboard.press("F8");
+  await expect(page.locator(".terminal")).toContainText("mean 13.50");
+  await edit(page);
+  await click("Inspect students");
+  await click("Remove block");
+  await click("Review code");
+  await expect(dialog(page).getByRole("alert")).toContainText(
+    "students is still used here",
+  );
+  await expect(button(page, "Apply to code")).toBeEnabled();
+});
+
 test("an existing C++ function opens from its map and edits only the chosen operand", async ({
   page,
 }) => {

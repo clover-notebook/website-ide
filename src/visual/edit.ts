@@ -12,18 +12,28 @@ import {
   isBody,
   isValue,
   named,
+  validName,
   type Block,
   type Group,
   type Index,
   type Part,
 } from "./model.ts";
+import { reserved } from "../editor/symbols.ts";
+import { type Stranded, clashes, noteLostUses, rename } from "./names.ts";
 import { callFor, list, number, reference, uniqueName } from "./palette.ts";
 
+type BadName = "taken" | "reserved" | "invalid";
 export type Draft = {
   program: Block;
   // A new expression can sit on the board until its output is connected.
   // It has no side effects and cannot silently disappear on Apply.
   loose: { scope: string; node: Block }[];
+  cpp?: boolean;
+  // A name that can't stay. Its uses can't be told apart from those of
+  // another name any more, so another try starts from the draft before it.
+  badName?: { id: string; base: Draft; reason: BadName };
+  // Uses of a name that lost their declaration.
+  stranded?: Stranded[];
 };
 export const indexDraft = (draft: Draft) =>
   indexProgram(draft.program, draft.loose);
@@ -67,6 +77,7 @@ function transform(
     return update({ ...node, parts });
   }
   return {
+    ...draft,
     program: visit(draft.program),
     loose: draft.loose.map((p) => ({ ...p, node: visit(p.node) })),
   };
@@ -186,6 +197,10 @@ export function add(draft: Draft, listId: string, node: Block, at?: number) {
 }
 
 export function discard(draft: Draft, id: string): Draft {
+  return noteLostUses(draft, take(draft, id), id);
+}
+
+function take(draft: Draft, id: string): Draft {
   const index = indexDraft(draft);
   const list = index.listOf.get(id);
   if (list) return updateGroup(draft, list.id, (items) => remove(items, id));
@@ -229,9 +244,10 @@ export function move(draft: Draft, id: string, groupId: string, at: number) {
     at = Math.max(0, Math.min(at, source.items.length - 1));
     if (from === at) return draft;
     const items = source.items.toSpliced(from, 1).toSpliced(at, 0, node);
-    return updateGroup(draft, source.id, (list) => ({ ...list, items }));
+    const moved = updateGroup(draft, source.id, (list) => ({ ...list, items }));
+    return noteLostUses(draft, moved, id);
   }
-  return add(discard(draft, id), groupId, node, at);
+  return noteLostUses(draft, add(take(draft, id), groupId, node, at), id);
 }
 
 export function addElse(node: Block): Block {
@@ -306,7 +322,7 @@ export function removeValue(node: Block): Block {
 export const hasCounter = (node: Block) =>
   (node.kind === "For" || node.kind === "Range") &&
   fields(node).some((f) => f.label === "Name");
-const isBinding = (node: Block) =>
+export const isBinding = (node: Block) =>
   ["Variable", "Array", "Define", "Function", "Parameter"].includes(node.kind);
 export const referenceField = (node: Block) =>
   node.kind === "Reference"
@@ -407,36 +423,32 @@ export function changeField(
   label: string,
   text: string,
 ) {
+  // The name on show may have mixed up two variables. Go back before it.
+  if (label === "Name" && draft.badName?.id === id) draft = draft.badName.base;
   const index = indexDraft(draft),
     block = index.nodes.get(id)!;
   const current = fields(block).find((f) => f.label === label);
   if (!current || current.text === text) return draft;
-  const changes = new Map([[id, label]]);
-  if (label === "Name" && (isBinding(block) || hasCounter(block))) {
-    for (const node of index.nodes.values()) {
-      const key = referenceField(node);
-      if (
-        key &&
-        named(node, key) === current.text &&
-        (block.kind === "Function"
-          ? functionFor(index, node)
-          : available(index, node.id).get(current.text)) === block
-      )
-        changes.set(node.id, key);
-    }
-  }
-  return transform(draft, index, [...changes.keys()], (node) => {
-    const key = changes.get(node.id);
-    if (!key) return node;
-    const editOperator = key === "Operator" && isValue(node);
-    const parts = node.parts.map((part): Part => {
-      if (typeof part === "string") return part;
-      if (part.tag === "field" && part.label === key) return { ...part, text };
+  const naming = label === "Name";
+  const renamed = naming ? rename(draft, index, block, text) : undefined;
+  const ids = new Set([id, ...(renamed?.texts.keys() ?? [])]);
+  const changed = transform(draft, index, [...ids], (node) => {
+    if (!ids.has(node.id)) return node;
+    const own = node.id === id;
+    const texts = renamed?.texts.get(node.id);
+    const editOperator = own && label === "Operator" && isValue(node);
+    const parts = node.parts.map((part, i): Part => {
+      const next = texts?.get(i);
+      if (typeof part === "string") return next ?? part;
+      if (part.tag === "field") {
+        if (own && part.label === label) return { ...part, text };
+        return next === undefined ? part : { ...part, text: next };
+      }
       if (editOperator && part.tag === "input")
         return { ...part, value: grouped(part.value) };
       return part;
     });
-    if (current.control === "type" && /[\p{L}\p{N}_$]$/u.test(text)) {
+    if (own && current.control === "type" && /[\p{L}\p{N}_$]$/u.test(text)) {
       // A star or ampersand can separate a type from a name with no space.
       const at = node.parts.indexOf(current);
       const next = parts[at + 1];
@@ -451,6 +463,18 @@ export function changeField(
     const result = { ...node, parts };
     return editOperator ? grouped(result) : result;
   });
+  if (!naming) return changed;
+  const named = { ...changed, stranded: renamed!.stranded };
+  // The blocks read C with the grammar of C++, so its words are taken in both.
+  const reason: BadName | undefined =
+    !validName(text) && validName(current.text)
+      ? "invalid"
+      : current.control === "name" && reserved(text, "c++")
+        ? "reserved"
+        : clashes(named, id, renamed!)
+          ? "taken"
+          : undefined;
+  return reason ? { ...named, badName: { id, base: draft, reason } } : named;
 }
 
 function replaceInput(

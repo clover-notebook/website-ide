@@ -55,8 +55,8 @@ export function location(draft: Draft, index: Index, id: string): Selection {
   };
 }
 
-export function start(program: Block, offset?: number): Frame {
-  const draft = { program, loose: [] };
+export function start(program: Block, offset?: number, cpp?: boolean): Frame {
+  const draft: Draft = { program, loose: [], cpp };
   const index = indexDraft(draft);
   const root = bodies(program)[0];
   const main = root.items.find(

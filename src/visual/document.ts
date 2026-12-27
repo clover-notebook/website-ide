@@ -13,6 +13,7 @@ import {
   validNumber,
   type Block,
 } from "./model.ts";
+import { strandedName } from "./names.ts";
 import { createBlock } from "./palette.ts";
 
 export function visualSource(file: Doc, unit: string) {
@@ -96,6 +97,32 @@ export function ensureIOHeader(draft: Draft, cpp = false) {
   );
 }
 
+export function badNameMessage({ badName, program, loose }: Draft) {
+  if (!badName || badName.reason === "invalid")
+    return t("Use a name that starts with a letter or underscore.");
+  const block = indexDraft({ program, loose }).nodes.get(badName.id);
+  const name = block ? named(block) : "";
+  return badName.reason === "reserved"
+    ? t("{name} is a word of C or C++. Choose another name.", { name })
+    : t("{name} is already used here. Choose another name.", { name });
+}
+
+// Not an error for certain, so it doesn't stop anyone from applying.
+export function warning(
+  draft: Draft,
+): { node?: Block; message: string } | undefined {
+  const found = strandedName(draft);
+  return (
+    found && {
+      node: found.node,
+      message: t(
+        "{name} is still used here, but it was removed, moved or renamed.",
+        { name: found.name },
+      ),
+    }
+  );
+}
+
 export function problem(
   draft: Draft,
 ): { node?: Block; message: string } | undefined {
@@ -107,6 +134,9 @@ export function problem(
       ),
     };
   const index = indexDraft(draft);
+  const bad = draft.badName;
+  if (bad)
+    return { node: index.nodes.get(bad.id), message: badNameMessage(draft) };
   for (const node of index.nodes.values()) {
     for (const field of fields(node)) {
       if (field.control === "name" && !validName(field.text))

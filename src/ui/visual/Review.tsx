@@ -59,6 +59,7 @@ export function Review({
   original,
   busy,
   issue,
+  caution,
   back,
   go,
   apply,
@@ -68,6 +69,7 @@ export function Review({
   original: string;
   busy: boolean;
   issue: ReturnType<typeof problem>;
+  caution: ReturnType<typeof problem>;
   back: () => void;
   go: (id: string) => void;
   apply: (source: string, line: number) => void;
@@ -83,7 +85,9 @@ export function Review({
   const warning =
     error ||
     issue?.message ||
-    (busy ? t("Wait for the current run to finish.") : "");
+    (busy ? t("Wait for the current run to finish.") : "") ||
+    caution?.message;
+  const shown = issue ? issue.node : busy || error ? undefined : caution?.node;
   return (
     <div className="visual-editor">
       <div className="visual-toolbar">
@@ -143,8 +147,8 @@ export function Review({
         <div className="map-warning" role="alert">
           <TriangleAlert />
           {warning}
-          {issue?.node && (
-            <button className="link" onClick={() => go(issue.node!.id)}>
+          {shown && (
+            <button className="link" onClick={() => go(shown.id)}>
               {t("Show block")}
             </button>
           )}

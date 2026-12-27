@@ -39,6 +39,8 @@ export type MapSymbol = {
   declaration: string;
   documentation?: string;
   site?: Site;
+  // Prototypes and extern declarations of the same thing.
+  alsoAt?: Site[];
   steps?: Step[];
   // Parameters and locals live inside a function or code cell.
   owner?: number;

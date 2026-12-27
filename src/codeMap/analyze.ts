@@ -125,6 +125,7 @@ export function analyze(sources: MapSource[]): CodeGraph {
     const target = resolve(declaration.name, declaration.site.file);
     if (!target || target === declaration) continue;
     target.documentation ??= declaration.documentation;
+    (target.alsoAt ??= []).push(declaration.site);
     merged.add(declaration);
   }
   const symbols: MapSymbol[] = [],
@@ -132,7 +133,7 @@ export function analyze(sources: MapSource[]): CodeGraph {
   const ids = new Map<Declaration, number>();
   for (const d of declarations) {
     if (merged.has(d)) continue;
-    const { name, kind, site, declaration, documentation, steps } = d;
+    const { name, kind, site, alsoAt, declaration, documentation, steps } = d;
     const id = symbols.length;
     ids.set(d, id);
     symbols.push({
@@ -140,6 +141,7 @@ export function analyze(sources: MapSource[]): CodeGraph {
       name,
       kind,
       site,
+      alsoAt,
       declaration,
       documentation,
       steps,

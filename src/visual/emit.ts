@@ -1,11 +1,5 @@
 import { matchItems } from "../matchItems.ts";
-import {
-  isBody,
-  type Block,
-  type Field,
-  type Group,
-  type Part,
-} from "./model.ts";
+import { isBody, type Block, type Field, type Group } from "./model.ts";
 
 export function fieldText(part: Field) {
   // Replacing 1 in x-1 with a negative value must not form the -- token.
@@ -14,44 +8,59 @@ export function fieldText(part: Field) {
   return part.control === "text" ? JSON.stringify(part.text) : part.text;
 }
 
+// Where the own text of a block is in the emitted source.
+export type Place = { node: Block; part: number; text: string; from: number };
+
 // The same renderer supplies previews, node captions and the final patch.
 // Only new or structurally changed groups need any layout decisions.
-export function emit(node: Block, indent = 4): string {
+export function emit(node: Block, indent = 4, places?: Place[]): string {
   const pad = (depth: number) => " ".repeat(indent * depth);
-  function list(part: Group, depth: number): string {
+  const output: string[] = [];
+  let length = 0;
+  function write(text: string) {
+    output.push(text);
+    length += text.length;
+  }
+  function list(part: Group, depth: number) {
+    const { items, gaps } = part;
+    if (part.braces === "single" && items.length === 1)
+      return render(items[0], depth);
     const braced = part.braces === "braced";
     const inside = depth + Number(braced);
-    const items = part.items.map((child) => render(child, inside));
-    if (part.braces === "single" && items.length === 1) return items[0];
-    let content: string;
-    const gaps = part.gaps;
+    if (braced) write("{");
     if (gaps && gaps.length === items.length + 1) {
-      content = gaps[0];
-      for (let i = 0; i < items.length; i++) content += items[i] + gaps[i + 1];
-    } else if (!isBody(part)) {
-      content = items.length
-        ? items.join(part.separator ?? ", ")
-        : (part.empty ?? "");
-    } else if (!items.length) content = "";
-    else {
-      const separator = "\n" + pad(inside);
-      content = items.join(separator);
-      content = braced
-        ? separator + content + "\n" + pad(depth)
-        : content + "\n";
+      write(gaps[0]);
+      items.forEach((child, i) => {
+        render(child, inside);
+        write(gaps[i + 1]);
+      });
+    } else {
+      const body = isBody(part);
+      const line = "\n" + pad(inside);
+      const separator = body ? line : (part.separator ?? ", ");
+      if (body && braced && items.length) write(line);
+      items.forEach((child, i) => {
+        if (i) write(separator);
+        render(child, inside);
+      });
+      if (!items.length) write((!body && part.empty) || "");
+      else if (body) write(braced ? "\n" + pad(depth) : "\n");
     }
-    return braced ? "{" + content + "}" : content;
+    if (braced) write("}");
   }
-  function piece(part: Part, depth: number) {
-    if (typeof part === "string") return part;
-    if (part.tag === "field") return fieldText(part);
-    if (part.tag === "input") return render(part.value, depth);
-    return list(part, depth);
+  function render(block: Block, depth: number) {
+    block.parts.forEach((part, i) => {
+      if (typeof part !== "string" && part.tag === "input")
+        return render(part.value, depth);
+      if (typeof part !== "string" && part.tag === "group")
+        return list(part, depth);
+      const text = typeof part === "string" ? part : fieldText(part);
+      places?.push({ node: block, part: i, text, from: length });
+      write(text);
+    });
   }
-  function render(block: Block, depth: number): string {
-    return block.parts.map((part) => piece(part, depth)).join("");
-  }
-  return render(node, 0);
+  render(node, 0);
+  return output.join("");
 }
 
 export type ReviewColumn = {

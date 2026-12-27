@@ -21,7 +21,7 @@ import {
   type Frame,
 } from "../../visual/actions";
 import { arrangeBoard, pageSize, scopes } from "../../visual/board";
-import { problem } from "../../visual/document";
+import { badNameMessage, problem, warning } from "../../visual/document";
 import { indexDraft } from "../../visual/edit";
 import { emit } from "../../visual/emit";
 import { bodies, maxBlocks, type Block, type Group } from "../../visual/model";
@@ -75,7 +75,7 @@ export function VisualEditor({
   apply,
   saveCopy,
 }: Props) {
-  const [frame, setFrame] = useState(() => start(program, offset));
+  const [frame, setFrame] = useState(() => start(program, offset, cpp));
   const [pending, choosePort] = useState<string>();
   const [message, tell] = useState("");
   const [layouts] = useState<BoardMemory>(() => new Map());
@@ -109,6 +109,7 @@ export function VisualEditor({
   );
   const dirty = source !== original || draft.loose.length > 0;
   const issue = useMemo(() => problem(draft), [draft]);
+  const caution = useMemo(() => warning(draft), [draft]);
   useLayoutEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   function blur() {
@@ -127,6 +128,9 @@ export function VisualEditor({
       const base = typing && typing === log.typing ? log.past.at(-1)! : frame;
       const next = action(base);
       if (next.draft === draft) return;
+      // Its uses are only certain again once it has another name.
+      if (draft.badName && next.draft.badName === draft.badName)
+        throw Error(badNameMessage(draft));
       const check = indexDraft(next.draft);
       if (
         check.nodes.size > maxBlocks ||
@@ -217,7 +221,7 @@ export function VisualEditor({
   if (review)
     return (
       <Review
-        {...{ source, original, issue, busy, go, apply, saveCopy }}
+        {...{ source, original, issue, caution, busy, go, apply, saveCopy }}
         back={() => showReview(false)}
       />
     );
@@ -388,6 +392,14 @@ export function VisualEditor({
           <span className={pending ? "mint" : "visual-hint"} role="status">
             {guidance(pending)}
           </span>
+        )}
+        {!message && !pending && (draft.badName || caution) && (
+          <button
+            className="warning"
+            onClick={() => go((draft.badName ? issue : caution)!.node!.id)}
+          >
+            {(draft.badName ? issue : caution)!.message}
+          </button>
         )}
         {(pending || message) && (
           <IconButton

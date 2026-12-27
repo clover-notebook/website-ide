@@ -57,6 +57,7 @@ import {
   applyVisual,
   ensureIOHeader,
   problem,
+  warning,
   sourceDownload,
 } from "../src/visual/document.ts";
 
@@ -678,4 +679,133 @@ test("recovery fragments and original semicolons survive edits to neighboring de
       ),
     );
   }
+});
+
+const renamed = (d: Draft, kind: Kind, from: string, to: string) =>
+  changeField(d, find(d, kind, from).id, "Name", to);
+
+test("a rename reaches uses in casts, sizeof, macros' arguments, prototypes and statements without blocks", () => {
+  const source = `#include <stdio.h>
+int count = 100;
+int area(int w, int h);
+int main(void) {
+    int count = 4;
+    int sum = 54, other = 1;
+    int grid[2][count];
+    printf("%d %.2f", other, (double)sum / count);
+    printf("%.2f %zu", sum / (double)count, sizeof(count));
+    count++, sum--;
+    for (int i = 0, n = count; i < n; i++) sum += area(i, count);
+    return count;
+}
+int area(int w, int h) { return w * h; }
+`;
+  let d = draft(source);
+  const main = find(d, "Function", "main");
+  const count = bodies(main)[0].items.find((n) => named(n) === "count")!;
+  d = changeField(d, count.id, "Name", "students");
+  const [head, body] = source.split("int main");
+  assert.equal(
+    emit(d.program),
+    head + "int main" + body.replaceAll(/\bcount\b/g, "students"),
+  );
+  assert.equal(problem(d), undefined);
+  assert.equal(warning(d), undefined);
+  d = renamed(d, "Function", "area", "surface");
+  assert.equal(emit(d.program).match(/\bsurface\b/g)?.length, 3);
+  assert.doesNotMatch(emit(d.program), /\barea\b/);
+  assert.equal(warning(d), undefined);
+});
+
+test("a rename leaves other variables, members, labels and strings with the same name alone", () => {
+  const source = `struct P { int x; };
+int f(struct P *p) {
+    int x = 1;
+    { int x = 2, y = (int)x; p->x = (int)x + y; }
+    goto x;
+x:
+    puts("x"); // x
+    return (int)x + p->x;
+}
+`;
+  const d = renamed(draft(source), "Variable", "x", "q");
+  // The first variable with a block is the member of the structure.
+  assert.match(emit(d.program), /struct P { int q; }/);
+  const e = draft(source);
+  const f = bodies(find(e, "Function", "f"))[0].items[0];
+  assert.equal(
+    emit(changeField(e, f.id, "Name", "q").program),
+    source
+      .replace("int x = 1", "int q = 1")
+      .replace("(int)x + p", "(int)q + p"),
+  );
+});
+
+test("a name that is taken, a word of the language or not a name stops the draft until it has another", () => {
+  const source =
+    "int main(void) {\n    int a = 1;\n    int b = 2;\n    return (int)a + b;\n}\n";
+  const base = draft(source);
+  for (const name of ["b", "int", "class", "", "2x"]) {
+    const d = renamed(base, "Variable", "a", name);
+    assert.ok(d.badName, name);
+    assert.equal(problem(d)?.node?.id, find(base, "Variable", "a").id);
+    // Another try finds the uses from before, not those of b.
+    const again = changeField(d, d.badName.id, "Name", "c");
+    assert.equal(
+      emit(again.program),
+      source.replace("int a", "int c").replace("(int)a", "(int)c"),
+    );
+    assert.equal(problem(again), undefined);
+  }
+  // Taken by a function of a library, or by a variable further in.
+  assert.ok(
+    renamed(
+      draft('int main(void) { int a = 1; puts("x"); return a; }'),
+      "Variable",
+      "a",
+      "puts",
+    ).badName,
+  );
+  assert.ok(
+    renamed(
+      draft("int main(void) { int a = 1; { int b = 2; b = a; } return 0; }"),
+      "Variable",
+      "a",
+      "b",
+    ).badName,
+  );
+});
+
+test("a variable that was removed or moved but is still used gives a warning until it is not", () => {
+  const source =
+    "int n = 9;\nint main(void) {\n    int n = 1;\n    if (n) {\n    }\n    return (int)n;\n}\nint other(void) {\n    int n = 3;\n    return n;\n}\n";
+  const base = draft(source);
+  const [local, branch, last] = bodies(find(base, "Function", "main"))[0].items;
+  let d = discard(base, local.id);
+  assert.equal(problem(d), undefined);
+  assert.match(warning(d)!.message, /^n /);
+  d = setInput(d, port(branch), number());
+  assert.equal(warning(d)!.node!.id, port(last));
+  d = setInput(d, port(last), number());
+  assert.equal(warning(d), undefined);
+  // Its last use is after the branch that it moves into.
+  const moved = move(base, local.id, bodies(branch)[0].id, 0);
+  assert.ok(warning(moved));
+  assert.equal(
+    warning(move(base, last.id, bodies(branch)[0].id, 0)),
+    undefined,
+  );
+});
+
+test("a name inside a macro can't be renamed for certain, so it gives a warning", () => {
+  const d = renamed(
+    draft(
+      "#define SHOW print(total)\nint main(void) {\n    int total = 1;\n    SHOW;\n    return total;\n}\n",
+    ),
+    "Variable",
+    "total",
+    "sum",
+  );
+  assert.match(emit(d.program), /return sum/);
+  assert.equal(warning(d)?.node?.kind, "Define");
 });
