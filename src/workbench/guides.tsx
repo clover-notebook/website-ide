@@ -29,7 +29,8 @@ export type Guide = {
 };
 
 // Reads the key from the list of shortcuts, so a changed key changes here too.
-export const Key = ({ of }: { of: ShortcutName }) => keyHint(t(shortcutKey(of)));
+export const Key = ({ of }: { of: ShortcutName }) =>
+  keyHint(t(shortcutKey(of)));
 
 export const guides: Guide[] = [
   {
@@ -128,7 +129,7 @@ export const guides: Guide[] = [
   {
     id: "visualize",
     title: msg("See how your code runs"),
-    summary: msg("Visualizer, coverage and profiler"),
+    summary: msg("Debugger, visualizer and profiler"),
     icon: Workflow,
     steps: () => [
       <>
@@ -139,6 +140,11 @@ export const guides: Guide[] = [
       <>
         {rich(
           "<b>Visualize execution</b> records the program. Step forward and back to watch variables, arrays and function calls change.",
+        )}
+      </>,
+      <>
+        {rich(
+          "<b>Debug program</b>, also the bug beside Run, stops where you click beside a line number. Then go on line by line and look at every variable.",
         )}
       </>,
       <>

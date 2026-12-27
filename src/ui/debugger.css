@@ -65,6 +65,9 @@
 .debug-row:hover {
   background: var(--shade);
 }
+.debug-row > button:first-child:hover:not(:disabled) {
+  background: none;
+}
 .debug-row > button:first-child,
 .debug-row > span:first-child {
   display: flex;

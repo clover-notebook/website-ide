@@ -20,6 +20,9 @@ function reasonText({ reason, message }: Stopped) {
   return t("Stopped");
 }
 
+// Without it, the program hears nothing while it runs.
+const canPause = "Suspending" in WebAssembly;
+
 /** Above the editor while a program is in the debugger. */
 export function DebugBar({
   debug,
@@ -84,7 +87,7 @@ export function DebugBar({
           </IconButton>
         </>
       )}
-      {!stopped && (
+      {!stopped && canPause && (
         <IconButton
           label={t("Pause")}
           textLabel={t("Pause")}
