@@ -161,6 +161,9 @@ export type Commands = {
   searchEditor: (view: EditorView) => boolean;
   renameSymbol: () => void;
   goToDefinition: () => void;
+  // From a source file to its header, or the other way. Missing for a file that
+  // is neither.
+  switchToCounterpart?: () => void;
   // To where the caret was before the last jump, and forward again.
   goBack: () => void;
   goForward: () => void;
