@@ -177,6 +177,13 @@ export function useDebugger({
     // The line to light up in a file, if the program stopped there.
     lineIn: (id: string) =>
       isCurrent && place.id === id ? frame?.line : undefined,
+    // Of a variable of the function on show, by its name.
+    valueOf: (id: string, name: string) =>
+      stopped && place?.id === id
+        ? [...stopped.variables, ...stopped.globals].find(
+            (row) => row.name === name && !row.problem,
+          )?.value
+        : undefined,
     outdated: !!place && !isCurrent,
     marks,
     toggle,

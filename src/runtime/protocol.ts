@@ -38,7 +38,7 @@ export type CompletionQuery = Build & {
     // A header can be in either, whatever its name is.
     language: Language;
     // A newer query of the same kind replaces one that still waits.
-    kind: "names" | "parameters";
+    kind: "names" | "parameters" | "hover";
     reply: MessagePort;
   };
 };

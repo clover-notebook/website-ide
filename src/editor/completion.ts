@@ -47,11 +47,12 @@ export function completionSource(
   return { code, line, column };
 }
 
-// Asks Clang what fits at a position: names, or the parameters of a call.
+// Asks Clang what fits at a position: names, or the parameters of a call. For
+// "hover" they come with macros and comments.
 export type Suggest = (
   source: string,
   offset: number,
-  kind?: "names" | "parameters",
+  kind?: "names" | "parameters" | "hover",
 ) => Promise<string>;
 
 // How a completion starts: after "." or "->", after "::", or anywhere else.

@@ -1110,6 +1110,7 @@ function Workbench({
       playbackLine:
         (c ? undefined : debug.lineIn(f.id)) ??
         (highlighted?.cell === i ? highlighted.line : undefined),
+      valueOf: c ? undefined : (name) => debug.valueOf(f.id, name),
       breakpoints: canStop ? (debug.marks[f.id] ?? noMarks) : undefined,
       onBreakpoint: (line) => debug.toggle(f.id, line),
       onMoveBreakpoints: (marks) => debug.change(f.id, marks),
