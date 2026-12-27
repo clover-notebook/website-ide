@@ -18,6 +18,7 @@ import {
   FolderCog,
   FolderGit2,
   FolderInput,
+  FileInput,
   FolderOpen,
   FolderPlus,
   Folders,
@@ -140,6 +141,11 @@ export function applicationMenus(
         label: t("Open files…"),
         do: c.pickFiles,
         key: "Ctrl O",
+        icon: <FileInput />,
+      },
+      {
+        label: t("Open folder…"),
+        do: c.pickFolder,
         icon: <FolderOpen />,
       },
       {
@@ -519,7 +525,8 @@ export function workspaceActions(
   return [
     ...newItems(c, ""),
     pasteInto(c, state.canPaste, ""),
-    { label: t("Open files…"), icon: <FolderOpen />, do: c.pickFiles },
+    { label: t("Open files…"), icon: <FileInput />, do: c.pickFiles },
+    { label: t("Open folder…"), icon: <FolderOpen />, do: c.pickFolder },
     ...allFolderItems(c, state),
     {
       label: t("Download workspace ZIP"),

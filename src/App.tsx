@@ -94,6 +94,8 @@ import {
   ShortcutsDialog,
   WorkspacesDialog,
 } from "./workbench/dialogs";
+import { isKept } from "./keepFiles";
+import { pickFolder } from "./ui/pickFolder";
 import { Menu, useMenu } from "./workbench/Menu";
 import {
   applicationMenus,
@@ -235,6 +237,8 @@ type Arrival = {
   side?: Side;
   // It is not in storage, and need not be until the user changes it.
   temporary?: boolean;
+  // What to say once it is there.
+  notice?: string;
 };
 
 const emptyProblems: Problem[] = [];
@@ -306,7 +310,11 @@ function Workbench({
   space,
   terminalWindow,
   switched,
-  arrival: { side: startSide = "Explorer", temporary = false } = {},
+  arrival: {
+    side: startSide = "Explorer",
+    temporary = false,
+    notice: greeting,
+  } = {},
   openedLink,
   activate,
 }: {
@@ -369,7 +377,7 @@ function Workbench({
     s.zoom,
     s.density !== "default",
   );
-  const { notice, notify, dismissNotice } = useNotice();
+  const { notice, notify, dismissNotice } = useNotice(greeting);
   useLanguage(s.language, () =>
     notify(
       t(
@@ -516,8 +524,9 @@ function Workbench({
     project: Project,
     {
       side,
+      notice,
       workspace = project.workspace,
-    }: { side?: Side; workspace?: Workspace } = {},
+    }: { side?: Side; notice?: string; workspace?: Workspace } = {},
   ) {
     if (r.busy)
       return notify(t("Finish or stop the current run first."), "hint");
@@ -531,7 +540,7 @@ function Workbench({
           ...others.filter((p) => p !== project),
         ],
       },
-      { side },
+      { side, notice },
     );
   }
   const repository = useRepository({
@@ -611,20 +620,21 @@ function Workbench({
       notify(t("Removed {name} from Clover", { name: workspace.name }));
     } else notify(t("This workspace just changed. Try again."), "hint");
   }
-  const { importFiles, applyImport } = useImports({
-    workspace: w,
-    liveWorkspace,
-    others,
-    history,
-    busy: r.busy,
-    clearProblems: r.clearProblems,
-    switchTo,
-    dialogOpen: !!dialog,
-    showDialog,
-    closeDialog: close,
-    hideOverlay,
-    notify,
-  });
+  const { importFiles, openFolder, drop, keepWritten, applyImport } =
+    useImports({
+      workspace: w,
+      liveWorkspace,
+      others,
+      history,
+      busy: r.busy,
+      clearProblems: r.clearProblems,
+      switchTo,
+      dialogOpen: !!dialog,
+      showDialog,
+      closeDialog: close,
+      hideOverlay,
+      notify,
+    });
 
   const [focused, setFocused] = useState(false);
   const touring = dialog?.type === "tour";
@@ -877,6 +887,7 @@ function Workbench({
     renameFolder: naming.renameFolder,
     setAllFolders: tree.setAllFolders,
     pickFiles: () => filePicker.current?.click(),
+    pickFolder: () => pickFolder((files) => void openFolder(files)),
     open,
     closeTabs: (files) => setWorkspace((old) => closeTabs(old, files)),
     moveTabs: (files, before) =>
@@ -1189,6 +1200,8 @@ function Workbench({
           ),
         );
       }}
+      isKept={(file) => isKept(w, file)}
+      keepWritten={keepWritten}
       openSource={(doc) => openFromTerminal({ doc })}
       jumpToAnalysis={(cell, line) => {
         const source = r.coverage?.file ?? r.profile?.file;
@@ -1272,7 +1285,7 @@ function Workbench({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void importFiles([...e.dataTransfer.files]);
+        drop(e.dataTransfer);
       }}
     >
       <input

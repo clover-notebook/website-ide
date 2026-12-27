@@ -5,6 +5,7 @@ import {
   Compass,
   FilePlus2,
   FolderGit2,
+  FileInput,
   FolderOpen,
   GraduationCap,
   Info,
@@ -72,9 +73,14 @@ export function StartPage({
               <BookOpen />
               {t("New notebook")}
             </button>
+            <span className="line-break" />
             <button onClick={c.pickFiles}>
-              <FolderOpen />
+              <FileInput />
               {t("Open files")}
+            </button>
+            <button onClick={c.pickFolder}>
+              <FolderOpen />
+              {t("Open folder")}
             </button>
             <button onClick={c.showRepositories}>
               <FolderGit2 />

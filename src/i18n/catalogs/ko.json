@@ -35,6 +35,9 @@
   "{count} files": {
     "other": "파일 {count}개"
   },
+  "{count} files are now in your project": {
+    "other": "파일 {count}개가 이제 프로젝트에 있습니다"
+  },
   "{count} files are only on GitHub": {
     "other": "파일 {count}개는 GitHub에만 있습니다"
   },
@@ -686,6 +689,7 @@
   "Drag to resize, double-click to fit the names": "드래그하여 크기 조절, 두 번 클릭하여 이름에 맞추기",
   "Draw pairs such as != and <= as one symbol.": "!=, <= 같은 쌍을 하나의 기호로 표시합니다.",
   "Drop files to open": "파일을 놓아 열기",
+  "Drop one folder at a time, without other files.": "폴더는 다른 파일 없이 한 번에 하나씩 놓으세요.",
   "Duplicate": "복제",
   "Duplicate cell": "셀 복제",
   "Duplicate ZIP path: {name}. Import the files separately.": "ZIP에 중복된 경로가 있습니다: {name}. 파일을 따로 가져오세요.",
@@ -933,6 +937,7 @@
   "Imported workspace": "가져온 작업 공간",
   "In <b>Free</b> mode, run cells in any order. In <b>Top to bottom</b> mode, every run starts fresh from the first cell. Choose the mode in the notebook toolbar.": "<b>자유</b> 모드에서는 셀을 아무 순서로나 실행합니다. <b>위에서 아래로</b> 모드에서는 실행할 때마다 첫 번째 셀부터 새로 시작합니다. 모드는 노트북 도구 모음에서 선택하세요.",
   "In Clover": "Clover에 있음",
+  "In your project": "프로젝트에 있음",
   "Include": "포함",
   "Include your headers by path, such as <code>#include \"../include/list.h\"</code>.": "내 헤더는 <code>#include \"../include/list.h\"</code>처럼 경로로 포함하세요.",
   "Included": "포함됨",
@@ -987,13 +992,16 @@
   "Its place is not known": "위치를 알 수 없습니다",
   "Its type is not known here": "여기서는 형식을 알 수 없습니다",
   "JSON does not allow comments": "JSON에는 주석을 쓸 수 없습니다",
+  "Keep {name} in project": "{name}을(를) 프로젝트에 보관",
   "Keep {name} intact. Switch back from Explorer or File → Switch workspace. Switching resets live sessions.": "{name}은(는) 그대로 유지됩니다. 탐색기나 파일 → 작업 공간 전환에서 다시 돌아올 수 있습니다. 전환하면 실행 중인 세션이 초기화됩니다.",
   "Keep a single external definition in {files}.": "{files}에서 외부 정의를 하나만 남기세요.",
   "Keep a single external definition.": "외부 정의를 하나만 남기세요.",
+  "Keep all in project": "모두 프로젝트에 보관",
   "Keep both": "둘 다 유지",
   "Keep both in this workspace": "이 작업 공간에 둘 다 유지",
   "Keep editable · <code>{draft}</code>": "편집할 수 있게 유지 · <code>{draft}</code>",
   "Keep GitHub’s": "GitHub 버전 유지",
+  "Keep in project": "프로젝트에 보관",
   "Keep it in C": "C로 유지",
   "Keep on top": "맨 위에 유지",
   "Keep terminal window on top": "터미널 창을 맨 위에 유지",
@@ -1057,6 +1065,7 @@
   "Locks with many readers": "여러 읽기를 허용하는 잠금",
   "Look for headers in {folder}": "{folder}에서 헤더 찾기",
   "Loop": "반복",
+  "Made by a build or a tool": "빌드나 도구가 만든 파일",
   "Main file": "주 파일",
   "Main thread": "메인 스레드",
   "Make Clover Notebook yours": "나에게 맞는 Clover Notebook",
@@ -1225,6 +1234,8 @@
   "Open file": "열린 파일",
   "Open files": "파일 열기",
   "Open files…": "파일 열기…",
+  "Open folder": "폴더 열기",
+  "Open folder…": "폴더 열기…",
   "Open GitHub repository…": "GitHub 저장소 열기…",
   "Open in another workspace, with its own changes": "다른 작업 공간에서 열려 있으며 변경 사항이 따로 있습니다",
   "Open Libraries": "라이브러리 열기",
@@ -1240,6 +1251,7 @@
   "Opened {count} files": {
     "other": "파일 {count}개를 열었습니다"
   },
+  "Opened a copy of {name}. Export the workspace ZIP to get your changes back on your computer.": "{name}의 사본을 열었습니다. 변경 사항을 컴퓨터로 가져오려면 작업 공간 ZIP을 내보내세요.",
   "Opening {path}": "{path} 여는 중",
   "Opening GitHub…": "GitHub 여는 중…",
   "Opening the PDF…": "PDF를 여는 중…",
@@ -1800,6 +1812,7 @@
   "This filename is already in use.": "이미 사용 중인 파일 이름입니다.",
   "This folder already exists.": "이 폴더는 이미 있습니다.",
   "This folder has no files.": "이 폴더에는 파일이 없습니다.",
+  "This folder has too many files.": "이 폴더에는 파일이 너무 많습니다.",
   "This function has no result for 0.": "이 함수는 0에 대한 결과가 없습니다.",
   "This function has no variables yet.": "이 함수에는 아직 변수가 없습니다.",
   "This function must not return a null pointer.": "이 함수는 널 포인터를 반환할 수 없습니다.",

@@ -24,13 +24,15 @@ import {
   PanelBottom,
   PanelRight,
   PanelsTopLeft,
-  ExternalLink,
+  Check,
+  FolderInput,
   AppWindow,
   Pin,
   Undo2,
 } from "lucide-react";
 import type { Runner, Panel } from "../runtime/useRunner";
 import type { Settings, Dock, Doc } from "../model";
+import type { WrittenFile } from "../keepFiles";
 import type { Notify } from "../notice";
 import type { Problem } from "../notebook";
 import { basename } from "../paths";
@@ -211,6 +213,9 @@ type Props = {
   onProblem: (p: Problem) => void;
   // Has the compiler find headers in this folder of the project.
   addHeaderFolder: (folder: string) => void;
+  // Whether the project has this file as the program wrote it.
+  isKept: (file: WrittenFile) => boolean;
+  keepWritten: (files: WrittenFile[]) => void;
   notify: Notify;
   // Opens a right-click menu, in the window that the terminal is in.
   openMenu: (e: React.MouseEvent, items: Action[]) => void;
@@ -505,6 +510,8 @@ export function Terminal({
   problems,
   onProblem,
   addHeaderFolder,
+  isKept,
+  keepWritten,
   notify,
   jumpToAnalysis,
   openMenu,
@@ -537,6 +544,9 @@ export function Terminal({
   if (r.frame) panels.push("Graphics");
   if (r.artifacts.length) panels.push("Files");
   const current = r.panel && panels.includes(r.panel) ? r.panel : "Terminal";
+  // Compared only while they are on show, because files can be large.
+  const unkept =
+    current === "Files" ? r.artifacts.filter((file) => !isKept(file)) : [];
   async function copyAll() {
     try {
       // The clipboard only accepts the window in use.
@@ -834,11 +844,39 @@ export function Terminal({
       {current === "Files" && (
         <div className="problems">
           {r.artifacts.map((f, i) => (
-            <button key={i} onClick={() => download(basename(f.name), f.data)}>
-              <ExternalLink />
-              {f.name} · {f.data.length} B
-            </button>
+            <div className="written-file" key={i}>
+              <button
+                title={t("Download {name}", { name: basename(f.name) })}
+                onClick={() => download(basename(f.name), f.data)}
+              >
+                <Download />
+                {f.name} · {f.data.length} B
+              </button>
+              {!unkept.includes(f) ? (
+                <span className="kept">
+                  <Check />
+                  {t("In your project")}
+                </span>
+              ) : (
+                <button
+                  className="keep"
+                  aria-label={t("Keep {name} in project", { name: f.name })}
+                  onClick={() => keepWritten([f])}
+                >
+                  <FolderInput />
+                  {t("Keep in project")}
+                </button>
+              )}
+            </div>
           ))}
+          {unkept.length > 1 && (
+            <div className="written-file">
+              <button className="keep" onClick={() => keepWritten(unkept)}>
+                <FolderInput />
+                {t("Keep all in project")}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

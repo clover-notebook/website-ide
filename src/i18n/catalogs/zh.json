@@ -35,6 +35,9 @@
   "{count} files": {
     "other": "{count} 个文件"
   },
+  "{count} files are now in your project": {
+    "other": "{count} 个文件已加入您的项目"
+  },
   "{count} files are only on GitHub": {
     "other": "{count} 个文件只在 GitHub 上"
   },
@@ -686,6 +689,7 @@
   "Drag to resize, double-click to fit the names": "拖动可调整宽度，双击可适应文件名",
   "Draw pairs such as != and <= as one symbol.": "将 != 和 <= 等组合显示为一个符号。",
   "Drop files to open": "将文件拖放到此处打开",
+  "Drop one folder at a time, without other files.": "请每次只拖放一个文件夹，不要包含其他文件。",
   "Duplicate": "创建副本",
   "Duplicate cell": "复制单元格",
   "Duplicate ZIP path: {name}. Import the files separately.": "ZIP 中有重复路径：{name}。请分别导入这些文件。",
@@ -933,6 +937,7 @@
   "Imported workspace": "导入的工作区",
   "In <b>Free</b> mode, run cells in any order. In <b>Top to bottom</b> mode, every run starts fresh from the first cell. Choose the mode in the notebook toolbar.": "在<b>自由</b>模式下，可按任意顺序运行单元格。在<b>从上到下</b>模式下，每次运行都从第一个单元格重新开始。请在笔记本工具栏中选择模式。",
   "In Clover": "在 Clover 中",
+  "In your project": "已在项目中",
   "Include": "包含",
   "Include your headers by path, such as <code>#include \"../include/list.h\"</code>.": "按路径包含您自己的头文件，例如 <code>#include \"../include/list.h\"</code>。",
   "Included": "已内置",
@@ -987,13 +992,16 @@
   "Its place is not known": "它的位置未知",
   "Its type is not known here": "此处未知其类型",
   "JSON does not allow comments": "JSON 不允许注释",
+  "Keep {name} in project": "将 {name} 保留在项目中",
   "Keep {name} intact. Switch back from Explorer or File → Switch workspace. Switching resets live sessions.": "{name} 保持不变。可从资源管理器或“文件 → 切换工作区”返回。切换会重置正在进行的会话。",
   "Keep a single external definition in {files}.": "请在 {files} 中只保留一个外部定义。",
   "Keep a single external definition.": "请只保留一个外部定义。",
+  "Keep all in project": "全部保留在项目中",
   "Keep both": "保留两者",
   "Keep both in this workspace": "在此工作区中保留两者",
   "Keep editable · <code>{draft}</code>": "保持可编辑 · <code>{draft}</code>",
   "Keep GitHub’s": "保留 GitHub 的版本",
+  "Keep in project": "保留在项目中",
   "Keep it in C": "保留为 C",
   "Keep on top": "保持在最前",
   "Keep terminal window on top": "让终端窗口保持在最前",
@@ -1057,6 +1065,7 @@
   "Locks with many readers": "允许多个读取者的锁",
   "Look for headers in {folder}": "在 {folder} 中查找头文件",
   "Loop": "循环",
+  "Made by a build or a tool": "由构建或工具生成",
   "Main file": "主文件",
   "Main thread": "主线程",
   "Make Clover Notebook yours": "打造你的 Clover Notebook",
@@ -1225,6 +1234,8 @@
   "Open file": "打开的文件",
   "Open files": "打开文件",
   "Open files…": "打开文件…",
+  "Open folder": "打开文件夹",
+  "Open folder…": "打开文件夹…",
   "Open GitHub repository…": "打开 GitHub 仓库…",
   "Open in another workspace, with its own changes": "已在另一个工作区中打开，有自己的更改",
   "Open Libraries": "打开“库”",
@@ -1240,6 +1251,7 @@
   "Opened {count} files": {
     "other": "已打开 {count} 个文件"
   },
+  "Opened a copy of {name}. Export the workspace ZIP to get your changes back on your computer.": "已打开 {name} 的副本。请导出工作区 ZIP，将更改取回到您的计算机。",
   "Opening {path}": "正在打开 {path}",
   "Opening GitHub…": "正在打开 GitHub…",
   "Opening the PDF…": "正在打开 PDF…",
@@ -1800,6 +1812,7 @@
   "This filename is already in use.": "该文件名已被使用。",
   "This folder already exists.": "该文件夹已存在。",
   "This folder has no files.": "此文件夹中没有文件。",
+  "This folder has too many files.": "此文件夹中的文件过多。",
   "This function has no result for 0.": "此函数对 0 没有结果。",
   "This function has no variables yet.": "此函数还没有变量。",
   "This function must not return a null pointer.": "此函数不能返回空指针。",

@@ -19,6 +19,10 @@ export type ImportBatch = {
   skipped: { path: string; reason: string }[];
   name: string;
   archive: boolean;
+  // The folder of the computer that the files were in, if it was opened whole.
+  folder?: string;
+  // What was left out of it on purpose, which needs no decision.
+  made?: { path: string; reason: string }[];
 };
 export type Destination = "separate" | "replace" | "both";
 const key = (name: string) => name.toLowerCase();
@@ -36,6 +40,8 @@ export async function readImport(
     pathOf = (file: File) => file.name,
     // Leaves out files before they are read or counted.
     wanted = (_path: string): boolean => true,
+    // Opens ZIP files, instead of taking them as they are.
+    unpack = true,
   } = {},
 ): Promise<ImportBatch> {
   const files: Doc[] = [];
@@ -78,7 +84,7 @@ export async function readImport(
     return false;
   }
   for (const file of input) {
-    if (/\.zip$/i.test(file.name)) {
+    if (unpack && /\.zip$/i.test(file.name)) {
       archive = true;
       if (file.size > MAX_FILE * 8)
         throw Error(t("File too large: {name}", { name: file.name }));
@@ -125,11 +131,23 @@ export async function readImport(
   };
 }
 
+// A folder that joins another project keeps its own folder there.
+function insideItsFolder(batch: ImportBatch): ImportBatch {
+  const { folder } = batch;
+  if (!folder || !validFolder(folder)) return batch;
+  return {
+    ...batch,
+    files: batch.files.map((f) => ({ ...f, name: folder + "/" + f.name })),
+    folders: batch.folders.map((path) => folder + "/" + path),
+  };
+}
+
 export function importPlan(
   workspace: Workspace,
-  batch: ImportBatch,
+  opened: ImportBatch,
   destination: Destination,
 ) {
+  const batch = destination === "separate" ? opened : insideItsFolder(opened);
   const existing = new Map(workspace.files.map((f) => [key(f.name), f]));
   const conflicts = batch.files.flatMap((f) => existing.get(key(f.name)) ?? []);
   const repeated =
@@ -168,7 +186,7 @@ export function importPlan(
   // ZIP order is incidental. Open the program when data comes last.
   const active = startFile(files)?.id ?? "";
   // A project with folders can hold many files. Open its program, not all tabs.
-  const opened =
+  const tabsToOpen =
     files.length > 20 || files.some((f) => dirname(f.name))
       ? [active]
       : files.map((f) => f.id);
@@ -180,8 +198,15 @@ export function importPlan(
       ...((destination !== "separate" && workspace.folders) || []),
       ...batch.folders,
     ],
-    tabs: [...tabs, ...opened],
+    tabs: [...tabs, ...tabsToOpen],
     active,
   };
-  return { next, files, conflicts, repeated, blocking };
+  return {
+    next,
+    files,
+    originals: batch.files,
+    conflicts,
+    repeated,
+    blocking,
+  };
 }
