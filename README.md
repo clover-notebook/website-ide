@@ -205,7 +205,7 @@ Not available on the web: symbolic links, permissions and free space in `<filesy
 
 ### In other editors
 
-Extensions for **VS Code** and **CLion** open and run `.ccnb` and `.cppcnb` files with the GCC or Clang on your computer. VS Code can also use the compiler of this website. They are not in the Marketplaces yet. [How it works and how to try it](docs/editors.md)
+Extensions for **VS Code**, **CLion** and **Code::Blocks** open and run `.ccnb` and `.cppcnb` files with the GCC or Clang on your computer. VS Code can also use the compiler of this website. They are not published yet. [How it works and how to try it](docs/editors.md)
 
 ### Compiler settings
 
