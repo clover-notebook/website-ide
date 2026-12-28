@@ -22,7 +22,7 @@ val installed = providers.gradleProperty("clionPath")
 dependencies {
     intellijPlatform {
         if (installed.isPresent) local(installed) else clion("2026.3")
-        bundledPlugins("com.intellij.modules.jcef", "com.intellij.modules.json")
+        bundledPlugins("com.intellij.modules.json", "com.intellij.clion", "com.intellij.nativeDebug", "org.jetbrains.plugins.clion.radler", "org.intellij.plugins.markdown")
         testFramework(TestFrameworkType.Platform)
         pluginVerifier()
     }
@@ -50,17 +50,20 @@ intellijPlatform {
     }
 }
 
-// npm run editors puts the built page of Clover Notebook there.
-val page = layout.projectDirectory.dir("page")
+// npm run editors puts what a compiler needs of ours there.
+val own = layout.projectDirectory.dir("own")
 tasks.withType<PrepareSandboxTask>().configureEach {
-    from(page) { into(pluginName.map { "$it/page" }) }
+    from(own) { into(pluginName.map { "$it/own" }) }
     from("../../LICENSE") { into(pluginName) }
 }
 
 // The tests show notebooks in a real window, so they need a screen.
 tasks.test {
     systemProperty("java.awt.headless", "false")
-    systemProperty("ide.browser.jcef.testMode.enabled", "true")
-    systemProperty("ide.browser.jcef.headless.enabled", "true")
-    systemProperty("ide.browser.jcef.run-under-superuser.allowed", "true")
+    // Keeps pictures of the window in a folder: -Ppictures=/tmp/pictures
+    providers.gradleProperty("pictures").orNull?.let {
+        systemProperty("clover.pictures", it)
+        systemProperty("ide.experimental.ui", "true")
+        systemProperty("sun.java2d.uiScale", "2")
+    }
 }

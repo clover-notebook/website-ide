@@ -1,435 +1,561 @@
 package net.clovernotebook.ide;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.intellij.ide.BrowserUtil;
-import com.intellij.ide.trustedProjects.TrustedProjects;
-import com.intellij.ide.ui.LafManagerListener;
-import com.intellij.notification.NotificationGroupManager;
-import com.intellij.notification.NotificationType;
+import com.intellij.openapi.actionSystem.ActionGroup;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.DataKey;
+import com.intellij.openapi.actionSystem.DataSink;
+import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ModalityState;
-import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.DocumentReference;
 import com.intellij.openapi.command.undo.DocumentReferenceManager;
 import com.intellij.openapi.command.undo.DocumentReferenceProvider;
-import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.command.undo.UndoUtil;
+import com.intellij.openapi.command.undo.UndoManager;
+import com.intellij.openapi.command.undo.UndoableAction;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
-import com.intellij.openapi.fileChooser.FileChooserFactory;
-import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener;
 import com.intellij.openapi.fileEditor.FileEditor;
-import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorState;
-import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.UserDataHolderBase;
-import com.intellij.openapi.vfs.ReadonlyStatusHandler;
-import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.openapi.vfs.VirtualFileManager;
-import com.intellij.openapi.vfs.newvfs.BulkFileListener;
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
-import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent;
-import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent;
-import com.intellij.ui.ColorUtil;
-import com.intellij.ui.JBColor;
-import com.intellij.ui.jcef.JBCefBrowser;
-import com.intellij.ui.jcef.JBCefBrowserBase;
-import com.intellij.ui.jcef.JBCefJSQuery;
+import com.intellij.ui.EditorNotificationPanel;
+import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.Alarm;
-import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
+import javax.swing.BoxLayout;
 import javax.swing.JComponent;
-import org.cef.browser.CefBrowser;
-import org.cef.browser.CefFrame;
-import org.cef.handler.CefLoadHandlerAdapter;
+import javax.swing.JPanel;
+import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
+import net.clovernotebook.ide.Notebook.Cell;
+import net.clovernotebook.ide.Notebook.Kind;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Shows a notebook with Clover Notebook's own page. The IDE owns the file as a document, so saving,
- * undoing, Git and comparing work as for any other file. docs/editors.md describes the messages.
+ * Shows a notebook as cells. The cells own what is on the screen, and `store` writes it into the
+ * document of the file, which the IDE saves like any other.
  */
 final class NotebookEditor extends UserDataHolderBase
     implements FileEditor, DocumentReferenceProvider {
-  private static final Logger LOG = Logger.getInstance(NotebookEditor.class);
-  private static final int FILE_PAUSE = 250;
+  static final DataKey<NotebookEditor> KEY = DataKey.create("clover.notebook.editor");
 
   private final Project project;
   private final VirtualFile file;
   private final Document document;
-  private final ProjectFiles files;
-  final JBCefBrowser browser = new JBCefBrowser();
-  private final Alarm alarm = new Alarm(this);
-  private final Set<String> changed = new LinkedHashSet<>();
-  // What the page has.
-  private String text;
-  private boolean started;
-  private volatile boolean disposed;
+  private final boolean cpp;
+  private final List<CellView> cells = new ArrayList<>();
+  private final Column column = new Column();
+  private final JBScrollPane scroll = new JBScrollPane(column);
+  private final JPanel panel = new Root();
+  private final Alarm later;
+  private final Session session;
+  // Undo of a new, removed or moved cell needs a document that it belongs to.
+  private final Document structure = EditorFactory.getInstance().createDocument("");
+  private CellView selected;
+  private boolean topToBottom;
+  private final boolean namesCpp;
+  // Whether what is on the screen is on its way into the file, or the other way around.
+  private boolean storing, reading;
+  private EditorNotificationPanel problem;
 
   NotebookEditor(Project project, VirtualFile file, Document document) {
     this.project = project;
     this.file = file;
     this.document = document;
-    files = new ProjectFiles(project, file);
-    text = document.getText();
-    Disposer.register(this, browser);
-    // Instead of a white flash before the page is there.
-    browser.setPageBackgroundColor("#" + ColorUtil.toHex(UIUtil.getPanelBackground()));
-    connectPage();
-    follow();
-    browser.loadURL(
-        ApplicationManager.getApplication().getService(PageServer.class).address());
-  }
-
-  // --- The page ---
-
-  private void connectPage() {
-    var query = JBCefJSQuery.create((JBCefBrowserBase) browser);
-    Disposer.register(this, query);
-    query.addHandler(
-        message -> {
-          onEdt(() -> receive(JsonParser.parseString(message).getAsJsonObject()));
-          return null;
-        });
-    browser
-        .getJBCefClient()
-        .addLoadHandler(
-            new CefLoadHandlerAdapter() {
-              @Override
-              public void onLoadEnd(CefBrowser cef, CefFrame frame, int status) {
-                if (!frame.isMain()) return;
-                run("connect((message) => {" + query.inject("message") + "})");
-              }
-            },
-            browser.getCefBrowser());
-  }
-
-  void run(String script) {
-    var cef = browser.getCefBrowser();
-    cef.executeJavaScript(script, cef.getURL(), 0);
-  }
-
-  private void send(JsonObject message) {
-    run("receive(" + message + ")");
-  }
-
-  private static JsonObject message(String type) {
-    var message = new JsonObject();
-    message.addProperty("type", type);
-    return message;
-  }
-
-  private void receive(JsonObject message) {
+    later = new Alarm(Alarm.ThreadToUse.SWING_THREAD, this);
+    Notebook notebook = null;
+    String wrong = null;
     try {
-      switch (message.get("type").getAsString()) {
-        case "ready" -> open();
-        case "edit" -> edit(message.get("text").getAsString());
-        case "flushed" -> {
-          if (!message.has("text")) return;
-          edit(message.get("text").getAsString());
-          FileDocumentManager.getInstance().saveDocument(document);
+      notebook = Notebook.read(document.getText());
+    } catch (Notebook.Invalid error) {
+      wrong = error.getMessage();
+    }
+    namesCpp = notebook != null && notebook.namesCpp();
+    cpp = namesCpp || "cppcnb".equals(file.getExtension());
+    session = new Session(this);
+    Disposer.register(this, session);
+
+    var actions = ActionManager.getInstance();
+    var toolbar =
+        actions.createActionToolbar(
+            "CloverNotebook", (ActionGroup) actions.getAction("CloverNotebook.Toolbar"), true);
+    var right =
+        actions.createActionToolbar(
+            "CloverNotebookRight",
+            (ActionGroup) actions.getAction("CloverNotebook.ToolbarRight"),
+            true);
+    toolbar.setTargetComponent(panel);
+    right.setTargetComponent(panel);
+    right.setReservePlaceAutoPopupIcon(false);
+    var top = new JPanel(new BorderLayout());
+    top.add(toolbar.getComponent(), BorderLayout.CENTER);
+    top.add(right.getComponent(), BorderLayout.EAST);
+    top.setBorder(JBUI.Borders.customLineBottom(com.intellij.ui.JBColor.border()));
+    panel.add(top, BorderLayout.NORTH);
+    scroll.setBorder(JBUI.Borders.empty());
+    scroll.setHorizontalScrollBarPolicy(JBScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+    scroll.getVerticalScrollBar().setUnitIncrement(JBUI.scale(20));
+    panel.add(scroll, BorderLayout.CENTER);
+    if (notebook != null) load(notebook);
+    else fail(wrong);
+    follow();
+  }
+
+  /** Everything inside of the notebook can find it. */
+  private final class Root extends JPanel implements UiDataProvider {
+    Root() {
+      super(new BorderLayout());
+    }
+
+    @Override
+    public void uiDataSnapshot(@NotNull DataSink sink) {
+      sink.set(KEY, NotebookEditor.this);
+    }
+  }
+
+  Project project() {
+    return project;
+  }
+
+  boolean cpp() {
+    return cpp;
+  }
+
+  boolean isTopToBottom() {
+    return topToBottom;
+  }
+
+  Session session() {
+    return session;
+  }
+
+  JBScrollPane scrollPane() {
+    return scroll;
+  }
+
+  List<CellView> cells() {
+    return cells;
+  }
+
+  @Nullable CellView selected() {
+    return selected;
+  }
+
+  // --- Between the file and the screen ---
+
+  private void load(Notebook notebook) {
+    reading = true;
+    try {
+      topToBottom = notebook.topToBottom();
+      if (problem != null) panel.remove(problem);
+      problem = null;
+      // Cells that did not change keep their place, their Undo and their part of the session.
+      var kept = new ArrayList<>(cells);
+      cells.clear();
+      for (var cell : notebook.cells()) {
+        var same =
+            kept.stream()
+                .filter(view -> view.kind() == cell.kind() && view.source().equals(cell.source()))
+                .findFirst()
+                .orElse(null);
+        if (same != null) {
+          kept.remove(same);
+          same.output.show(cell.output());
         }
-        case "save" -> FileDocumentManager.getInstance().saveDocument(document);
-        case "close" -> FileEditorManager.getInstance(project).closeFile(file);
-        case "settings", "libraries" -> {
-          var name = message.get("type").getAsString();
-          memory().keep(name, message.get(name));
-        }
-        case "show" -> show(message);
-        case "write" -> write(message);
-        case "rename" -> rename(message.get("to").getAsString());
-        case "download" -> download(message);
-        case "browse" -> {
-          var url = message.get("url").getAsString();
-          if (url.matches("https?://.*")) BrowserUtil.browse(url);
-        }
-        case "key" -> Keys.press(message, getComponent());
-        default -> {}
+        cells.add(same != null ? same : new CellView(this, cell));
       }
-    } catch (IOException error) {
-      LOG.info(error);
-      say(error.getMessage());
+      kept.forEach(Disposer::dispose);
+      if (cells.isEmpty()) cells.add(new CellView(this, new Cell(Kind.CODE, "", null)));
+      arrange();
+      select(cells.contains(selected) ? selected : cells.getFirst());
+    } finally {
+      reading = false;
     }
   }
 
-  private static Memory memory() {
-    return ApplicationManager.getApplication().getService(Memory.class);
+  private void fail(String message) {
+    problem = new EditorNotificationPanel(EditorNotificationPanel.Status.Error);
+    problem.text(message + " You can correct it in the Text tab below.");
+    panel.add(problem, BorderLayout.SOUTH);
   }
 
-  // --- Messages ---
-
-  private void open() {
-    started = false;
-    ReadAction.nonBlocking(files::readAll)
-        .expireWith(this)
-        .finishOnUiThread(ModalityState.nonModal(), this::open)
-        .submit(AppExecutorUtil.getAppExecutorService());
+  private Notebook notebook() {
+    return new Notebook(
+        cells.stream().map(CellView::cell).toList(), topToBottom, namesCpp);
   }
 
-  private void open(JsonArray others) {
-    text = document.getText();
-    started = true;
-    var message = message("open");
-    message.addProperty("path", files.pathOf(file));
-    message.addProperty("text", text);
-    message.add("files", others);
-    message.addProperty("scheme", scheme());
-    for (var name : List.of("settings", "libraries")) {
-      var kept = memory().read(name);
-      if (kept != null) message.add(name, kept);
+  /** Soon, because each key would write the whole file otherwise. */
+  void storeLater() {
+    if (reading || problem != null) return;
+    later.cancelAllRequests();
+    later.addRequest(this::store, 300);
+  }
+
+  void store() {
+    later.cancelAllRequests();
+    if (problem != null || project.isDisposed()) return;
+    // A file that only opened stays as it is.
+    var change = SmallestChange.between(document.getImmutableCharSequence(), notebook().write());
+    if (change == null || !document.isWritable()) return;
+    storing = true;
+    // The cells have their own Undo.
+    UndoUtil.disableUndoFor(document);
+    try {
+      ApplicationManager.getApplication()
+          .runWriteAction(
+              () ->
+                  CommandProcessor.getInstance()
+                      .runUndoTransparentAction(
+                          () ->
+                              document.replaceString(change.from(), change.to(), change.text())));
+    } finally {
+      UndoUtil.enableUndoFor(document);
+      storing = false;
     }
-    if (!TrustedProjects.isProjectTrusted(project)) message.addProperty("untrusted", true);
-    send(message);
   }
-
-  private void edit(String next) throws IOException {
-    text = next;
-    var change = SmallestChange.between(document.getImmutableCharSequence(), next);
-    if (change == null) return;
-    var state = ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(List.of(file));
-    if (state.hasReadonlyFiles()) throw new IOException("The notebook is read-only.");
-    WriteCommandAction.runWriteCommandAction(
-        project,
-        "Edit Notebook",
-        null,
-        () -> document.replaceString(change.from(), change.to(), change.text()));
-  }
-
-  private void show(JsonObject message) throws IOException {
-    var other = find(message.get("path").getAsString());
-    if (other == null) return;
-    var line = message.has("line") ? message.get("line").getAsInt() - 1 : -1;
-    var column = message.has("column") ? message.get("column").getAsInt() - 1 : 0;
-    new OpenFileDescriptor(project, other, line, column).navigate(true);
-  }
-
-  private void write(JsonObject message) throws IOException {
-    var path = message.get("path").getAsString();
-    var bytes = Base64.getDecoder().decode(message.get("base64").getAsString());
-    var target = pathInside(path);
-    // The page does not know every file of a large project.
-    if (message.get("created").getAsBoolean()) target = free(target);
-    var name = target.getFileName().toString();
-    var parent = target.getParent();
-    var written =
-        WriteCommandAction.writeCommandAction(project)
-            .withName("Keep File")
-            .compute(
-                () -> {
-                  var folder = VfsUtil.createDirectoryIfMissing(parent.toString());
-                  if (folder == null) throw new IOException(parent + " could not be created.");
-                  var other = folder.findChild(name);
-                  if (other == null) other = folder.createChildData(this, name);
-                  var open = FileDocumentManager.getInstance().getCachedDocument(other);
-                  // Keeps what is typed there but not saved in its Undo.
-                  if (open != null)
-                    open.setText(
-                        new String(bytes, StandardCharsets.UTF_8).replace("\r\n", "\n"));
-                  else other.setBinaryContent(bytes);
-                  return other;
-                });
-    if (message.get("show").getAsBoolean())
-      new OpenFileDescriptor(project, written).navigate(true);
-  }
-
-  private static Path free(Path path) {
-    var name = path.getFileName().toString();
-    var dot = name.lastIndexOf('.');
-    var stem = dot > 0 ? name.substring(0, dot) : name;
-    var extension = dot > 0 ? name.substring(dot) : "";
-    var next = path;
-    for (var i = 2; Files.exists(next); i++)
-      next = path.resolveSibling(stem + "-" + i + extension);
-    return next;
-  }
-
-  private void rename(String to) throws IOException {
-    var name = pathInside(to).getFileName().toString();
-    if (Files.exists(pathInside(to))) {
-      // Shows the notebook under the name that it still has.
-      browser.getCefBrowser().reload();
-      throw new IOException("There is already a file named " + name + ".");
-    }
-    WriteCommandAction.writeCommandAction(project)
-        .withName("Rename Notebook")
-        .run(() -> file.rename(this, name));
-  }
-
-  private void download(JsonObject message) throws IOException {
-    var descriptor = new FileSaverDescriptor("Save", "Choose where to save the file.");
-    var target =
-        FileChooserFactory.getInstance()
-            .createSaveFileDialog(descriptor, project)
-            .save(file.getParent(), message.get("name").getAsString());
-    if (target == null) return;
-    var bytes = Base64.getDecoder().decode(message.get("base64").getAsString());
-    Files.write(target.getFile().toPath(), bytes);
-    target.getVirtualFile(true);
-  }
-
-  /** Refuses paths that leave the folder. */
-  private Path pathInside(String path) throws IOException {
-    var root = files.root().toNioPath();
-    var target = root.resolve(path).normalize();
-    if (!target.startsWith(root) || target.equals(root))
-      throw new IOException("\"" + path + "\" is outside of the project.");
-    return target;
-  }
-
-  private VirtualFile find(String path) throws IOException {
-    return VfsUtil.findFile(pathInside(path), true);
-  }
-
-  private void say(String problem) {
-    NotificationGroupManager.getInstance()
-        .getNotificationGroup("Clover Notebook")
-        .createNotification(problem, NotificationType.ERROR)
-        .notify(project);
-  }
-
-  // --- What happens outside of the page ---
 
   private void follow() {
     document.addDocumentListener(
         new DocumentListener() {
           @Override
           public void documentChanged(@NotNull DocumentEvent event) {
-            var now = document.getText();
-            if (!started || now.equals(text)) return;
-            text = now;
-            var message = message("text");
-            message.addProperty("text", now);
-            send(message);
+            if (storing) return;
+            // Such as another branch, or a change in the Text tab.
+            later.cancelAllRequests();
+            try {
+              load(Notebook.read(document.getText()));
+            } catch (Notebook.Invalid error) {
+              if (problem == null) fail(error.getMessage());
+            }
           }
         },
         this);
-    var application = ApplicationManager.getApplication();
-    com.intellij.openapi.editor.EditorFactory.getInstance()
+    EditorFactory.getInstance()
         .getEventMulticaster()
         .addDocumentListener(
             new DocumentListener() {
               @Override
               public void documentChanged(@NotNull DocumentEvent event) {
-                if (event.getDocument() == document) return;
-                var other = FileDocumentManager.getInstance().getFile(event.getDocument());
-                if (other != null) onEdt(() -> fileChanged(other.getPath()));
+                var view = event.getDocument().getUserData(CellView.KEY);
+                if (view == null || view.notebook != NotebookEditor.this) return;
+                storeLater();
+                column.revalidate();
               }
             },
             this);
-    var bus = application.getMessageBus().connect(this);
-    bus.subscribe(
-        VirtualFileManager.VFS_CHANGES,
-        new BulkFileListener() {
-          @Override
-          public void after(@NotNull List<? extends VFileEvent> events) {
-            for (var event : events) {
-              fileChanged(event.getPath());
-              if (event instanceof VFileMoveEvent move) fileChanged(move.getOldPath());
-              if (event instanceof VFilePropertyChangeEvent change && change.isRename())
-                fileChanged(change.getOldPath());
-            }
-          }
-        });
-    // The IDE can't wait for the page while it saves. So if the page has words that it didn't send
-    // yet, the notebook is saved once more.
-    bus.subscribe(
-        FileDocumentManagerListener.TOPIC,
-        new FileDocumentManagerListener() {
-          @Override
-          public void beforeAllDocumentsSaving() {
-            if (!started) return;
-            var message = message("flush");
-            message.addProperty("id", 0);
-            send(message);
-          }
-        });
-    bus.subscribe(
-        LafManagerListener.TOPIC,
-        (LafManagerListener)
-            manager -> {
-              var message = message("scheme");
-              message.addProperty("scheme", scheme());
-              send(message);
+    ApplicationManager.getApplication()
+        .getMessageBus()
+        .connect(this)
+        .subscribe(
+            FileDocumentManagerListener.TOPIC,
+            new FileDocumentManagerListener() {
+              @Override
+              public void beforeAllDocumentsSaving() {
+                if (!later.isEmpty()) store();
+              }
+
+              @Override
+              public void beforeDocumentSaving(@NotNull Document saved) {
+                if (saved == document && !later.isEmpty()) store();
+              }
             });
   }
 
-  private void fileChanged(String path) {
-    if (!started || !files.includes(path)) return;
-    changed.add(path);
-    alarm.cancelAllRequests();
-    alarm.addRequest(this::sendChanged, FILE_PAUSE);
-  }
+  // --- Cells ---
 
-  private void sendChanged() {
-    var paths = List.copyOf(changed);
-    changed.clear();
-    ReadAction.nonBlocking(() -> changes(paths))
-        .expireWith(this)
-        .finishOnUiThread(ModalityState.nonModal(), this::send)
-        .submit(AppExecutorUtil.getAppExecutorService());
-  }
-
-  private JsonObject changes(Collection<String> paths) {
-    var removed = new JsonArray();
-    var there = new ArrayList<VirtualFile>();
-    var root = files.root();
-    for (var path : paths) {
-      var relative = path.substring(root.getPath().length()).replaceFirst("^/", "");
-      var other = root.findFileByRelativePath(relative);
-      if (other == null) removed.add(relative);
-      else if (!other.isDirectory()) there.add(other);
+  private void arrange() {
+    column.removeAll();
+    for (var i = 0; i < cells.size(); i++) {
+      column.add(new Between(i));
+      column.add(cells.get(i));
     }
-    var message = message("files");
-    message.add("changed", files.read(there, there.size()));
-    message.add("removed", removed);
-    return message;
+    column.add(new Between(cells.size()));
+    column.revalidate();
+    column.repaint();
   }
 
-  private static String scheme() {
-    return JBColor.isBright() ? "light" : "dark";
+  void select(CellView view) {
+    if (selected == view) return;
+    if (selected != null) {
+      var before = selected;
+      before.select(false);
+      before.hover(false);
+    }
+    selected = view;
+    if (view == null) return;
+    view.select(true);
+    view.hover(true);
   }
 
-  // The IDE lets nothing change its files while a dialog is open.
-  private void onEdt(Runnable action) {
-    ApplicationManager.getApplication()
-        .invokeLater(action, ModalityState.nonModal(), ignored -> disposed);
+  /** Puts the caret into a cell and shows it. */
+  void go(CellView view) {
+    select(view);
+    if (view.kind() == Kind.MARKDOWN && !view.source().isBlank()) panel.requestFocusInWindow();
+    else view.editor.getContentComponent().requestFocusInWindow();
+    SwingUtilities.invokeLater(
+        () -> view.scrollRectToVisible(new Rectangle(0, 0, view.getWidth(), view.getHeight())));
+  }
+
+  /** Changes which cells there are, with Undo. */
+  private void rearrange(String name, List<Cell> after) {
+    var before = cells.stream().map(CellView::cell).toList();
+    var reference = DocumentReferenceManager.getInstance().create(structure);
+    WriteCommandAction.writeCommandAction(project)
+        .withName(name)
+        .run(
+            () -> {
+              place(after);
+              UndoManager.getInstance(project)
+                  .undoableActionPerformed(
+                      new UndoableAction() {
+                        @Override
+                        public void undo() {
+                          place(before);
+                        }
+
+                        @Override
+                        public void redo() {
+                          place(after);
+                        }
+
+                        @Override
+                        public DocumentReference @NotNull [] getAffectedDocuments() {
+                          return new DocumentReference[] {reference};
+                        }
+
+                        @Override
+                        public boolean isGlobal() {
+                          return false;
+                        }
+                      });
+            });
+    storeLater();
+  }
+
+  // A cell that is still there keeps its text: Undo of its text is its own.
+  private void place(List<Cell> wanted) {
+    var known = new ArrayList<>(cells);
+    cells.clear();
+    for (var cell : wanted) {
+      var view =
+          known.stream().filter(one -> one.id.equals(cell.id())).findFirst().orElse(null);
+      if (view != null) known.remove(view);
+      if (view != null && (view.kind() == Kind.MARKDOWN) != (cell.kind() == Kind.MARKDOWN)) {
+        Disposer.dispose(view);
+        view = null;
+      }
+      if (view == null) view = new CellView(this, cell);
+      else view.setKind(cell.kind());
+      cells.add(view);
+    }
+    known.forEach(Disposer::dispose);
+    arrange();
+    if (!cells.contains(selected)) {
+      selected = null;
+      select(cells.getFirst());
+    }
+    storeLater();
+  }
+
+  private List<Cell> current() {
+    return new ArrayList<>(cells.stream().map(CellView::cell).toList());
+  }
+
+  void add(int index, Kind kind) {
+    if (cells.size() >= Notebook.MOST_CELLS) return;
+    var after = current();
+    after.add(index, new Cell(kind, "", null));
+    rearrange("Add Cell", after);
+    go(cells.get(index));
+  }
+
+  void remove(CellView view) {
+    var index = cells.indexOf(view);
+    var after = current();
+    after.remove(index);
+    if (after.isEmpty()) after.add(new Cell(Kind.CODE, "", null));
+    rearrange("Delete Cell", after);
+    go(cells.get(Math.min(index, cells.size() - 1)));
+  }
+
+  void move(CellView view, int by) {
+    var index = cells.indexOf(view);
+    if (index + by < 0 || index + by >= cells.size()) return;
+    var after = current();
+    after.add(index + by, after.remove(index));
+    rearrange("Move Cell", after);
+    go(view);
+  }
+
+  void change(CellView view, Kind kind) {
+    if (view.kind() == kind) return;
+    var index = cells.indexOf(view);
+    var after = current();
+    var cell = after.get(index);
+    after.set(
+        index,
+        new Cell(cell.id(), kind, cell.source(), kind == Kind.MARKDOWN ? null : cell.output()));
+    rearrange("Change Cell Type", after);
+    go(cells.get(index));
+  }
+
+  void setTopToBottom(boolean value) {
+    topToBottom = value;
+    session.restart();
+    storeLater();
+  }
+
+  void clearOutputs() {
+    for (var cell : cells) cell.output.clear();
+    storeLater();
+  }
+
+  void run(CellView view) {
+    if (session.isRunning()) session.stop();
+    else session.run(view, topToBottom);
+  }
+
+  /** Marks what the compiler says in the code of the cells. */
+  void showProblems(List<Problem> problems) {
+    for (var i = 0; i < cells.size(); i++) {
+      var index = i;
+      cells.get(i).show(problems.stream().filter(one -> one.cell() == index).toList());
+    }
+  }
+
+  /** The place between two cells, which offers a new one when the pointer is there. */
+  private final class Between extends JPanel {
+    Between(int index) {
+      super(new FlowLayout(FlowLayout.CENTER, JBUI.scale(12), 0));
+      setOpaque(false);
+      setBorder(JBUI.Borders.empty(1, 44, 1, 0));
+      add(link("+ Code", index, Kind.CODE));
+      add(link("+ Markdown", index, Kind.MARKDOWN));
+      offer(false);
+    }
+
+    private ActionLink link(String text, int index, Kind kind) {
+      var link = new ActionLink(text);
+      link.addActionListener(event -> NotebookEditor.this.add(index, kind));
+      link.setFont(JBUI.Fonts.smallFont());
+      link.setFocusable(false);
+      return link;
+    }
+
+    void offer(boolean visible) {
+      for (var part : getComponents()) part.setVisible(visible);
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+      return new Dimension(0, JBUI.scale(20));
+    }
+
+    @Override
+    public Dimension getMaximumSize() {
+      return new Dimension(Integer.MAX_VALUE, JBUI.scale(20));
+    }
+  }
+
+  /** All cells below each other, as wide as the window. */
+  private final class Column extends JPanel implements Scrollable {
+    private Component hovered;
+
+    Column() {
+      setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+      setBorder(JBUI.Borders.empty(4, 4, 60, 20));
+      setBackground(
+          com.intellij.openapi.editor.colors.EditorColorsManager.getInstance()
+              .getGlobalScheme()
+              .getDefaultBackground());
+      UIUtil.addAwtListener(
+          event -> {
+            if (event instanceof MouseEvent mouse && isShowing()) follow(mouse);
+          },
+          java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK,
+          NotebookEditor.this);
+    }
+
+    private void follow(MouseEvent event) {
+      var inside = SwingUtilities.isDescendingFrom(event.getComponent(), scroll);
+      var point = SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), this);
+      var now = inside ? getComponentAt(point) : null;
+      if (now == hovered) return;
+      hover(hovered, false);
+      hovered = now;
+      hover(now, true);
+    }
+
+    private void hover(Component part, boolean on) {
+      if (part instanceof CellView cell) cell.hover(on);
+      else if (part instanceof Between between) between.offer(on);
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+      return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+      return JBUI.scale(20);
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+      return visible.height;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+      return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+      return getPreferredSize().height < getParent().getHeight();
+    }
   }
 
   // --- What the IDE asks ---
 
   @Override
-  public Collection<DocumentReference> getDocumentReferences() {
-    return List.of(DocumentReferenceManager.getInstance().create(document));
+  public @NotNull java.util.Collection<DocumentReference> getDocumentReferences() {
+    var manager = DocumentReferenceManager.getInstance();
+    var all = new ArrayList<DocumentReference>();
+    all.add(manager.create(structure));
+    for (var cell : cells) all.add(manager.create(cell.document));
+    return all;
   }
 
   @Override
   public @NotNull JComponent getComponent() {
-    return browser.getComponent();
+    return panel;
   }
 
   @Override
-  public JComponent getPreferredFocusedComponent() {
-    return browser.getCefBrowser().getUIComponent() instanceof JComponent component
-        ? component
-        : browser.getComponent();
+  public @Nullable JComponent getPreferredFocusedComponent() {
+    return selected == null ? panel : selected.editor.getContentComponent();
   }
 
   @Override
@@ -438,7 +564,7 @@ final class NotebookEditor extends UserDataHolderBase
   }
 
   @Override
-  public VirtualFile getFile() {
+  public @NotNull VirtualFile getFile() {
     return file;
   }
 
@@ -456,6 +582,11 @@ final class NotebookEditor extends UserDataHolderBase
   }
 
   @Override
+  public void deselectNotify() {
+    if (!later.isEmpty()) store();
+  }
+
+  @Override
   public void addPropertyChangeListener(@NotNull PropertyChangeListener listener) {}
 
   @Override
@@ -463,6 +594,8 @@ final class NotebookEditor extends UserDataHolderBase
 
   @Override
   public void dispose() {
-    disposed = true;
+    if (!later.isEmpty()) store();
+    cells.forEach(Disposer::dispose);
+    cells.clear();
   }
 }

@@ -1,6 +1,7 @@
 // Notebooks in VS Code, built with the compilers of this computer. Those that
 // aren't here are left out, but GitHub has some on each system.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,8 +109,21 @@ class Session {
   }
 }
 
+const windows = process.platform === "win32";
+const pause = windows
+  ? "Sleep(1200);\n"
+  : "struct timespec pause = {1, 200000000};\nnanosleep(&pause, NULL);\n";
+/** Some computers have a Clang that can't use the C++ library beside it. */
+const buildsCpp = (path: string) =>
+  spawnSync(path, ["-x", "c++", "-fsyntax-only", "-"], {
+    input: "#include <iostream>\n",
+  }).status === 0;
+
 for (const engine of engines) {
-  const { name, c, cpp } = engine.compiler;
+  const { name, kind, c, cpp: found } = engine.compiler;
+  const cpp = found && buildsCpp(found);
+  // It uses the linker of Visual Studio, which can't replace functions.
+  const forgets = windows && kind === "clang";
   const inC = (title: string, body: (session: Session) => Promise<void>) =>
     test(`${name}, C: ${title}`, { skip: !c }, () =>
       body(new Session(engine, "c")),
@@ -148,23 +162,23 @@ for (const engine of engines) {
   });
 
   inC("the time stays the same and pauses are skipped", async (notebook) => {
+    if (forgets) return;
     notebook.changes = { standard: "gnu17" };
     await notebook.run(
-      "#include <stdlib.h>\n#include <time.h>",
+      "#include <stdlib.h>\n#include <time.h>" +
+        (windows ? "\n#include <windows.h>" : ""),
       "declarations",
     );
     const first = await notebook.run(
       `srand((unsigned)time(NULL));
 int number = rand();
 long ticks = (long)clock();
-struct timespec pause = {1, 200000000};
-nanosleep(&pause, NULL);
-printf("%d %ld", number, ticks);`,
+${pause}printf("%d %ld", number, ticks);`,
     );
     assert.ok(first.took > 1100, "The first time, it waits.");
     const second = await notebook.run('printf("%d %ld", number, ticks);');
     assert.equal(second.text, first.text);
-    if (process.platform !== "win32") assert.ok(second.took < 1000);
+    assert.ok(second.took < 1000);
   });
 
   inC("a crash is explained", async (notebook) => {
@@ -210,7 +224,7 @@ printf("%d %ld", number, ticks);`,
   });
 
   // The library of Apple keeps these to itself.
-  if (process.platform !== "darwin")
+  if (process.platform !== "darwin" && !forgets)
     inCpp("clocks and random numbers stay the same", async (notebook) => {
       await notebook.run(
         "#include <chrono>\n#include <random>",

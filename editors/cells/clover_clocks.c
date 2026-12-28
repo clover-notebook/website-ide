@@ -7,8 +7,9 @@
    CLOVER_NEW_TIMES. CLOVER_EARLIER is how many cells ran before.
 
    The linker puts these functions in place of the real ones (--wrap), which are
-   then called __real_…. The linker of Apple can't, so there the notebook is
-   compiled with clover_clocks.h, which gives them other names. */
+   then called __real_…. The linker of Apple can't. But there a program always
+   prefers its own functions to those of a library, so ours have the real names,
+   and dlsym finds the others. */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
@@ -20,6 +21,9 @@
 #include <time.h>
 #ifndef _WIN32
 #include <unistd.h>
+#endif
+#ifdef __APPLE__
+#include <dlfcn.h>
 #endif
 
 typedef struct {
@@ -73,16 +77,18 @@ static int is_earlier(void) {
 }
 
 #if defined(__APPLE__)
-#define REAL(result, name, parameters) \
-    result __wrap_##name parameters __attribute__((weak));
-#define __real_time time
-#define __real_clock clock
-#define __real_clock_gettime clock_gettime
-#define __real_gettimeofday gettimeofday
-#define __real_timespec_get timespec_get
-#define __real_nanosleep nanosleep
-#define __real_usleep usleep
-#define __real_sleep sleep
+#define NAME_OF(name) #name
+#define TEXT_OF(text) NAME_OF(text)
+/* C and C++ functions have one more _ in front there than in the source. */
+#define REAL(result, name, parameters)                                  \
+    typedef result(*name##_function) parameters;                        \
+    static name##_function __real_##name##_found(void) {                \
+        static name##_function found = NULL;                            \
+        if (!found) found = (name##_function)dlsym(RTLD_NEXT, #name);   \
+        return found;                                                   \
+    }                                                                   \
+    result __wrap_##name parameters __asm__(TEXT_OF(__USER_LABEL_PREFIX__) #name);
+#define CALL(name) __real_##name##_found()
 #elif defined(_WIN32)
 #define REAL(result, name, parameters) \
     result __real_##name parameters;   \
@@ -93,6 +99,9 @@ static int is_earlier(void) {
     result __real_##name parameters __attribute__((weak)); \
     result __wrap_##name parameters;
 #endif
+#ifndef __APPLE__
+#define CALL(name) __real_##name
+#endif
 
 REAL(time_t, time, (time_t *))
 time_t __wrap_time(time_t *place) {
@@ -101,7 +110,7 @@ time_t __wrap_time(time_t *place) {
     if (known(&answer)) now = (time_t)answer.first;
     else {
         inside++;
-        now = __real_time(NULL);
+        now = CALL(time)(NULL);
         inside--;
         keep(now, 0);
     }
@@ -115,7 +124,7 @@ clock_t __wrap_clock(void) {
     clock_t now;
     if (known(&answer)) return (clock_t)answer.first;
     inside++;
-    now = __real_clock();
+    now = CALL(clock)();
     inside--;
     keep(now, 0);
     return now;
@@ -136,6 +145,15 @@ __time64_t __wrap__time64(__time64_t *place) {
     if (place) *place = now;
     return now;
 }
+/* Most code reaches the functions of a DLL through a variable with their place. */
+__time64_t (*__wrap___imp__time64)(__time64_t *) = __wrap__time64;
+clock_t (*__wrap___imp_clock)(void) = __wrap_clock;
+
+extern void(__stdcall *__real___imp_Sleep)(unsigned long);
+static void __stdcall pause(unsigned long time) {
+    if (!is_earlier()) __real___imp_Sleep(time);
+}
+void(__stdcall *__wrap___imp_Sleep)(unsigned long) = pause;
 #else
 REAL(int, clock_gettime, (clockid_t, struct timespec *))
 int __wrap_clock_gettime(clockid_t clock, struct timespec *place) {
@@ -147,7 +165,7 @@ int __wrap_clock_gettime(clockid_t clock, struct timespec *place) {
         return 0;
     }
     inside++;
-    result = __real_clock_gettime(clock, place);
+    result = CALL(clock_gettime)(clock, place);
     inside--;
     if (!result) keep(place->tv_sec, place->tv_nsec);
     return result;
@@ -163,7 +181,7 @@ int __wrap_timespec_get(struct timespec *place, int base) {
         return base;
     }
     inside++;
-    result = __real_timespec_get(place, base);
+    result = CALL(timespec_get)(place, base);
     inside--;
     if (result) keep(place->tv_sec, place->tv_nsec);
     return result;
@@ -179,7 +197,7 @@ int __wrap_gettimeofday(struct timeval *place, void *zone) {
         return 0;
     }
     inside++;
-    result = __real_gettimeofday(place, zone);
+    result = CALL(gettimeofday)(place, zone);
     inside--;
     if (place && !result) keep(place->tv_sec, place->tv_usec);
     return result;
@@ -187,23 +205,23 @@ int __wrap_gettimeofday(struct timeval *place, void *zone) {
 
 REAL(int, nanosleep, (const struct timespec *, struct timespec *))
 int __wrap_nanosleep(const struct timespec *time, struct timespec *left) {
-    return is_earlier() ? 0 : __real_nanosleep(time, left);
+    return is_earlier() ? 0 : CALL(nanosleep)(time, left);
 }
 REAL(int, usleep, (useconds_t))
-int __wrap_usleep(useconds_t time) { return is_earlier() ? 0 : __real_usleep(time); }
+int __wrap_usleep(useconds_t time) { return is_earlier() ? 0 : CALL(usleep)(time); }
 REAL(unsigned, sleep, (unsigned))
 unsigned __wrap_sleep(unsigned seconds) {
-    return is_earlier() ? 0 : __real_sleep(seconds);
+    return is_earlier() ? 0 : CALL(sleep)(seconds);
 }
 #ifndef __APPLE__
 REAL(int, clock_nanosleep, (clockid_t, int, const struct timespec *, struct timespec *))
 int __wrap_clock_nanosleep(clockid_t clock, int flags, const struct timespec *time,
                            struct timespec *left) {
-    return is_earlier() ? 0 : __real_clock_nanosleep(clock, flags, time, left);
+    return is_earlier() ? 0 : CALL(clock_nanosleep)(clock, flags, time, left);
 }
 REAL(int, thrd_sleep, (const struct timespec *, struct timespec *))
 int __wrap_thrd_sleep(const struct timespec *time, struct timespec *left) {
-    return is_earlier() ? 0 : __real_thrd_sleep(time, left);
+    return is_earlier() ? 0 : CALL(thrd_sleep)(time, left);
 }
 #endif
 #endif
@@ -211,14 +229,13 @@ int __wrap_thrd_sleep(const struct timespec *time, struct timespec *left) {
 /* The clocks and the random numbers of the C++ library, by the names that its two
    makers gave them. A Windows program has to have a function that it names, so
    there these are only for programs in C++ with the library of GCC. */
-#ifndef __APPLE__
 #define CLOCK(name)                            \
     REAL(long long, name, (void))              \
     long long __wrap_##name(void) {            \
         Answer answer;                         \
         long long now;                         \
         if (known(&answer)) return answer.first; \
-        now = __real_##name();                 \
+        now = CALL(name)();                 \
         keep(now, 0);                          \
         return now;                            \
     }
@@ -228,7 +245,7 @@ int __wrap_thrd_sleep(const struct timespec *time, struct timespec *left) {
         Answer answer;                         \
         unsigned number;                       \
         if (known(&answer)) return (unsigned)answer.first; \
-        number = __real_##name(device);        \
+        number = CALL(name)(device);        \
         keep(number, 0);                       \
         return number;                         \
     }
@@ -241,5 +258,4 @@ RANDOM(_ZNSt13random_device9_M_getvalEv)
 CLOCK(_ZNSt3__16chrono12system_clock3nowEv)
 CLOCK(_ZNSt3__16chrono12steady_clock3nowEv)
 RANDOM(_ZNSt3__113random_deviceclEv)
-#endif
 #endif

@@ -182,9 +182,6 @@ export class InstalledEngine implements Engine {
       const said = await this.call(
         path,
         [
-          ...(repeats === "header"
-            ? ["-include", join(this.own, "clover_clocks.h")]
-            : []),
           ...compile,
           source,
           ...(await Promise.all(objects)),

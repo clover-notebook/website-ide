@@ -17,7 +17,7 @@ export function copyOwnSources(to: string) {
     "raymath/raymath.h",
   ])
     cpSync(join(libraries, header), join(include, basename(header)));
-  for (const file of ["clover_cells.c", "clover_clocks.c", "clover_clocks.h"])
+  for (const file of ["clover_cells.c", "clover_clocks.c"])
     cpSync(join(import.meta.dirname, file), join(to, file));
   cpSync(join(libraries, "cjson/cJSON.c"), join(to, "cJSON.c"));
   writeFileSync(

@@ -1,7 +1,7 @@
 // Puts together the extensions for other editors, from a finished build of
 // Clover Notebook in dist/. docs/editors.md says how to try and publish them.
 import { cpSync, existsSync, rmSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { build } from "vite";
 import { copyOwnSources } from "../editors/cells/files.ts";
 
@@ -9,16 +9,6 @@ const root = join(import.meta.dirname, "..");
 const page = join(root, "dist");
 if (!existsSync(join(page, "index.html")))
   throw Error("Run npm run build first.");
-
-// Only the website needs these.
-const website =
-  /^(sw\.js|social\.jpg|updates\.json|manifest\.webmanifest)$|\.webp$/;
-function copyPage(to: string) {
-  cpSync(page, to, {
-    recursive: true,
-    filter: (path) => !website.test(basename(path)),
-  });
-}
 
 async function vscode() {
   const from = join(root, "editors/vscode");
@@ -75,9 +65,9 @@ async function vscode() {
 
 // Gradle builds the plugin itself, because it needs parts of CLion.
 function clion() {
-  const to = join(root, "editors/clion/page");
+  const to = join(root, "editors/clion/own");
   rmSync(to, { recursive: true, force: true });
-  copyPage(to);
+  copyOwnSources(to);
 }
 
 await vscode();
