@@ -232,7 +232,8 @@ export function diagnostics(raw: string, code = "") {
 }
 
 const outsideOfMain =
-  /^(function definition is not allowed here|(templates|namespaces) can only be (declared|defined) in|templates cannot be declared inside of a local class)/;
+  // The first of each are the words of Clang, the others those of GCC.
+  /^(function definition is not allowed here|a function-definition is not allowed here|a template declaration cannot appear at block scope|[‘']namespace[’'] definition is not allowed here|(templates|namespaces) can only be (declared|defined) in|templates cannot be declared inside of a local class)/;
 /** Says where in a notebook goes what can't be inside of a function. */
 export const explainCells = (problems: Problem[]) =>
   problems.map((problem) =>
