@@ -109,6 +109,7 @@ export class Kernels {
         .map(([, controller]) => [controller.notebookType, controller]),
     );
     vscode.workspace.notebookDocuments.forEach(this.prefer);
+    await this.choose();
   }
   private preferred = new Map<string, vscode.NotebookController>();
   prefer = (notebook: vscode.NotebookDocument) => {
@@ -119,6 +120,24 @@ export class Kernels {
         vscode.NotebookControllerAffinity.Preferred,
       );
   };
+
+  /** Gives the notebooks on show a compiler, so that Run works at once. VS Code
+   * remembers what the user chose, and tells it when the notebook opens. */
+  choose = async () => {
+    for (const editor of vscode.window.visibleNotebookEditors) {
+      const { notebook } = editor;
+      const uri = notebook.uri.toString();
+      const controller = this.preferred.get(notebook.notebookType);
+      if (!controller || this.chosen.has(uri) || this.asked.has(uri)) continue;
+      this.asked.add(uri);
+      await vscode.commands.executeCommand("notebook.selectKernel", {
+        notebookEditor: editor,
+        id: controller.id,
+        extension: this.context.extension.id,
+      });
+    }
+  };
+  private readonly asked = new Set<string>();
 
   controllerOf(notebook: vscode.NotebookDocument) {
     return (

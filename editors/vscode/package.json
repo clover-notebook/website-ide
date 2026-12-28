@@ -108,7 +108,7 @@
       },
       {
         "command": "clover-notebook.executionMode",
-        "title": "Choose How Cells Run…",
+        "title": "Cell Order…",
         "category": "Clover Notebook",
         "icon": "$(list-ordered)",
         "enablement": "notebookType =~ /^clover-(c|cpp)$/"

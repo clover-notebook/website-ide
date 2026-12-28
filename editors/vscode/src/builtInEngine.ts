@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import * as vscode from "vscode";
 import { fileBytes } from "../../../src/contents";
@@ -12,6 +11,7 @@ import type {
   Event,
   Execute,
 } from "../../../src/runtime/protocol";
+import { site } from "./builtIn/site";
 import type { Built, Engine, Job, Run } from "./engine";
 import { builtInSettings } from "./settings";
 
@@ -40,7 +40,7 @@ export class BuiltInEngine implements Engine {
     if (problem) throw Error(problem);
     const { settings } = job;
     return {
-      base: pathToFileURL(join(this.folder, "toolchain")).href + "/",
+      base: site + "toolchain/",
       notebook: true,
       // The same as on the website, so that #include starts beside the notebook.
       fileName: job.name.replace(

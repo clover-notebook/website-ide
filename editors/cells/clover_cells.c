@@ -90,6 +90,9 @@ void clover_cell(int index) {
         setvbuf(stdout, NULL, _IONBF, 0);
 #else
         setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+        /* Only then does reading show a question that has no line end yet, as
+           it does in a terminal. */
+        setvbuf(stdin, NULL, _IOLBF, BUFSIZ);
 #endif
     }
     start(stdout, "cell");

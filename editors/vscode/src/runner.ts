@@ -145,7 +145,9 @@ export class Runner {
       );
     const first = plan.indices[plan.replay];
     let current = shown.get(first)!;
-    current.start();
+    let order = this.orders.get(key) ?? 0;
+    // Of several cells, none seems to run while they are compiled.
+    if (shown.size === 1) current.start();
     const stopped = () => current.end(false);
     signal.addEventListener("abort", stopped, { once: true });
     let good = false;
@@ -204,6 +206,7 @@ export class Runner {
             if (next !== current) current.end(true);
             current = next;
             current.start();
+            current.order(++order);
           } else if (event.type === "frame")
             this.graphics.show(notebook, event);
           else current.receive(event);
@@ -234,13 +237,7 @@ export class Runner {
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", stopped);
-      if (good) {
-        for (const output of shown.values()) {
-          const order = (this.orders.get(key) ?? 0) + 1;
-          this.orders.set(key, order);
-          output.order(order);
-        }
-      }
+      this.orders.set(key, order);
       current.end(good);
       for (const output of shown.values()) output.end(undefined);
     }
@@ -269,9 +266,9 @@ class CellOutput {
     if (this.started || this.ended) return;
     this.started = true;
     this.execution.start(Date.now());
-    void this.execution.clearOutput();
+    this.changes = this.changes.then(() => this.execution.clearOutput());
   }
-  order(order: number) {
+  order(order: number | undefined) {
     if (!this.ended) this.execution.executionOrder = order;
   }
   /** `good` is undefined for a cell that wasn't reached. */
@@ -280,10 +277,16 @@ class CellOutput {
     // VS Code only ends what has started.
     if (!this.started) this.execution.start();
     this.ended = true;
-    this.execution.end(good, this.started ? Date.now() : undefined);
+    const now = this.started ? Date.now() : undefined;
+    // It ignores what arrives after the end.
+    this.changes = this.changes.then(
+      () => this.execution.end(good, now),
+      () => this.execution.end(good, now),
+    );
   }
 
   private add(output: vscode.NotebookCellOutput) {
+    if (this.ended) return;
     this.changes = this.changes.then(() => this.execution.appendOutput(output));
   }
   /** `typed` is what the user answered. It isn't part of the output. */
@@ -293,7 +296,6 @@ class CellOutput {
     if (this.open?.error === error && !typed) {
       const { output } = this.open;
       const item = error ? stderr(text) : stdout(text);
-      output.items.push(item);
       this.changes = this.changes.then(() =>
         this.execution.appendOutputItems(item, output),
       );
@@ -309,6 +311,7 @@ class CellOutput {
   }
   /** Says something of ours, which the file doesn't keep. */
   note(text: string) {
+    this.start();
     this.open = undefined;
     this.add(textOutput(text + "\n", true, { ...this.metadata, extra: true }));
   }
@@ -367,7 +370,6 @@ async function askForLine(prompt: string, signal: AbortSignal) {
     const line = await vscode.window.showInputBox(
       {
         title: prompt.trim() || "The program waits for input",
-        prompt: "Press Enter to send a line, or Escape to end the input.",
         ignoreFocusOut: true,
       },
       cancel.token,

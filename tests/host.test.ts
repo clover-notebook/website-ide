@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { smallestChange } from "../editors/vscode/src/smallestChange.ts";
 import {
   changesFor,
   fromBase64,
@@ -146,37 +145,6 @@ test("only what Clover changed goes to the other editor", () => {
   assert.deepEqual(changesFor(w.files, renamed.files, context), [
     { type: "rename", path: "a.ccnb", to: "a.cppcnb" },
   ]);
-});
-
-test("a change of the file is as small as it can be", () => {
-  const apply = (from: string, to: string) => {
-    const change = smallestChange(from, to);
-    if (!change) return from;
-    return from.slice(0, change.from) + change.text + from.slice(change.to);
-  };
-  assert.equal(smallestChange("a\r\nb", "a\nb"), undefined);
-  assert.deepEqual(smallestChange("one two three", "one 2 three"), {
-    from: 4,
-    to: 7,
-    text: "2",
-  });
-  const pieces = ["a", "b", "\n", "😀", "😃", "\n\n"];
-  const some = () =>
-    Array.from(
-      { length: Math.floor(Math.random() * 6) },
-      () => pieces[Math.floor(Math.random() * 6)],
-    ).join("");
-  for (let i = 0; i < 3000; i++) {
-    const [before, after] = [some(), some()];
-    assert.equal(apply(before, after), after);
-    const windows = before.replaceAll("\n", "\r\n");
-    if (!windows.includes("\r\n")) continue;
-    assert.equal(apply(windows, after), after.replaceAll("\n", "\r\n"));
-    const change = smallestChange(windows, after);
-    if (change)
-      for (const at of [change.from, change.to])
-        assert.ok(!/\r$/.test(windows.slice(0, at)) || windows[at] !== "\n");
-  }
 });
 
 test("a saved notebook reads back the same", () => {

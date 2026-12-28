@@ -104,6 +104,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(
       kernels,
       workspace.onDidOpenNotebookDocument(kernels.prefer),
+      vscode.window.onDidChangeVisibleNotebookEditors(kernels.choose),
       workspace.onDidChangeConfiguration((change) => {
         if (change.affectsConfiguration("clover-notebook.compilers"))
           void kernels.refresh();

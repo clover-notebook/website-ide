@@ -32,6 +32,7 @@ export type ProgramRun = {
 };
 
 const outputLimit = 512 * 1024;
+const waitingLimit = 8 * 1024 * 1024;
 const crashes: Record<string, string> = {
   SIGSEGV: "The program used memory that isn’t its own (segmentation fault).",
   SIGBUS: "The program used memory that isn’t its own (bus error).",
@@ -67,7 +68,6 @@ export function runProgram(run: ProgramRun): Promise<void> {
   let memory: ArrayBuffer = new ArrayBuffer(0);
   const media = mediaRecorder(() => memory);
   let step = -1,
-    errorStep = -1,
     written = 0,
     failure = "",
     ended = false,
@@ -97,7 +97,8 @@ export function runProgram(run: ProgramRun): Promise<void> {
       media.nextCell();
     }
     function show(text: string, stderr: boolean) {
-      if (failure || !isNew(stderr ? errorStep : step)) return;
+      if (failure || !isNew(step)) return;
+      text = text.replaceAll("\r\n", "\n");
       const room = outputLimit - written;
       written += text.length;
       if (room > 0) send({ type: "output", text: text.slice(0, room), stderr });
@@ -115,7 +116,6 @@ export function runProgram(run: ProgramRun): Promise<void> {
       }
     }
     function receive({ name, values }: Message) {
-      if (name === "cell") return enter(Number(values[0]));
       if (!isNew(step)) return;
       const number = (at: number) => Number(values[at]);
       const series = textValue(values[0]) || "Series";
@@ -173,32 +173,77 @@ export function runProgram(run: ProgramRun): Promise<void> {
           });
       }
     }
-    function listen(stderr: boolean) {
+    // Both streams have a mark for each cell. What one of them brings after a mark
+    // waits until the other one got there too, or an error would show below the
+    // cell that follows it.
+    const streams = [false, true].map((stderr) => ({
+      stderr,
+      items: [] as (string | Message)[],
+      ended: false,
+    }));
+    let waiting = 0;
+    const isMark = (item?: string | Message) =>
+      typeof item === "object" && item.name === "cell";
+    function drain() {
+      for (;;) {
+        for (const { stderr, items } of streams)
+          while (items.length && !isMark(items[0])) {
+            const item = items.shift()!;
+            if (typeof item === "string") {
+              waiting -= item.length;
+              show(item, stderr);
+            } else receive(item);
+          }
+        // A program can close one of them, or send it elsewhere.
+        const ready = streams.every(
+          ({ items, ended }) => items.length || ended || waiting > waitingLimit,
+        );
+        const marks = streams.filter(({ items }) => items.length);
+        if (!ready || !marks.length) return;
+        const next = Math.min(
+          ...marks.map(({ items }) => Number((items[0] as Message).values[0])),
+        );
+        for (const { items } of marks)
+          if (Number((items[0] as Message).values[0]) === next) items.shift();
+        enter(next);
+      }
+    }
+    function listen(stream: (typeof streams)[number]) {
+      const { stderr, items } = stream;
       const decoder = new StringDecoder("utf8");
       const reader = messageReader(
         token,
-        (text) => show(text.replaceAll("\r\n", "\n"), stderr),
+        (text) => {
+          waiting += text.length;
+          items.push(text);
+        },
+        // Errors only have marks.
         (message) => {
-          if (!stderr) return receive(message);
-          errorStep = Number(message.values[0]);
+          if (!stderr || message.name === "cell") items.push(message);
         },
       );
-      const stream = stderr ? child.stderr : child.stdout;
-      stream.on("data", (chunk: Buffer) => {
-        lastSign = Date.now();
+      const handle = (read: () => void) => {
         if (failure) return;
         try {
-          reader.read(decoder.write(chunk));
+          read();
+          drain();
         } catch (error) {
           fail(error instanceof Error ? error.message : String(error));
         }
+      };
+      const source = stderr ? child.stderr : child.stdout;
+      source.on("data", (chunk: Buffer) => {
+        lastSign = Date.now();
+        handle(() => reader.read(decoder.write(chunk)));
       });
-      stream.on("end", () => {
-        if (!failure) reader.end();
-      });
+      source.on("end", () =>
+        handle(() => {
+          reader.end();
+          stream.ended = true;
+        }),
+      );
     }
-    listen(false);
-    listen(true);
+    streams.forEach(listen);
 
     // Lines that it got earlier come first, so that it reads the same again.
     // A program can end without reading them.

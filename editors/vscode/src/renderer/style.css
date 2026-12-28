@@ -59,3 +59,11 @@
 .clover-sound figcaption {
   margin-bottom: 4px;
 }
+.clover-sound audio {
+  color-scheme: light;
+  max-width: 100%;
+}
+.vscode-dark .clover-sound audio,
+.vscode-high-contrast:not(.vscode-high-contrast-light) .clover-sound audio {
+  color-scheme: dark;
+}
