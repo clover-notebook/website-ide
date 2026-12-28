@@ -22,6 +22,22 @@
     <fileType name="Clover Notebook" implementationClass="net.clovernotebook.ide.NotebookFileType"
               fieldName="INSTANCE" language="JSON" extensions="ccnb;cppcnb"/>
     <fileEditorProvider implementation="net.clovernotebook.ide.NotebookEditorProvider"/>
+    <fileType name="Clover Notebook Cell" implementationClass="net.clovernotebook.ide.CellLanguage$Type"
+              fieldName="INSTANCE" language="CloverNotebookCell"/>
+    <lang.parserDefinition language="CloverNotebookCell"
+                           implementationClass="net.clovernotebook.ide.CellLanguage$Parser"/>
+    <lang.syntaxHighlighterFactory language="CloverNotebookCell"
+                                   implementationClass="net.clovernotebook.ide.CellLanguage$Colors"/>
+    <lang.commenter language="CloverNotebookCell"
+                    implementationClass="net.clovernotebook.ide.CellLanguage$Comments"/>
+    <enterHandlerDelegate order="first" implementation="net.clovernotebook.ide.CellTyped$Enter"/>
+    <completion.contributor language="CloverNotebookCell"
+                            implementationClass="net.clovernotebook.ide.CellCompletion"/>
+    <codeInsight.parameterInfo language="CloverNotebookCell"
+                               implementationClass="net.clovernotebook.ide.CellParameters"/>
+    <platform.backend.documentation.targetProvider order="first"
+                               implementation="net.clovernotebook.ide.CellHover"/>
+    <typedHandler order="first" implementation="net.clovernotebook.ide.CellTyped"/>
     <projectConfigurable parentId="build" id="net.clover-notebook.settings" nonDefaultProject="true"
                          displayName="C/C++ Notebooks"
                          instance="net.clovernotebook.ide.NotebookSettingsPage"/>

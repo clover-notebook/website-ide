@@ -29,6 +29,10 @@ record Plan(List<Step> steps, List<Integer> indices, int replay, String source) 
   private static final int MOST_STEPS = 512;
   private static final Pattern INCLUDE = Pattern.compile("^\\s*#\\s*include\\s*[<\"]");
 
+  static boolean isInclude(String line) {
+    return INCLUDE.matcher(line).find();
+  }
+
   /** `selected` is -1 for all cells. */
   static Plan of(
       List<Cell> cells,

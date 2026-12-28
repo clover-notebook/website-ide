@@ -70,7 +70,7 @@ final class CellView extends JPanel implements Disposable, UiDataProvider {
   private final JPanel below = new JPanel();
   private final JBHtmlPane text;
   private final List<RangeHighlighter> marks = new ArrayList<>();
-  private Kind kind;
+  private volatile Kind kind;
   // The code that made the output. After a change, the output is an old one.
   private String ran;
 
@@ -79,9 +79,11 @@ final class CellView extends JPanel implements Disposable, UiDataProvider {
     this.notebook = notebook;
     id = cell.id();
     kind = cell.kind();
-    var extension = kind == Kind.MARKDOWN ? "md" : notebook.cpp() ? "cpp" : "c";
-    var type = FileTypeManager.getInstance().getFileTypeByExtension(extension);
-    var file = new LightVirtualFile("cell." + extension, type, cell.source());
+    var type =
+        kind == Kind.MARKDOWN
+            ? FileTypeManager.getInstance().getFileTypeByExtension("md")
+            : CellLanguage.Type.INSTANCE;
+    var file = new LightVirtualFile("cell", type, cell.source());
     document = FileDocumentManager.getInstance().getDocument(file);
     document.putUserData(KEY, this);
     editor =
@@ -197,6 +199,11 @@ final class CellView extends JPanel implements Disposable, UiDataProvider {
 
   Cell cell() {
     return new Cell(id, kind, source(), saved());
+  }
+
+  /** The same without the output, which can be large. */
+  Cell code() {
+    return new Cell(id, kind, document.getImmutableCharSequence().toString(), null);
   }
 
   private com.google.gson.JsonObject saved() {

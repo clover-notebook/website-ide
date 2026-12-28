@@ -1,8 +1,7 @@
 package net.clovernotebook.ide;
 
 import com.intellij.execution.ExecutionException;
-import com.intellij.ide.plugins.PluginManagerCore;
-import com.intellij.openapi.extensions.PluginId;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
@@ -66,8 +65,8 @@ final class Builder {
   }
 
   static Path own() {
-    var plugin = PluginManagerCore.getPlugin(PluginId.getId("net.clover-notebook"));
-    return plugin.getPluginPath().resolve("own");
+    // Beside the folder lib, which has the code of the plugin.
+    return PathManager.getJarForClass(Builder.class).getParent().resolveSibling("own");
   }
 
   private static synchronized Path shared() throws IOException {
@@ -112,6 +111,20 @@ final class Builder {
 
   Path root() {
     return root;
+  }
+
+  /** What the compiler says about a program, without building it. */
+  String check(String source, ProgressIndicator indicator) throws ExecutionException, IOException {
+    var folder = Files.createTempDirectory(shared(), "check");
+    try {
+      var file = folder.resolve(cpp ? "notebook.cpp" : "notebook.c");
+      Files.writeString(file, source);
+      var arguments = new ArrayList<>(compilerArguments());
+      arguments.addAll(List.of("-fsyntax-only", file.toString()));
+      return compiler.call(arguments, folder, indicator).text();
+    } finally {
+      FileUtil.delete(folder.toFile());
+    }
   }
 
   Built build(String source, ProgressIndicator indicator)

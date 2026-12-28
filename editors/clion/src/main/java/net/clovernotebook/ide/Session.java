@@ -21,7 +21,7 @@ import java.util.stream.IntStream;
 /** Runs cells one after the other. What ran well stays for the next cell. */
 final class Session implements Disposable {
   private final NotebookEditor notebook;
-  private List<Plan.Step> steps = List.of();
+  private volatile List<Plan.Step> steps = List.of();
   private Told told = Told.NOTHING;
   private String toolchain;
   private int order;
@@ -114,8 +114,7 @@ final class Session implements Disposable {
     var indicator = new EmptyProgressIndicator(ModalityState.any());
     building = indicator;
     var before = told;
-    var folder = notebook.getFile().getParent();
-    var beside = Path.of(folder == null ? project.getBasePath() : folder.getPath());
+    var beside = notebook.folder();
     ApplicationManager.getApplication()
         .executeOnPooledThread(() -> work(plan, before, beside, cpp, livesOn, indicator));
     ActivityTracker.getInstance().inc();

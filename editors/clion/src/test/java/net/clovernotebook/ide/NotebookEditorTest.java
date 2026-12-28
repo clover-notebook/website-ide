@@ -1,11 +1,20 @@
 package net.clovernotebook.ide;
 
 import com.intellij.codeInsight.CodeInsightSettings;
+import com.intellij.codeInsight.completion.CodeCompletionHandlerBase;
+import com.intellij.codeInsight.completion.CompletionType;
+import com.intellij.codeInsight.editorActions.CompletionAutoPopupHandler;
+import com.intellij.codeInsight.hint.ParameterInfoControllerBase;
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.codeInsight.lookup.LookupManager;
+import com.intellij.codeInsight.lookup.impl.LookupImpl;
 import com.intellij.ide.impl.HeadlessDataManager;
 import com.intellij.openapi.actionSystem.impl.ActionButton;
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.ide.trustedProjects.TrustedProjects;
+import com.intellij.openapi.application.impl.ApplicationImpl;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
@@ -14,8 +23,11 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiDocumentManager;
+import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.TestModeFlags;
 import com.intellij.util.system.OS;
 import com.intellij.util.ui.UIUtil;
 import com.jetbrains.cidr.cpp.toolchains.CPPToolSet;
@@ -34,7 +46,7 @@ import net.clovernotebook.ide.Notebook.Kind;
 
 /** Opens notebooks in a real window, and runs them with the compilers of this computer. */
 public class NotebookEditorTest extends HeavyPlatformTestCase {
-  private static final int PATIENCE = 20_000;
+  private static final int PATIENCE = 60_000;
   // A folder for pictures of the windows, to look at.
   private static final String PICTURES = System.getProperty("clover.pictures");
 
@@ -200,6 +212,96 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
     Thread.sleep(1500);
     onEdt(() -> editor.session().stop());
     until("it stopped", () -> !editor.session().isRunning());
+  }
+
+  public void testHelpsWhileTyping() throws Exception {
+    TestModeFlags.set(
+        CompletionAutoPopupHandler.ourTestingAutopopup, true, getTestRootDisposable());
+    open(
+        "typing.cppcnb",
+        "code:#include <string>\nstd::string word = \"hello\";",
+        "declarations:/// Twice as much.\nint twice(int number, bool really) { return number * 2; }",
+        "code:");
+    var cell = editor.cells().get(2);
+    onEdt(() -> editor.go(cell));
+    // The IDE shows no popups in tests, and closes suggestions that don't show.
+    var testing = ApplicationImpl.class.getDeclaredField("myTestModeFlag");
+    testing.setAccessible(true);
+    TrustedProjects.setProjectTrusted(getProject(), true);
+    testing.set(ApplicationManager.getApplication(), false);
+    try {
+      helpsWhileTyping(cell);
+    } finally {
+      testing.set(ApplicationManager.getApplication(), true);
+    }
+  }
+
+  private void helpsWhileTyping(CellView cell) throws Exception {
+    type(cell, "word.siz");
+    until("it suggests a member", () -> suggestions(cell).contains("size"));
+    picture("suggestions");
+    onEdt(() -> LookupManager.hideActiveLookup(getProject()));
+
+    replace(cell, "std::vecto");
+    // clangd reads the headers of the C++ library in the background first.
+    until(
+        "it suggests a type",
+        () -> {
+          if (suggestions(cell).isEmpty())
+            CodeCompletionHandlerBase.createHandler(CompletionType.BASIC)
+                .invokeCompletion(getProject(), cell.editor);
+          return suggestions(cell).contains("vector");
+        });
+    onEdt(
+        () -> {
+          var lookup = (LookupImpl) LookupManager.getActiveLookup(cell.editor);
+          lookup.setCurrentItem(
+              lookup.getItems().stream()
+                  .filter(item -> item.getLookupString().equals("vector"))
+                  .findFirst()
+                  .orElseThrow());
+          lookup.finishLookup('\n');
+        });
+    assertEquals("#include <vector>\nstd::vector", onEdt(cell::source));
+
+    replace(cell, "int a = twice");
+    type(cell, "(");
+    until("the parameters show", () -> ParameterInfoControllerBase.existsForEditor(cell.editor));
+    picture("parameters");
+    replace(cell, "int a = missing;");
+    until(
+        "the mistake shows",
+        () -> cell.editor.getMarkupModel().getAllHighlighters().length > 0);
+  }
+
+  public void testSaysWhatANameIs() throws Exception {
+    open("hover.ccnb", "declarations:/// Twice as much.\nint twice(int n) { return n * 2; }", "code:int a = twice(2);");
+    var cell = editor.cells().get(1);
+    var said = Typing.ask("textDocument/hover", cell.document, cell.source(), 10);
+    assertTrue(String.valueOf(said), String.valueOf(said).contains("Twice as much."));
+  }
+
+  private void type(CellView cell, String text) throws Exception {
+    for (var c : text.toCharArray())
+      onEdt(() -> EditorTestUtil.performTypingAction(cell.editor, c));
+  }
+
+  private void replace(CellView cell, String text) throws Exception {
+    onEdt(
+        () ->
+            WriteCommandAction.runWriteCommandAction(
+                getProject(),
+                () -> {
+                  cell.document.setText(text);
+                  cell.editor.getCaretModel().moveToOffset(text.length());
+                  PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
+                }));
+  }
+
+  private static List<String> suggestions(CellView cell) {
+    return LookupManager.getActiveLookup(cell.editor) instanceof LookupImpl lookup
+        ? lookup.getItems().stream().map(LookupElement::getLookupString).toList()
+        : List.of();
   }
 
   public void testEditingSavingAndUndoing() throws Exception {
