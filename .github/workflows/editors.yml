@@ -31,6 +31,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - name: Look
+        if: runner.os == 'macOS'
+        run: |
+          cd editors/cells
+          printf '#include <time.h>\n#include <stdio.h>\nint clover_step;\nint main(void){printf("%%ld\\n",(long)time(NULL));return 0;}' > /tmp/a.c
+          for c in clang gcc-14; do
+            $c -c clover_clocks.c -o /tmp/k.o; $c -include clover_clocks.h -c /tmp/a.c -o /tmp/a.o
+            nm /tmp/a.o; nm /tmp/k.o; $c /tmp/a.o /tmp/k.o -o /tmp/a || true
+            CLOVER_NEW_TIMES=/tmp/t /tmp/a && xxd /tmp/t
+          done
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -38,4 +48,4 @@ jobs:
       - run: npm ci
       # The headers that notebooks can include.
       - run: node -e 'import("./scripts/libraries.mjs").then((it) => it.prepareSources())'
-      - run: node --experimental-strip-types --test tests/installed-compilers.test.ts
+      - run: node --experimental-strip-types --test --test-timeout=60000 tests/installed-compilers.test.ts
