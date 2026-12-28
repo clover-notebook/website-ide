@@ -41,6 +41,7 @@ import {
   debugLink,
 } from "./debugger/debugBuild.ts";
 import type { LibraryBuild } from "../userLibraries/use.ts";
+import { supportAllNames } from "./fileNames.ts";
 import { supportParentPaths } from "./parentPaths.ts";
 import {
   headersFile,
@@ -412,6 +413,7 @@ async function load(base: string) {
     },
   });
   await runtime.ready;
+  supportAllNames(runtime);
   supportParentPaths(runtime.memfs);
   await runtime.getModule(runtime.assetUrls.lld);
   return runtime;
