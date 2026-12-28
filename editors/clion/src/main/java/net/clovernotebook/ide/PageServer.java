@@ -1,10 +1,9 @@
 package net.clovernotebook.ide;
 
-import com.intellij.ide.plugins.PluginManager;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.extensions.PluginId;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -70,9 +69,9 @@ public final class PageServer implements Disposable {
   private final String host;
 
   public PageServer() throws IOException {
-    var id = PluginId.getId("net.clover-notebook");
-    var plugin = PluginManager.getInstance().findEnabledPlugin(id);
-    folder = plugin.getPluginPath().resolve("page");
+    var page = PluginPathManager.getPluginResource(getClass(), "page");
+    if (page == null) throw new IOException("The plugin is incomplete. Install it again.");
+    folder = page.toPath();
     server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
     host = "127.0.0.1:" + server.getAddress().getPort();
     server.setExecutor(AppExecutorUtil.getAppExecutorService());
