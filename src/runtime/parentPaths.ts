@@ -4,6 +4,8 @@ type HostMemory = {
   u8: Uint8Array;
   check: () => void;
   readStr: (at: number, length: number) => string;
+  // As UTF-8
+  readStrR: (at: number, length: number) => string;
 };
 type PathCall = (
   dir: number,
@@ -34,7 +36,7 @@ export function supportParentPaths(files: CompilerFiles) {
     get: () => memory,
     set(next: HostMemory) {
       memory = next;
-      const read = next.readStr.bind(next);
+      const read = next.readStrR.bind(next);
       next.readStr = (at, length) => resolved(read(at, length));
     },
   });
