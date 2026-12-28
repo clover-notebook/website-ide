@@ -10,6 +10,9 @@ using System.Text;
 public static class ActiveWindow {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
+  // WM_CLOSE, as a click on the X
+  public static void Close() { PostMessage(GetForegroundWindow(), 0x10, IntPtr.Zero, IntPtr.Zero); }
   public static string Title() {
     var text = new StringBuilder(300);
     GetWindowText(GetForegroundWindow(), text, 300);
@@ -33,14 +36,15 @@ $codeblocks = Start-Process "$Program\codeblocks.exe" -PassThru -ArgumentList `
 $ok = $false
 try {
   $shell = New-Object -ComObject WScript.Shell
-  # The first start asks about compilers and kinds of files.
+  # The first start asks about compilers and kinds of files. Enter doesn't answer
+  # the first question, and keys with Alt would open a menu afterwards.
   foreach ($second in 1..90) {
     Start-Sleep 1
     $shell.AppActivate($codeblocks.Id) | Out-Null
     $title = [ActiveWindow]::Title()
     Write-Host "$second $title"
     if ($title -like "try.ccnb*") { break }
-    if ($title -and $title -notlike "*Code::Blocks 25*") { [System.Windows.Forms.SendKeys]::SendWait("{ENTER}") }
+    if ($title -in "Compilers auto-detection", "File associations") { [ActiveWindow]::Close() }
   }
   Start-Sleep 3
   [System.Windows.Forms.SendKeys]::SendWait("{F9}")
