@@ -1,0 +1,41 @@
+name: Installed compilers
+# Runs notebooks with the compilers of each system, as the extensions for other
+# editors do. The checks of the website already do it on Linux.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - editors/cells/**
+      - editors/vscode/**
+      - src/notebook.ts
+      - tests/installed-compilers.test.ts
+      - .github/workflows/editors.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installed-compilers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cells:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The headers that notebooks can include.
+      - run: node scripts/libraries.mjs
+      - run: node --experimental-strip-types --test tests/installed-compilers.test.ts

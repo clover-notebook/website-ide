@@ -1,8 +1,9 @@
 // Puts together the extensions for other editors, from a finished build of
 // Clover Notebook in dist/. docs/editors.md says how to try and publish them.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { build } from "vite";
+import { copyOwnSources } from "../editors/cells/files.ts";
 
 const root = join(import.meta.dirname, "..");
 const page = join(root, "dist");
@@ -70,32 +71,6 @@ async function vscode() {
     cpSync(join(from, file), join(to, file));
   cpSync(join(root, "LICENSE"), join(to, "LICENSE"));
   cpSync(join(root, "public/icons/app-512.png"), join(to, "icon.png"));
-}
-
-/** What a compiler of the user's computer needs of ours. */
-function copyOwnSources(to: string) {
-  const libraries = join(root, "libraries");
-  const include = join(to, "include");
-  mkdirSync(include, { recursive: true });
-  for (const header of [
-    "clover/plot/plot.h",
-    "clover/picture/picture.h",
-    "clover/sound/sound.h",
-    "clover/stats/stats.h",
-    "stb/stb_ds.h",
-    "cjson/cJSON.h",
-    "raymath/raymath.h",
-  ])
-    cpSync(join(libraries, header), join(include, basename(header)));
-  cpSync(
-    join(root, "editors/cells/clover_cells.c"),
-    join(to, "clover_cells.c"),
-  );
-  cpSync(join(libraries, "cjson/cJSON.c"), join(to, "cJSON.c"));
-  writeFileSync(
-    join(to, "stb_ds.c"),
-    '#define STB_DS_IMPLEMENTATION\n#include "stb_ds.h"\n',
-  );
 }
 
 // Gradle builds the plugin itself, because it needs parts of CLion.

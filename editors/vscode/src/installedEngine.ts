@@ -4,17 +4,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { projectOptions } from "../../../src/project/projectOptions";
-import { diagnostics } from "../../../src/notebook";
+import { projectOptions } from "../../../src/project/projectOptions.ts";
+import { diagnostics } from "../../../src/notebook.ts";
 import {
+  clockArguments,
+  clocksFor,
   compileArguments,
   linkArguments,
   readsInput,
   type BuildOptions,
-} from "../../cells/arguments";
-import { withCompilerInPath, type Compiler } from "../../cells/find";
-import { runProgram } from "../../cells/program";
-import type { Built, Engine, Job } from "./engine";
+} from "../../cells/arguments.ts";
+import { withCompilerInPath, type Compiler } from "../../cells/find.ts";
+import { runProgram } from "../../cells/program.ts";
+import type { Built, Engine, Job } from "./engine.ts";
 
 const windows = process.platform === "win32";
 type Said = { failed: boolean; text: string };
@@ -23,12 +25,14 @@ type Said = { failed: boolean; text: string };
 export class InstalledEngine implements Engine {
   private readonly folder = mkdtempSync(join(tmpdir(), "clover-notebook-"));
   private builds = 0;
+  readonly compiler: Compiler;
+  // The folder with the headers and sources of ours.
+  private readonly own: string;
 
-  constructor(
-    readonly compiler: Compiler,
-    // The folder with the headers and sources of ours.
-    private readonly own: string,
-  ) {}
+  constructor(compiler: Compiler, own: string) {
+    this.compiler = compiler;
+    this.own = own;
+  }
 
   private async options(job: Job): Promise<BuildOptions> {
     const root = job.project.root.fsPath;
@@ -124,6 +128,16 @@ export class InstalledEngine implements Engine {
     return ready;
   }
 
+  private target?: Promise<string>;
+  private async clocks(job: Job) {
+    this.target ??= this.call(
+      this.compilerFor(job),
+      ["-dumpmachine"],
+      new AbortController().signal,
+    ).then(({ text }) => text);
+    return clocksFor(await this.target);
+  }
+
   async build(job: Job, signal: AbortSignal): Promise<Built> {
     const path = this.compilerFor(job);
     const { options, compile } = await this.arguments(job);
@@ -136,16 +150,27 @@ export class InstalledEngine implements Engine {
     await writeFile(source, job.code);
     const includes = (header: string) =>
       new RegExp(`#\\s*include\\s*[<"]${header}[>"]`).test(job.code);
-    const attempt = async (everything: boolean) => {
+    const clocks = await this.clocks(job);
+    const libstdcxx = job.language === "c++" && this.compiler.kind === "gcc";
+    const attempt = async (everything: boolean, repeats = clocks) => {
       const program = join(
         folder,
-        (everything ? "again" : "notebook") + (windows ? ".exe" : ""),
+        `notebook-${everything}-${repeats}` + (windows ? ".exe" : ""),
       );
       const shows = ["plot", "picture", "sound"]
         .filter((name) => everything || includes(name + "\\.h"))
         .map((name) => "-DCLOVER_" + name.toUpperCase());
       const objects = [
         this.object("clover_cells.c", shows, job),
+        ...(repeats === "none"
+          ? []
+          : [
+              this.object(
+                "clover_clocks.c",
+                libstdcxx ? ["-DCLOVER_LIBSTDCXX"] : [],
+                job,
+              ),
+            ]),
         ...(includes("cJSON\\.h") && !(await this.has(job, "cJSON.c"))
           ? [this.object("cJSON.c", [], job)]
           : []),
@@ -157,10 +182,14 @@ export class InstalledEngine implements Engine {
       const said = await this.call(
         path,
         [
+          ...(repeats === "header"
+            ? ["-include", join(this.own, "clover_clocks.h")]
+            : []),
           ...compile,
           source,
           ...(await Promise.all(objects)),
           ...["-o", program],
+          ...(repeats === "linker" ? clockArguments(windows, libstdcxx) : []),
           ...linkArguments(options, process.platform),
         ],
         signal,
@@ -176,6 +205,9 @@ export class InstalledEngine implements Engine {
       )
     )
       result = await attempt(true);
+    // The user can have chosen a linker or a library that this doesn't fit.
+    if (result.failed && /__(real|wrap)_|--wrap/.test(result.text))
+      result = await attempt(true, "none");
     const { text, problems } = diagnostics(result.text, job.code);
     // The folder of the build says nothing to anyone.
     const shown = text.replaceAll(folder + (windows ? "\\" : "/"), "");
@@ -197,6 +229,7 @@ export class InstalledEngine implements Engine {
           await runProgram({
             ...run,
             previous,
+            folder,
             path: result.program,
             args: settings.programArgs,
             cwd,

@@ -2,7 +2,8 @@
 // events as the built-in compiler. README.md beside this has the rules.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { chartLimits } from "../../src/charts.ts";
 import { chartRecorder } from "../../src/runtime/chartRecorder.ts";
@@ -22,6 +23,8 @@ export type ProgramRun = {
   env: Record<string, string | undefined>;
   count: number;
   previous: Trace[];
+  // An empty folder, for the times that the program was told.
+  folder: string;
   ordered: boolean;
   livesOn: boolean;
   // Whether the new code reads input. Only then it makes sense to ask for some.
@@ -61,7 +64,7 @@ async function waitsForInput(pid: number) {
   }
 }
 
-export function runProgram(run: ProgramRun): Promise<void> {
+export async function runProgram(run: ProgramRun): Promise<void> {
   const { send, previous, count } = run;
   const token = randomBytes(9).toString("hex");
   const charts = chartRecorder();
@@ -76,10 +79,23 @@ export function runProgram(run: ProgramRun): Promise<void> {
   const isNew = (index: number) =>
     index >= previous.length && (index < count || !run.livesOn);
 
-  return new Promise((resolve) => {
+  const times = join(run.folder, "times");
+  const newTimes = join(run.folder, "new-times");
+  const known = previous
+    .flat()
+    .flatMap((event) => (event.type === "clock" ? [event.bytes] : []));
+  await writeFile(times, Buffer.concat(known));
+
+  await new Promise<void>((resolve) => {
     const child = spawn(run.path, run.args, {
       cwd: run.cwd,
-      env: { ...run.env, CLOVER_CELLS: token },
+      env: {
+        ...run.env,
+        CLOVER_CELLS: token,
+        CLOVER_EARLIER: String(previous.length),
+        CLOVER_TIMES: times,
+        CLOVER_NEW_TIMES: newTimes,
+      },
       windowsHide: true,
     });
     const stop = () => child.kill("SIGKILL");
@@ -283,10 +299,10 @@ export function runProgram(run: ProgramRun): Promise<void> {
 
     child.on("error", (error) => {
       failure ||= `The program could not start: ${error.message}`;
-      finish(null, null);
+      void finish(null, null);
     });
-    child.on("close", finish);
-    function finish(code: number | null, signal: NodeJS.Signals | null) {
+    child.on("close", (code, signal) => void finish(code, signal));
+    async function finish(code: number | null, signal: NodeJS.Signals | null) {
       if (ended) return;
       ended = true;
       clearInterval(watch);
@@ -299,7 +315,9 @@ export function runProgram(run: ProgramRun): Promise<void> {
         windowsCrashes[(code ?? 0) >>> 0];
       if (failure || crash)
         send({ type: "failed", message: failure || crash || "" });
-      else
+      else {
+        const bytes = await readFile(newTimes).catch(() => undefined);
+        if (bytes?.length) traces.at(-1)?.push({ type: "clock", bytes });
         send({
           type: "exit",
           code: code ?? 0,
@@ -307,6 +325,7 @@ export function runProgram(run: ProgramRun): Promise<void> {
           // Only a program that came to its end can go on with another cell.
           traces: step === count && !run.ordered ? traces : undefined,
         });
+      }
       resolve();
     }
   });

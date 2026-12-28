@@ -73,3 +73,28 @@ const reading =
   /\b(scanf|vscanf|fscanf|getchar|getc|fgetc|gets|fgets|getline|getdelim|fread|read|cin|wcin|stdin|scanf_s|gets_s|_getch|getch)\b/;
 /** Whether code seems to read what the user types. */
 export const readsInput = (code: string) => reading.test(code);
+
+/** How a notebook can get the same time again, as clover_clocks.c explains. */
+export type Clocks = "linker" | "header" | "none";
+export const clocksFor = (target: string): Clocks =>
+  /apple|darwin/.test(target)
+    ? "header"
+    : /msvc/.test(target)
+      ? "none"
+      : "linker";
+
+const unixNames =
+  "time clock clock_gettime timespec_get gettimeofday nanosleep usleep sleep clock_nanosleep thrd_sleep";
+const windowsNames = "time _time64 clock";
+const gccNames =
+  "_ZNSt6chrono3_V212system_clock3nowEv _ZNSt6chrono3_V212steady_clock3nowEv _ZNSt13random_device9_M_getvalEv";
+const llvmNames =
+  "_ZNSt3__16chrono12system_clock3nowEv _ZNSt3__16chrono12steady_clock3nowEv _ZNSt3__113random_deviceclEv";
+
+/** For the linker, so that our functions take the place of these. */
+export function clockArguments(windows: boolean, libstdcxx: boolean) {
+  const names = windows
+    ? windowsNames + (libstdcxx ? " " + gccNames : "")
+    : `${unixNames} ${gccNames} ${llvmNames}`;
+  return names.split(" ").map((name) => "-Wl,--wrap=" + name);
+}

@@ -80,8 +80,12 @@ static void bytes(const void *data, size_t size) {
 }
 #endif
 
+/* The cell that runs now. clover_clocks.c asks for it. */
+int clover_step = -1;
+
 void clover_cell(int index) {
     static int ready = 0;
+    clover_step = index;
     if (!ready) {
         ready = 1;
         /* A prompt without a line break has to show before the program reads.
