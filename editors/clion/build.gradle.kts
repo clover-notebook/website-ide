@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
@@ -60,6 +61,8 @@ tasks.withType<PrepareSandboxTask>().configureEach {
 // The tests show notebooks in a real window, so they need a screen.
 tasks.test {
     systemProperty("java.awt.headless", "false")
+    // GitHub only shows what is in the log.
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
     // Keeps pictures of the window in a folder: -Ppictures=/tmp/pictures
     providers.gradleProperty("pictures").orNull?.let {
         systemProperty("clover.pictures", it)
