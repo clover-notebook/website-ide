@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 // listHash is the SHA-256 of libraries.json, which lists the checksum of every
 // other file.
@@ -53,10 +54,14 @@ async function prepareFile({ name, commit, folder }, path, hash) {
   }
   let bytes;
   try {
-    // A second try covers a short network problem.
-    bytes = await fetchFile(address, hash).catch(() =>
-      fetchFile(address, hash),
-    );
+    // More tries cover a short network problem. GitHub also turns away some of
+    // many downloads at once, for a moment.
+    for (const pause of [0.5, 2, 6]) {
+      bytes = await fetchFile(address, hash).catch(() => undefined);
+      if (bytes) break;
+      await setTimeout(pause * 1000);
+    }
+    bytes ??= await fetchFile(address, hash);
   } catch (cause) {
     throw Error(
       `Could not download ${address}. Check your connection and try again. ${cause.message}`,

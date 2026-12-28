@@ -21,7 +21,6 @@ import { easeWidth, motionAllowed, motionTime } from "./motion";
 import { interfaceScale, rem } from "./scale";
 import type { Scheme } from "../themes";
 import type { Side } from "./Sidebar";
-import { host } from "../host/host";
 import { msg, t } from "../i18n/translate";
 
 const panels: [Side, LucideIcon][] = [
@@ -35,17 +34,6 @@ const panels: [Side, LucideIcon][] = [
   [msg("Variables"), Eye],
   [msg("Debugger"), Bug],
 ];
-
-// Another editor has the rest in its own window.
-const notebookPanels: Side[] = [
-  "Libraries",
-  "History",
-  "TODO Explorer",
-  "Variables",
-];
-const shownPanels = host
-  ? panels.filter(([name]) => notebookPanels.includes(name))
-  : panels;
 
 const captions: Record<Side, string> = {
   Explorer: msg("Files"),
@@ -208,7 +196,7 @@ export function NavigationRail(p: Props) {
         data-dragging={drag ? "" : undefined}
       >
         <div className="rail-items" id="rail-items">
-          {shownPanels.map(([name, Icon]) =>
+          {panels.map(([name, Icon]) =>
             item(
               t(name),
               <Icon />,

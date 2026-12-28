@@ -1,44 +1,40 @@
-# Clover Notebook in other editors
+# Notebooks in other editors
 
-The notebooks of Clover Notebook (`.ccnb` and `.cppcnb`) can also open inside other editors. Both the notebook and its compiler are the ones of the website, not a second version of them, so they behave the same and every improvement reaches all of them.
+The notebooks of Clover Notebook (`.ccnb` and `.cppcnb`) also open in other editors. There they are a part of that editor: its own cells, buttons, colors, settings and compilers, with nothing of our interface. What is the same everywhere is how cells run, what they show, and the file.
 
-| Editor  | Where                                  |
-| ------- | -------------------------------------- |
-| VS Code | [`editors/vscode/`](../editors/vscode) |
+| Editor                | Where                                  | Compilers                                  |
+| --------------------- | -------------------------------------- | ------------------------------------------ |
+| VS Code and relatives | [`editors/vscode/`](../editors/vscode) | GCC and Clang, or the one of the website   |
+| CLion                 | [`editors/clion/`](../editors/clion)   | GCC and Clang from the toolchains of CLion |
 
-## How it works
+[`editors/cells/`](../editors/cells) has what every one of them needs to run cells with an installed compiler. Its [README](../editors/cells/README.md) describes the messages between a program and the editor. Start there for a new editor.
 
-The extension shows the built website in a panel, at `index.html?host=<editor>`. With `?host`, `src/host/` connects the page to the editor around it:
+Two rules:
 
-- **The editor owns the files.** It gives the page the text of the notebook and the project's other files. The page sends the whole notebook back after each change, and the editor saves it, undoes changes and shows differences like for any other file. The page itself stores nothing in the browser.
-- **The page shows only the notebook.** What the editor already has is hidden: tabs, the Explorer, workspaces, GitHub and the menu items for them. In `menus.tsx`, `alone: true` marks an item that only the website has.
-- **Shortcuts that the page doesn't use go to the editor**, such as Ctrl+Shift+F. Ctrl+P and other keys that open something of the editor always do.
-
-Without `?host`, nothing of this runs. It also has no effect on the published website, where a stranger’s page could otherwise pose as an editor.
-
-### Messages
-
-`src/host/protocol.ts` lists all messages. They are plain JSON. The page is in a frame, and exchanges `{ clover: message }` with the page around it through `postMessage`.
-
-1. The page sends `ready`, and the editor answers with `open`: the notebook, the other files, light or dark, and the settings and libraries that the page sent earlier.
-2. The page sends `edit` with the full text after each change, `write` for a file that a program made and the user keeps, and `rename` when a notebook changes between C and C++.
-3. The editor sends `text` when the notebook changed outside of the page, such as by Undo or Git, and `files` when other files changed.
-4. Before the editor saves by itself, it sends `flush`. The answer `flushed` has the text if there is one that wasn't sent yet. When the user presses Ctrl+S in the page, `edit` always comes before `save`.
-
-An extension that people installed has its own copy of the page, so the two always fit together. Still, only add to the messages, because every extension has to follow.
+- **Nothing runs because a file was opened.** In a folder or project that the user doesn't trust, nothing runs at all, also no compiler for suggestions.
+- **No advertising.** The name of the extension is enough.
 
 ## VS Code
 
-| File                | Responsibility                                                             |
-| ------------------- | -------------------------------------------------------------------------- |
-| `extension.ts`      | Starts everything, and has the commands                                    |
-| `notebookEditor.ts` | The editor for one notebook: messages, saving, renaming                    |
-| `files.ts`          | The project's files that a notebook gets, at most 1,500 files and 24 MB    |
-| `server.ts`         | Gives the page to VS Code                                                  |
-| `memory.ts`         | Settings and added libraries, for all projects                             |
-| `smallestChange.ts` | Changes only the part of the file that differs, so that Undo stays precise |
+It uses the notebook of VS Code itself.
 
-A page inside VS Code can't start workers from the files of an extension, and Clover Notebook needs several. So `server.ts` starts a small web server that only this computer can reach. It answers only with the files of the page, only at an address with a random secret, and only while VS Code is open.
+| File                             | Responsibility                                                             |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `extension.ts`                   | Starts everything, and has the commands                                    |
+| `format.ts`                      | Reads and writes files, with the functions of the website                  |
+| `kernels.ts`                     | The compilers to choose from, at the top right of a notebook               |
+| `runner.ts`                      | Runs cells in order, keeps the session and writes outputs                  |
+| `engine.ts`                      | What the runner expects from a compiler                                    |
+| `installedEngine.ts`             | GCC and Clang, with `editors/cells/`                                       |
+| `builtInEngine.ts`, `builtIn/`   | The compiler of the website, in workers of Node                            |
+| `project.ts`                     | The project's files that the built-in compiler gets                        |
+| `settings.ts`                    | The settings, which `package.json` lists                                   |
+| `mistakes.ts`, `liveMistakes.ts` | Mistakes under the code, after a run and while typing                      |
+| `typing.ts`                      | Suggestions, parameters and hover. The built-in Clang answers for all.     |
+| `renderer/`                      | Charts, sounds and the window of raylib and SDL programs, below a cell     |
+| `graphics.ts`                    | Brings pictures to that window, and keys and the mouse back to the program |
+
+The built-in compiler needs `dist/toolchain/`, so build the website first.
 
 ### Try it
 
@@ -48,7 +44,7 @@ npm run editors
 code --extensionDevelopmentPath="$PWD/editors/vscode/dist" some-folder
 ```
 
-`tests/host.spec.ts` checks the page with a small stand-in for an editor, and `tests/host-server.test.ts` the web server. Neither opens VS Code itself, so try a change there too.
+`tests/installed-compilers.test.ts` runs notebooks with each compiler of the computer, and GitHub does it on Windows and macOS too. Nothing opens VS Code itself, so try a change there.
 
 ### Make a version
 
@@ -61,3 +57,50 @@ npx @vscode/vsce@4.1.1 package --no-dependencies
 ```
 
 GitHub does the same for every version of `main` and keeps the file for two weeks, on the page of its run. In VS Code, **Extensions**, **…**, **Install from VSIX** installs it. Publishing one is Celeste's decision.
+
+The same file goes to two places: the Marketplace of Microsoft, only for VS Code, and [Open VSX](https://open-vsx.org), for VSCodium, Cursor and others. Cursor stays on an older VS Code for a long time, so raise `engines.vscode` only when something needs it.
+
+## CLion
+
+CLion has no notebooks that a plugin could use, so the plugin has its own, made of the editors, buttons and colors of CLion. It is in Java, and works in CLion 2026.3 and later.
+
+| File                                                      | Responsibility                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------ |
+| `Notebook.java`, `Json.java`                              | Reads and writes files, as `src/model.ts` does                     |
+| `Plan.java`                                               | Makes a program of the cells, as `src/notebook.ts` does            |
+| `Compiler.java`, `Builder.java`                           | The compiler of the toolchain, its options, and building           |
+| `Session.java`, `ProgramRun.java`                         | Runs cells in order, and one program with its messages             |
+| `NotebookEditor.java`, `CellView.java`, `OutputView.java` | The notebook, a cell, and what it shows                            |
+| `Charts.java`, `ChartView.java`, `Media.java`             | Charts, pictures and sounds                                        |
+| `NotebookActions.java`, `NotebookSettings.java`           | Buttons, shortcuts and settings                                    |
+| `CellLanguage.java`, `CellTyped.java`                     | The language of a cell: colors, comments, brackets and indentation |
+| `Clangd.java`, `Typing.java`, `CellCompletion.java`, …    | Suggestions, parameters and hover, from the clangd inside CLion    |
+| `LiveMistakes.java`, `Draft.java`                         | Mistakes while typing, from the compiler of the toolchain          |
+
+`Plan.java` and `ChartView.java` repeat in Java what `src/notebook.ts` and `chart.js` of [clover-libraries](https://github.com/clover-notebook/clover-libraries) do. Change both together.
+
+Some traps:
+
+- **Cells must not be in the C++ language of CLion.** Its engine then takes over every key, and knows nothing about our cells.
+- clangd suggests almost nothing before it has read all headers once, so the plugin asks it about something else first. It also lacks headers such as `stddef.h`, which come from the compiler.
+
+### Try it
+
+You need Java 25. Gradle downloads itself and, the first time, CLion (2 GB). With `-PclionPath=…` it uses an installed one instead.
+
+```sh
+npm run editors        # needs a finished npm run build
+cd editors/clion
+./gradlew test         # opens notebooks in a window
+./gradlew runIde       # opens a CLion with the plugin, which asks for a license
+./gradlew buildPlugin  # makes the ZIP in build/distributions/
+```
+
+Without a screen, start the tests with `xvfb-run`. `-Ppictures=some-folder` makes them keep pictures. They use the parts of CLion, but not its whole window.
+
+### Make a version
+
+1. Set `version` in `build.gradle.kts` and describe the changes in `change-notes` in `plugin.xml`.
+2. `./gradlew buildPlugin verifyPlugin` makes the ZIP and runs the checks of the JetBrains Marketplace.
+
+GitHub does the same when something of the plugin changes, and keeps the ZIP for two weeks on the page of its run. In CLion, **Settings**, **Plugins**, the gear, **Install Plugin from Disk** installs it. Publishing one is Celeste's decision.

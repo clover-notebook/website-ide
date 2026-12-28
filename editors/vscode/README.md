@@ -1,15 +1,13 @@
 # Clover Notebook
 
-Notebooks for C and C++, right inside VS Code. Write code in cells, run them in any order, and see the results, charts and pictures below each one.
-
-**There is nothing to set up.** The compiler (Clang), every version of C from C90 to C23 and of C++ from C++98 to C++26, and popular libraries such as raylib, SQLite and cJSON come with the extension. It also works without an internet connection.
+Notebooks for C and C++ in VS Code. Write code in cells, run them in any order, and see the results, charts and pictures below each one.
 
 ![A C notebook with a chart in VS Code](https://raw.githubusercontent.com/clover-notebook/website-ide/main/editors/vscode/images/notebook.png)
 
 ## Start
 
-1. Open the Command Palette (`Ctrl+Shift+P`) and choose **Clover Notebook: New C Notebook** or **New C++ Notebook**. Or open any `.ccnb` or `.cppcnb` file.
-2. Write code in a cell and press `Shift+Enter`.
+1. Choose **File**, **New File…**, **New C Notebook** or **New C++ Notebook**. Or open any `.ccnb` or `.cppcnb` file.
+2. Write code in a cell and press `Shift+Enter`, or `Ctrl+Enter` to stay in the cell.
 
 ```c
 #include <math.h>
@@ -19,19 +17,33 @@ for (int i = 0; i <= 100; i++)
     plot("sine", i / 10.0, sin(i / 10.0));
 ```
 
+## Compilers
+
+Click the compiler at the top right of a notebook to choose one:
+
+- **GCC and Clang** on your computer. The ones in `PATH` and in the usual folders are found automatically. Add others with `cloverNotebook.compilers`.
+- **Built-in Clang**, which needs no installation or internet connection. It also has libraries such as raylib, SDL, SQLite and cJSON. Its programs run in a sandbox.
+
+Visual C++ (`cl.exe`) can’t run notebooks yet.
+
 ## What you get
 
-- **The same notebook everywhere.** It is the notebook of [Clover Notebook](https://clover-notebook.net), so a file looks and runs the same here and in the [online IDE](https://ide.clover-notebook.net).
-- **Your project’s files.** Cells can include the headers of your project and read its data files. Files that a program writes stay in the notebook until you choose to keep them.
-- **Real files.** Saving, Undo, Git and comparing versions work as for any other file in VS Code.
-- **Help while you type:** completion, mistakes as you make them, fixes with one click, and the parameters of each function.
-- **Tools to understand a program:** its variables, a step-by-step visualizer, coverage, a profiler, and checks for memory mistakes.
+- **Variables stay.** A cell goes on from what ran before it. With **Cell Order…**, each run starts from the top instead.
+- **Your project’s files.** Cells can include its headers and read its data files.
+- **Charts, pictures and sounds** below the cell, with the headers `plot.h`, `picture.h` and `sound.h`.
+- **Help while you type:** suggestions, parameters, information on hover, and mistakes as you make them.
+- **Input.** When a program reads a line, VS Code asks you for it.
+- **Checks for memory mistakes** and undefined behavior.
+
+## Settings
+
+Search for `cloverNotebook` in the settings, or click the gear in a notebook. There you find the C and C++ standard, warnings, optimization, checks, header folders, macros, options for the compiler and the linker, and the arguments, folder, environment and time limit of programs. Each project can have its own.
 
 ## Good to know
 
-- Programs run in a sandbox (WebAssembly). They can’t open network connections or change files on your computer.
-- In a very large project, a notebook gets the 1,500 files nearest to it, up to 24 MB.
-- VS Code in the browser (vscode.dev) is not supported yet. The [online IDE](https://ide.clover-notebook.net) opens the same files there.
+- To go on from earlier cells, the program runs them again and leaves out what they printed. They get the same input, time and random numbers as before. If a cell writes a file, it does so again.
+- In a folder that you don’t trust yet, notebooks open but nothing runs.
+- VS Code in the browser (vscode.dev) is not supported.
 - Your code never leaves your computer. The extension collects no data.
 
 Free and open source under the MIT license. [Report a problem](https://github.com/clover-notebook/website-ide/issues)

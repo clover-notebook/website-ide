@@ -100,11 +100,10 @@ import { isKept } from "./keepFiles";
 import { pickFolder } from "./ui/pickFolder";
 import { Menu, useMenu } from "./workbench/Menu";
 import {
-  menusHere,
+  applicationMenus,
   programActions,
   exportActions,
   fileActions,
-  isHere,
   folderActions,
   minimapActions,
   paletteActions,
@@ -241,9 +240,6 @@ import {
   withCells,
 } from "./workspace";
 import { changeZoom } from "./zoom";
-import { host } from "./host/host";
-import { useHost } from "./host/useHost";
-import "./host/host.css";
 import { t } from "./i18n/translate";
 import { useLanguage } from "./i18n/useLanguage";
 
@@ -259,7 +255,7 @@ const PrintDialog = lazy(() => import("./workbench/PrintDialog"));
 
 // How a workspace appears that replaces the one on screen.
 type Arrival = {
-  side?: Side | null;
+  side?: Side;
   // It is not in storage, and need not be until the user changes it.
   temporary?: boolean;
   // What to say once it is there.
@@ -340,7 +336,7 @@ function Workbench({
   terminalWindow,
   switched,
   arrival: {
-    side: startSide = host ? null : "Explorer",
+    side: startSide = "Explorer",
     temporary = false,
     notice: greeting,
   } = {},
@@ -823,16 +819,6 @@ function Workbench({
       file.cells.findIndex((c) => c.id === currentId()),
     );
   };
-  const askHost = useHost({
-    workspace: w,
-    setWorkspace,
-    settings: s,
-    setSettings,
-    busy: r.busy,
-    run,
-    stop: () => r.stop(),
-  });
-  const saveHere = host ? () => askHost("save") : save.highlight;
   async function format(id = currentId()) {
     const view = editors.current.get(id);
     if (!view || !file || !isCEditor(file, id))
@@ -1051,7 +1037,7 @@ function Workbench({
       );
     },
     searchWorkspace,
-    toggleSidebar: () => setSide(side ? null : host ? "Libraries" : "Explorer"),
+    toggleSidebar: () => setSide(side ? null : "Explorer"),
     togglePanel: (panel) => {
       if (terminalView) {
         if (panel) r.show(panel);
@@ -1093,8 +1079,7 @@ function Workbench({
     beside,
     commands,
     navigation,
-    save: saveHere,
-    closeInHost: host ? () => askHost("close") : undefined,
+    save: save.highlight,
     notify,
   });
   const chooseProgram = programActions(
@@ -1102,7 +1087,7 @@ function Workbench({
     chosen?.name,
     (name) => setWorkspace((old) => ({ ...old, program: name })),
   );
-  const menus = menusHere(commands, {
+  const menus = applicationMenus(commands, {
     workspace: w,
     file,
     settings: s,
@@ -1172,7 +1157,7 @@ function Workbench({
         toggleFocus();
       else if (!dialog) hideOverlay();
     },
-    onSave: saveHere,
+    onSave: save.highlight,
     onDownload: (target) => {
       const inExplorer =
         side === "Explorer" && sidebarRef.current?.contains(target);
@@ -1466,7 +1451,6 @@ function Workbench({
     />
   );
   const appearance = {
-    "data-hosted": host ? "" : undefined,
     "data-density": s.density,
     "data-ligatures": s.ligatures ? undefined : "off",
     "data-glass": s.liquidGlass ? "liquid" : undefined,
@@ -1499,7 +1483,7 @@ function Workbench({
         selection.selectAll(false);
       }}
       onDragOver={(e) => {
-        if (!host && e.dataTransfer.types.includes("Files")) {
+        if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           setDragging(true);
         }
@@ -1510,7 +1494,7 @@ function Workbench({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (!host) drop(e.dataTransfer);
+        drop(e.dataTransfer);
       }}
     >
       <input
@@ -2053,7 +2037,7 @@ function Workbench({
             ...Object.values(menus)
               .flat()
               .filter((action) => !action.zoomRow),
-            ...paletteActions(commands, s).filter(isHere),
+            ...paletteActions(commands, s),
             ...accountChoices,
           ]}
           close={close}

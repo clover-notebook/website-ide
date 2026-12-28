@@ -289,6 +289,17 @@ test("palette drop, keyboard ports, dragging, branches, and execution order have
   await button(page, "Next after x").press("Enter");
   await button(page, "Before If").press("Space");
   const block = button(page, "Inspect x");
+  // The new connection draws the board again and fits it to the window, which
+  // moves the blocks a little. Measure only once that is over.
+  await expect(button(page, "Next after x")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await dialog(page).evaluate((editor) =>
+    Promise.all(
+      editor.getAnimations({ subtree: true }).map((each) => each.finished),
+    ),
+  );
   const original = (await block.boundingBox())!;
   await page.mouse.move(original.x + 35, original.y + 10);
   await page.mouse.down();
