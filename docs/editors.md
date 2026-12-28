@@ -5,6 +5,7 @@ The notebooks of Clover Notebook (`.ccnb` and `.cppcnb`) can also open inside ot
 | Editor  | Where                                  |
 | ------- | -------------------------------------- |
 | VS Code | [`editors/vscode/`](../editors/vscode) |
+| CLion   | [`editors/clion/`](../editors/clion)   |
 
 ## How it works
 
@@ -23,7 +24,7 @@ Without `?host`, nothing of this runs. It also has no effect on the published we
 1. The page sends `ready`, and the editor answers with `open`: the notebook, the other files, light or dark, and the settings and libraries that the page sent earlier.
 2. The page sends `edit` with the full text after each change, `write` for a file that a program made and the user keeps, and `rename` when a notebook changes between C and C++.
 3. The editor sends `text` when the notebook changed outside of the page, such as by Undo or Git, and `files` when other files changed.
-4. Before the editor saves by itself, it sends `flush`. The answer `flushed` has the text if there is one that wasn't sent yet. When the user presses Ctrl+S in the page, `edit` always comes before `save`.
+4. When the editor saves by itself, it sends `flush`. The answer `flushed` has the text if there is one that wasn't sent yet. When the user presses Ctrl+S in the page, `edit` always comes before `save`. It also comes before `close`, for `:q` in Vim.
 
 An extension that people installed has its own copy of the page, so the two always fit together. Still, only add to the messages, because every extension has to follow.
 
@@ -61,3 +62,45 @@ npx @vscode/vsce@4.1.1 package --no-dependencies
 ```
 
 GitHub does the same for every version of `main` and keeps the file for two weeks, on the page of its run. In VS Code, **Extensions**, **…**, **Install from VSIX** installs it. Publishing one is Celeste's decision.
+
+## CLion
+
+The plugin is in Java, and works in CLion 2026.3 and later.
+
+| File                                              | Responsibility                                                       |
+| ------------------------------------------------- | -------------------------------------------------------------------- |
+| `NotebookEditorProvider.java`                     | Opens notebooks with the page, and their text in a second tab        |
+| `NotebookEditor.java`                             | The editor for one notebook: messages, saving, renaming              |
+| `ProjectFiles.java`                               | The project's files that a notebook gets, with the limits of VS Code |
+| `PageServer.java`                                 | Gives the page to the browser of CLion, as in VS Code                |
+| `Memory.java`                                     | Settings and added libraries, for all projects                       |
+| `Keys.java`                                       | Runs CLion's action for a shortcut that the page doesn't use         |
+| `SmallestChange.java`                             | Changes only the part of the file that differs                       |
+| `NotebookFileType.java`, `NewNotebookAction.java` | The file type, and **New**, **C/C++ Notebook**                       |
+
+Two things differ from VS Code:
+
+- **CLion saves at once** and can't wait for an answer to `flush`. When the page answers with words that CLion didn't have, the plugin saves a second time.
+- **CLion looks at shortcuts before the page does**, but only takes those whose action makes sense in a notebook, such as Ctrl+S or Ctrl+Shift+F. Ctrl+Z, Ctrl+/ and Shift+Enter reach the page.
+
+### Try it
+
+You need Java 25. Gradle downloads itself and, the first time, CLion (2 GB). With `-PclionPath=…` it uses an installed one instead.
+
+```sh
+npm run build
+npm run editors
+cd editors/clion
+./gradlew test         # opens notebooks in a window, with the browser of CLion
+./gradlew runIde       # opens a CLion with the plugin, which asks for a license
+./gradlew buildPlugin  # makes the ZIP in build/distributions/
+```
+
+The tests type with real keys, so leave the keyboard alone meanwhile. Without a screen, start them with `xvfb-run`. They use the parts of CLion, but not its whole window.
+
+### Make a version
+
+1. Set `version` in `build.gradle.kts` and describe the changes in `change-notes` in `plugin.xml`.
+2. `./gradlew buildPlugin verifyPlugin` makes the ZIP and runs the checks of the JetBrains Marketplace.
+
+GitHub does the same when something of the plugin changes, and keeps the ZIP for two weeks on the page of its run. In CLion, **Settings**, **Plugins**, the gear, **Install Plugin from Disk** installs it. Publishing one is Celeste's decision.

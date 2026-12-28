@@ -2,6 +2,10 @@ node_modules/
 .cache/
 /libraries/
 dist/
+editors/clion/page/
+editors/clion/build/
+editors/clion/.gradle/
+editors/clion/.intellijPlatform/
 public/toolchain/
 public/third-party/
 playwright-report/

@@ -46,4 +46,12 @@ async function vscode() {
   cpSync(join(root, "public/icons/app-512.png"), join(to, "icon.png"));
 }
 
+// Gradle builds the plugin itself, because it needs parts of CLion.
+function clion() {
+  const to = join(root, "editors/clion/page");
+  rmSync(to, { recursive: true, force: true });
+  copyPage(to);
+}
+
 await vscode();
+clion();

@@ -1,0 +1,55 @@
+name: CLion plugin
+# Apart from the website, because it downloads all of CLion.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - editors/clion/**
+      - src/host/**
+      - scripts/editors.ts
+      - .github/workflows/clion.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clion-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      # Prepares the libraries that a build needs.
+      - run: npm test
+      - run: npm run build
+      - run: npm run editors
+      - name: Test and check the plugin
+        working-directory: editors/clion
+        run: xvfb-run -a -s "-screen 0 1440x900x24" ./gradlew test buildPlugin verifyPlugin
+      - name: Keep the reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clion-reports
+          path: editors/clion/build/reports/
+      - name: Keep the plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: clion-plugin
+          path: editors/clion/build/distributions/*.zip
+          retention-days: 14

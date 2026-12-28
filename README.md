@@ -205,7 +205,7 @@ Not available on the web: symbolic links, permissions and free space in `<filesy
 
 ### In other editors
 
-An extension for **VS Code** opens `.ccnb` and `.cppcnb` files with the same notebook and compiler, inside your own project. It is not in the Marketplace yet. [How it works and how to try it](docs/editors.md)
+Extensions for **VS Code** and **CLion** open `.ccnb` and `.cppcnb` files with the same notebook and compiler, inside your own project. They are not in the Marketplaces yet. [How it works and how to try it](docs/editors.md)
 
 ### Compiler settings
 

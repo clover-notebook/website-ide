@@ -1,0 +1,35 @@
+<idea-plugin>
+  <id>net.clover-notebook</id>
+  <name>Clover Notebook</name>
+  <vendor url="https://clover-notebook.net">Clover Notebook</vendor>
+  <description><![CDATA[
+<p>Notebooks for C and C++, right inside the editor. Write code in cells, run them in any order, and see the results, charts and pictures below each one.</p>
+<p><b>There is nothing to set up.</b> The compiler (Clang), every version of C from C90 to C23 and of C++ from C++98 to C++26, and popular libraries such as raylib, SQLite and cJSON come with the plugin. It also works without an internet connection.</p>
+<ul>
+  <li><b>The same notebook everywhere.</b> A <code>.ccnb</code> or <code>.cppcnb</code> file looks and runs the same here and in the <a href="https://ide.clover-notebook.net">online IDE</a>.</li>
+  <li><b>Your project’s files.</b> Cells can include the headers of your project and read its data files.</li>
+  <li><b>Help while you type:</b> completion, mistakes as you make them, and fixes with one click.</li>
+  <li><b>Tools to understand a program:</b> its variables, a step-by-step visualizer, coverage, a profiler, and checks for memory mistakes.</li>
+</ul>
+<p>Programs run in a sandbox (WebAssembly). Your code never leaves your computer, and the plugin collects no data. Free and open source under the MIT license.</p>
+  ]]></description>
+  <change-notes><![CDATA[<p>The first version: opens, runs and saves <code>.ccnb</code> and <code>.cppcnb</code> notebooks.</p>]]></change-notes>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.modules.jcef</depends>
+  <depends>com.intellij.modules.json</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <fileType name="Clover Notebook" implementationClass="net.clovernotebook.ide.NotebookFileType"
+              fieldName="INSTANCE" language="JSON" extensions="ccnb;cppcnb"/>
+    <fileEditorProvider implementation="net.clovernotebook.ide.NotebookEditorProvider"/>
+    <notificationGroup id="Clover Notebook" displayType="BALLOON"/>
+  </extensions>
+
+  <actions>
+    <action id="CloverNotebook.New" class="net.clovernotebook.ide.NewNotebookAction"
+            text="C/C++ Notebook" description="Create a notebook for C or C++" icon="/icons/notebook.svg">
+      <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewFile"/>
+    </action>
+  </actions>
+</idea-plugin>
