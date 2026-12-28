@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cbauibook.h>
 #include <cbstyledtextctrl.h>
+#include <utility>
 #include <wx/choice.h>
 #include <wx/dcclient.h>
 #include <wx/ffile.h>
@@ -189,7 +190,10 @@ void NotebookTab::createTools() {
                           wxTB_HORIZONTAL | wxTB_FLAT | wxTB_NODIVIDER | wxTB_HORZ_TEXT);
     tools->SetToolBitmapSize(FromDIP(wxSize(16, 16)));
     const auto add = [this](int id, const wxString &label, const wxBitmapBundle &image, const wxString &help) {
-        tools->AddTool(id, label, image, help);
+        // Windows would turn some of the pictures into a gray spot.
+        const wxBitmap shown = image.GetBitmapFor(tools);
+        const wxBitmapBundle off = shown.IsOk() ? wxBitmapBundle(shown.ConvertToDisabled()) : wxBitmapBundle();
+        tools->AddTool(id, label, image, off, wxITEM_NORMAL, help);
     };
     add(toolRun, "", picture("compiler", "run.png"), _("Run cell (Ctrl+Enter)"));
     add(toolRunAll, "", picture("compiler", "compilerun.png"), _("Run all cells"));
@@ -517,7 +521,7 @@ void NotebookTab::arrange(bool keepPlace) {
                 offset = -view->GetPosition().y;
                 break;
             }
-    tops.assign(1, 0);
+    const auto before = std::exchange(tops, {0});
     int target = scrolled;
     for (CellView *view : views) {
         if (view == anchor && scrolled > 0) target = tops.back() + offset;
@@ -529,6 +533,8 @@ void NotebookTab::arrange(bool keepPlace) {
     page->SetVirtualSize(width, tops.back() + FromDIP(60));
     if (target != scrolled) page->Scroll(0, target);
     place();
+    // Windows moves cells with the picture that they had, also where another covered it.
+    if (tops != before) page->Refresh();
     // A bar that came or went changes the width, and is heard as a new size.
 }
 
@@ -682,10 +688,10 @@ void NotebookTab::runEnds(const std::vector<int> &ids) {
     const int at = positionOf(shown);
     const int top = at < 0 ? -1 : tops[std::size_t(at)] - page->GetViewStart().y;
     // A user who looks elsewhere isn’t interrupted when all went well.
-    const bool near = !complete || (top > -style.lineHeight && top < page->GetClientSize().y);
-    CallAfter([this, near, shown] {
+    const bool inView = !complete || (top > -style.lineHeight && top < page->GetClientSize().y);
+    CallAfter([this, inView, shown] {
         arrange();
-        if (CellView *view = near ? viewOf(shown) : nullptr) reveal(shown, 0, view->GetSize().y);
+        if (CellView *view = inView ? viewOf(shown) : nullptr) reveal(shown, 0, view->GetSize().y);
     });
 }
 

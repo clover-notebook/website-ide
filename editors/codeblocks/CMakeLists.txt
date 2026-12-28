@@ -4,7 +4,7 @@ project(CodeBlocksNotebooks VERSION 0.1.0 LANGUAGES CXX)
 
 set(CODEBLOCKS_SOURCE "" CACHE PATH "The folder src of the source code of Code::Blocks 25.03")
 set(CODEBLOCKS_PROGRAM "" CACHE PATH "Windows: the folder of Code::Blocks itself, with codeblocks.dll")
-set(WX_INCLUDE "" CACHE STRING "Windows: the include folders of wxWidgets 3.2, with the one of setup.h")
+set(WX_INCLUDE "" CACHE PATH "Windows: the folder include of the source code of wxWidgets 3.2.7")
 set(LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/../../libraries" CACHE PATH "The folder libraries, which npm test downloads")
 set(CELLS "${CMAKE_CURRENT_SOURCE_DIR}/../cells" CACHE PATH "The folder with clover_cells.c")
 
@@ -54,14 +54,20 @@ if(CODEBLOCKS_SOURCE)
     "${CODEBLOCKS_SOURCE}/include/scripting/include" "${CODEBLOCKS_SOURCE}/include/scripting/bindings")
   target_compile_options(notebooks PRIVATE -Wall -Wextra)
   if(WIN32)
-    target_include_directories(notebooks SYSTEM PRIVATE ${WX_INCLUDE})
+    # Building wxWidgets would put it there. Code::Blocks uses it unchanged.
+    # Code::Blocks builds wxWidgets without what is only there for version 3.0. With
+    # it, calls to wxWidgets would reach the wrong functions.
+    file(READ "${WX_INCLUDE}/wx/msw/setup.h" WX_SETUP)
+    string(REPLACE "define WXWIN_COMPATIBILITY_3_0 1" "define WXWIN_COMPATIBILITY_3_0 0" WX_SETUP "${WX_SETUP}")
+    file(CONFIGURE OUTPUT wx/setup.h CONTENT "${WX_SETUP}" @ONLY)
+    target_include_directories(notebooks SYSTEM PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${WX_INCLUDE}")
     # As Code::Blocks builds its own plugins
     target_compile_definitions(notebooks PRIVATE
       HAVE_W32API_H __WXMSW__ _WIN64 WXUSINGDLL wxUSE_UNICODE BUILDING_PLUGIN)
     target_compile_options(notebooks PRIVATE -pipe -mthreads -fmessage-length=0 -fexceptions)
     file(GLOB WX_DLL "${CODEBLOCKS_PROGRAM}/wxmsw32u_gcc_custom.dll")
     target_link_libraries(notebooks PRIVATE "${CODEBLOCKS_PROGRAM}/codeblocks.dll" "${WX_DLL}")
-    target_link_options(notebooks PRIVATE -mthreads -static-libgcc -static-libstdc++ -Wl,--enable-auto-import -s)
+    target_link_options(notebooks PRIVATE -mthreads -static -Wl,--enable-auto-import -s)
     set(SYSTEM windows)
   else()
     find_program(WX_CONFIG wx-config REQUIRED)

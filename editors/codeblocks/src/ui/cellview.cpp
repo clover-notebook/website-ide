@@ -154,6 +154,7 @@ void CellView::createEditor() {
     editor->Bind(ofEditor(wxEVT_SCI_MODIFIED), &CellView::onModified, this);
     editor->Bind(ofEditor(wxEVT_SCI_CHARADDED), &CellView::onChar, this);
     editor->Bind(ofEditor(wxEVT_SCI_UPDATEUI), &CellView::onUpdate, this);
+    editor->Bind(wxEVT_CHAR_HOOK, &CellView::onShortcut, this);
     editor->Bind(wxEVT_KEY_DOWN, &CellView::onKey, this);
     editor->Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent &event) { owner.wheel(event); });
     editor->Bind(wxEVT_CONTEXT_MENU, [this](wxContextMenuEvent &) { owner.showMenu(id()); });
@@ -453,14 +454,19 @@ void CellView::onUpdate(wxScintillaEvent &event) {
     }
 }
 
+/** Comes before the menus, which have some of these keys on Windows, and before the editor component. */
+void CellView::onShortcut(wxKeyEvent &event) {
+    const int key = event.GetKeyCode();
+    if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && !event.AltDown() && event.ControlDown() != event.ShiftDown())
+        owner.runCell(id(), event.ShiftDown());
+    else if (event.ControlDown() && !event.AltDown() && (key == 'Z' || (key == 'Y' && !event.ShiftDown())))
+        owner.undo(key == 'Y' || event.ShiftDown());
+    else event.Skip();
+}
+
 void CellView::onKey(wxKeyEvent &event) {
     const int key = event.GetKeyCode();
     const bool plain = !event.HasAnyModifiers();
-    if ((key == WXK_RETURN || key == WXK_NUMPAD_ENTER) && !event.AltDown() && event.ControlDown() != event.ShiftDown())
-        return owner.runCell(id(), event.ShiftDown());
-    // The menu doesn't get keys that the editor component knows.
-    if (event.ControlDown() && !event.AltDown() && (key == 'Z' || (key == 'Y' && !event.ShiftDown())))
-        return owner.undo(key == 'Y' || event.ShiftDown());
     if (!editing()) {
         if (plain && (key == WXK_UP || key == WXK_DOWN)) return owner.leave(id(), key == WXK_UP ? -1 : 1);
         if (plain && key == WXK_RETURN) {

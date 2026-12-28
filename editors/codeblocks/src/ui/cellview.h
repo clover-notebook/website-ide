@@ -78,6 +78,7 @@ private:
     void onChar(wxScintillaEvent &event);
     /** What the settings of the editor add to what is typed. */
     void complete(wxChar typed);
+    void onShortcut(wxKeyEvent &event);
     void onKey(wxKeyEvent &event);
     void onUpdate(wxScintillaEvent &event);
     void onPaint(wxPaintEvent &);
