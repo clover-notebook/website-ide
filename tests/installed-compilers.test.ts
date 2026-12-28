@@ -110,9 +110,8 @@ class Session {
 }
 
 const windows = process.platform === "win32";
-// Not remembered on Windows, whose own way to wait is another one.
 const pause = windows
-  ? ""
+  ? "Sleep(1200);\n"
   : "struct timespec pause = {1, 200000000};\nnanosleep(&pause, NULL);\n";
 /** Some computers have a Clang that can't use the C++ library beside it. */
 const buildsCpp = (path: string) =>
@@ -166,7 +165,8 @@ for (const engine of engines) {
     if (forgets) return;
     notebook.changes = { standard: "gnu17" };
     await notebook.run(
-      "#include <stdlib.h>\n#include <time.h>",
+      "#include <stdlib.h>\n#include <time.h>" +
+        (windows ? "\n#include <windows.h>" : ""),
       "declarations",
     );
     const first = await notebook.run(
@@ -175,10 +175,10 @@ int number = rand();
 long ticks = (long)clock();
 ${pause}printf("%d %ld", number, ticks);`,
     );
-    if (pause) assert.ok(first.took > 1100, "The first time, it waits.");
+    assert.ok(first.took > 1100, "The first time, it waits.");
     const second = await notebook.run('printf("%d %ld", number, ticks);');
     assert.equal(second.text, first.text);
-    if (pause) assert.ok(second.took < 1000);
+    assert.ok(second.took < 1000);
   });
 
   inC("a crash is explained", async (notebook) => {

@@ -136,6 +136,15 @@ __time64_t __wrap__time64(__time64_t *place) {
     if (place) *place = now;
     return now;
 }
+/* Most code reaches the functions of a DLL through a variable with their place. */
+__time64_t (*__wrap___imp__time64)(__time64_t *) = __wrap__time64;
+clock_t (*__wrap___imp_clock)(void) = __wrap_clock;
+
+extern void(__stdcall *__real___imp_Sleep)(unsigned long);
+static void __stdcall pause(unsigned long time) {
+    if (!is_earlier()) __real___imp_Sleep(time);
+}
+void(__stdcall *__wrap___imp_Sleep)(unsigned long) = pause;
 #else
 REAL(int, clock_gettime, (clockid_t, struct timespec *))
 int __wrap_clock_gettime(clockid_t clock, struct timespec *place) {

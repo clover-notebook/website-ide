@@ -49,7 +49,7 @@ Send the lines that earlier cells read first. Then ask for a line when the progr
 
 ## Limits
 
-- On macOS, the clocks and `std::random_device` of the C++ library, and on Windows `Sleep`, are not remembered or skipped. Neither are `getrandom` and `/dev/urandom` anywhere.
+- On macOS, the clocks and `std::random_device` of the C++ library are not remembered. On Windows, only `Sleep` is skipped, and not `std::this_thread::sleep_for`. `getrandom` and `/dev/urandom` are new each time everywhere.
 - Clang for Visual Studio has no `--wrap`, so time and random numbers are new for each cell there.
 - What a cell does outside the program, such as writing a file, happens again with each new cell. **Top to bottom** order doesn't change that.
 

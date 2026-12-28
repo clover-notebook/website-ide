@@ -85,7 +85,7 @@ export const clocksFor = (target: string): Clocks =>
 
 const unixNames =
   "time clock clock_gettime timespec_get gettimeofday nanosleep usleep sleep clock_nanosleep thrd_sleep";
-const windowsNames = "time _time64 clock";
+const windowsNames = "time _time64 clock __imp__time64 __imp_clock __imp_Sleep";
 const gccNames =
   "_ZNSt6chrono3_V212system_clock3nowEv _ZNSt6chrono3_V212steady_clock3nowEv _ZNSt13random_device9_M_getvalEv";
 const llvmNames =
