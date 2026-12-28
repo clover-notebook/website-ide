@@ -142,6 +142,15 @@ import { SwitchBranchDialog } from "./workbench/SwitchBranchDialog";
 import { SyncDialog } from "./workbench/SyncDialog";
 import { TabBar } from "./workbench/TabBar";
 import { TopBar } from "./workbench/TopBar";
+import {
+  CloverAccountButton,
+  cloverAccountActions,
+  cloverAccountMenu,
+} from "./workbench/CloverAccount";
+import {
+  useCloverAccount,
+  type CloverAccount,
+} from "./workbench/useCloverAccount";
 import { Tour } from "./workbench/tour/Tour";
 import { TourInvite } from "./workbench/tour/TourInvite";
 import {
@@ -285,6 +294,7 @@ export default function App({
   );
   const repositoryList = useRepositoryList(repositoryKeys, signIn.fetcher);
   const account = useGitHubAccount(repositoryKeys, signIn.fetcher);
+  const cloverAccount = useCloverAccount();
   const userLibraries = useUserLibraries();
   const space = useStorageSpace();
   // Here, so that it stays open when another workspace opens.
@@ -300,6 +310,7 @@ export default function App({
       repositoryKeys={repositoryKeys}
       repositoryList={repositoryList}
       account={account}
+      cloverAccount={cloverAccount}
       userLibraries={userLibraries}
       space={space}
       terminalWindow={terminalWindow}
@@ -323,6 +334,7 @@ function Workbench({
   repositoryKeys,
   repositoryList,
   account,
+  cloverAccount,
   userLibraries,
   space,
   terminalWindow,
@@ -342,6 +354,7 @@ function Workbench({
   repositoryKeys: RepositoryKeys;
   repositoryList: RepositoryList;
   account?: Account;
+  cloverAccount?: CloverAccount;
   userLibraries: UserLibraries;
   space: StorageSpace;
   terminalWindow: TerminalWindow;
@@ -468,6 +481,17 @@ function Workbench({
     else setSide("GitHub");
     if (returned.problem) notify(returned.problem, "error");
   }, [returned]);
+  // Back from the sign-in page of the Clover Notebook account.
+  useEffect(() => {
+    if (!cloverAccount?.arrival) return;
+    const { person } = cloverAccount.arrival;
+    cloverAccount.clearArrival();
+    if (person) notify(t("Signed in as {name}", { name: person.name }));
+    else notify(t("The sign-in did not finish. Try again."), "error");
+  }, [cloverAccount?.arrival]);
+  const accountChoices = cloverAccount
+    ? cloverAccountActions(cloverAccount, notify)
+    : [];
   const sync = useSync({
     connection,
     fetcher: signIn.fetcher,
@@ -1521,7 +1545,22 @@ function Workbench({
         openMenu={menu?.id}
         menuAt={menuAt}
         commands={commands}
-      />
+      >
+        {cloverAccount && (
+          <CloverAccountButton
+            account={cloverAccount}
+            open={menu?.id === "clover-account"}
+            openMenu={(e) =>
+              menuAt(
+                "clover-account",
+                cloverAccountMenu(cloverAccount, accountChoices),
+                e,
+                true,
+              )
+            }
+          />
+        )}
+      </TopBar>
       <div className="workbench">
         <NavigationRail
           key={narrow ? "overlay" : "docked"}
@@ -2015,6 +2054,7 @@ function Workbench({
               .flat()
               .filter((action) => !action.zoomRow),
             ...paletteActions(commands, s).filter(isHere),
+            ...accountChoices,
           ]}
           close={close}
         />

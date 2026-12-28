@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>CLOVER NOTEBOOK</title>
+    <style>
+      body {
+        background: #0e111a;
+      }
+    </style>
+    <script>
+      // Where the Clover Notebook account sends people back to. It only passes
+      // the answer on: to the page around it when a key is renewed in a hidden
+      // frame, or else to Clover, which finishes the sign-in.
+      if (parent !== window)
+        parent.postMessage(location.search, location.origin);
+      else {
+        // The name is also in src/workbench/useCloverAccount.ts.
+        sessionStorage.setItem("clover-account-answer", location.search);
+        location.replace("../");
+      }
+    </script>
+  </head>
+  <body></body>
+</html>
