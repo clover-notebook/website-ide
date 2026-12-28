@@ -1,45 +1,203 @@
 import * as vscode from "vscode";
-import { Memory } from "./memory";
-import { NotebookEditors } from "./notebookEditor";
-import { startServer } from "./server";
+import type { ExecutionMode } from "../../../src/model";
+import {
+  CloverSerializer,
+  languageId,
+  type CellMetadata,
+  type NotebookMetadata,
+} from "./format";
+import { Graphics } from "./graphics";
+import { Kernels, notebookTypes } from "./kernels";
+import { Mistakes } from "./mistakes";
+import { modeOf, Runner } from "./runner";
+
+const isOurs = ({ notebookType }: vscode.NotebookDocument) =>
+  Object.values(notebookTypes).includes(notebookType);
 
 export function activate(context: vscode.ExtensionContext) {
-  const server = startServer(context.asAbsolutePath("page"));
-  const editors = new NotebookEditors(server, new Memory(context));
+  const mistakes = new Mistakes();
+  const runner = new Runner(mistakes, new Graphics());
   const { registerCommand } = vscode.commands;
+  const { workspace } = vscode;
   context.subscriptions.push(
-    { dispose: () => void server.then((running) => running.dispose()) },
-    vscode.window.registerCustomEditorProvider(NotebookEditors.type, editors, {
-      // Variables of a session would be lost with every change of tab.
-      webviewOptions: { retainContextWhenHidden: true },
+    mistakes,
+    workspace.registerNotebookSerializer(
+      notebookTypes.c,
+      new CloverSerializer("c"),
+    ),
+    workspace.registerNotebookSerializer(
+      notebookTypes["c++"],
+      new CloverSerializer("c++"),
+    ),
+    registerCommand("clover-notebook.newC", () => create("c")),
+    registerCommand("clover-notebook.newCpp", () => create("c++")),
+    registerCommand("clover-notebook.settings", () =>
+      vscode.commands.executeCommand(
+        "workbench.action.openSettings",
+        "@ext:" + context.extension.id,
+      ),
+    ),
+    registerCommand("clover-notebook.declarations", (cell) =>
+      changeKind(cell, true),
+    ),
+    registerCommand("clover-notebook.statements", (cell) =>
+      changeKind(cell, false),
+    ),
+    vscode.notebooks.registerNotebookCellStatusBarItemProvider(
+      "*",
+      declarationsLabel,
+    ),
+    workspace.onDidCloseNotebookDocument((notebook) => {
+      if (!isOurs(notebook)) return;
+      runner.restart(notebook);
+      mistakes.clear(notebook);
     }),
-    registerCommand("clover-notebook.new", () => create("ccnb")),
-    registerCommand("clover-notebook.newCpp", () => create("cppcnb")),
-    registerCommand("clover-notebook.runAll", () =>
-      editors.send({ type: "run-all" }),
-    ),
-    registerCommand("clover-notebook.stop", () =>
-      editors.send({ type: "stop" }),
-    ),
   );
+
+  // Nothing of a project runs, and no setting of it counts, before the user
+  // trusts it. Then the compilers appear.
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    const kernels = new Kernels(context, runner);
+    const ready = kernels.refresh();
+    ready.catch((error) =>
+      vscode.window.showErrorMessage(`Clover Notebook: ${error}`),
+    );
+    const chooseMode = async () => {
+      const notebook = vscode.window.activeNotebookEditor?.notebook;
+      if (!notebook || !isOurs(notebook)) return;
+      const now = modeOf(notebook);
+      const choices: (vscode.QuickPickItem & { mode: ExecutionMode })[] = [
+        {
+          mode: "free",
+          label: "In any order",
+          detail:
+            "A cell goes on from what ran before it, like in other notebooks.",
+        },
+        {
+          mode: "top-to-bottom",
+          label: "From the top",
+          detail: "Each run starts fresh and includes all cells above.",
+        },
+      ];
+      const choice = await vscode.window.showQuickPick(
+        choices.map((item) => ({
+          ...item,
+          description: item.mode === now ? "Now" : undefined,
+        })),
+        { title: "How cells run" },
+      );
+      if (!choice || choice.mode === now) return;
+      const edit = new vscode.WorkspaceEdit();
+      const metadata = notebook.metadata as NotebookMetadata;
+      edit.set(notebook.uri, [
+        vscode.NotebookEdit.updateNotebookMetadata({
+          ...metadata,
+          executionMode: choice.mode,
+        }),
+      ]);
+      await workspace.applyEdit(edit);
+      runner.restart(notebook);
+    };
+    context.subscriptions.push(
+      kernels,
+      workspace.onDidOpenNotebookDocument(kernels.prefer),
+      workspace.onDidChangeConfiguration((change) => {
+        if (change.affectsConfiguration("clover-notebook.compilers"))
+          void kernels.refresh();
+      }),
+      registerCommand("clover-notebook.restart", () => {
+        const notebook = vscode.window.activeNotebookEditor?.notebook;
+        if (!notebook || !isOurs(notebook)) return;
+        runner.restart(notebook);
+        vscode.window.setStatusBarMessage(
+          "The notebook starts over with the next cell.",
+          4000,
+        );
+      }),
+      registerCommand("clover-notebook.executionMode", chooseMode),
+      registerCommand("clover-notebook.runThrough", (cell) => {
+        const target: vscode.NotebookCell | undefined = cell ?? selectedCell();
+        const { notebook } = target ?? {};
+        const controller = notebook && kernels.controllerOf(notebook);
+        const engine = notebook && kernels.engineOf(notebook);
+        if (!target || !notebook || !controller || !engine) return;
+        return runner.execute(
+          engine,
+          controller,
+          notebook,
+          [target],
+          "top-to-bottom",
+        );
+      }),
+    );
+  };
+  if (workspace.isTrusted) start();
+  else context.subscriptions.push(workspace.onDidGrantWorkspaceTrust(start));
 }
 
-async function create(extension: "ccnb" | "cppcnb") {
-  const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
-  const uri = await vscode.window.showSaveDialog({
-    title: "New notebook",
-    saveLabel: "Create",
-    defaultUri: folder && vscode.Uri.joinPath(folder, "notebook." + extension),
-    filters: {
-      [extension === "ccnb" ? "C notebook" : "C++ notebook"]: [extension],
-    },
-  });
-  if (!uri) return;
-  // Clover reads an empty file as an empty notebook.
-  await vscode.workspace.fs.writeFile(uri, new Uint8Array());
-  await vscode.commands.executeCommand(
-    "vscode.openWith",
-    uri,
-    NotebookEditors.type,
+async function create(language: "c" | "c++") {
+  const cell = new vscode.NotebookCellData(
+    vscode.NotebookCellKind.Code,
+    "",
+    languageId(language),
   );
+  const notebook = await vscode.workspace.openNotebookDocument(
+    notebookTypes[language],
+    new vscode.NotebookData([cell]),
+  );
+  await vscode.window.showNotebookDocument(notebook);
 }
+
+function selectedCell() {
+  const editor = vscode.window.activeNotebookEditor;
+  return editor && isOurs(editor.notebook)
+    ? editor.notebook.cellAt(editor.selection.start)
+    : undefined;
+}
+
+async function changeKind(
+  cell: vscode.NotebookCell | undefined,
+  declarations: boolean,
+) {
+  const target = cell ?? selectedCell();
+  if (!target) return;
+  const { kind: _, ...rest } = target.metadata as CellMetadata;
+  const edit = new vscode.WorkspaceEdit();
+  edit.set(target.notebook.uri, [
+    vscode.NotebookEdit.updateCellMetadata(target.index, {
+      ...rest,
+      ...(declarations && { kind: "declarations" }),
+    }),
+  ]);
+  await vscode.workspace.applyEdit(edit);
+}
+
+/** Says below a cell that its code is outside of main. */
+const declarationsLabel: vscode.NotebookCellStatusBarItemProvider = {
+  provideCellStatusBarItems(cell) {
+    if (!isOurs(cell.notebook) || cell.kind !== vscode.NotebookCellKind.Code)
+      return;
+    const isDeclarations =
+      (cell.metadata as CellMetadata).kind === "declarations";
+    const item = new vscode.NotebookCellStatusBarItem(
+      isDeclarations
+        ? "$(symbol-namespace) Declarations"
+        : "$(code) Statements",
+      vscode.NotebookCellStatusBarAlignment.Right,
+    );
+    item.tooltip = isDeclarations
+      ? "Functions, types and macros for the whole notebook. Click to make it a cell of statements."
+      : "Runs as part of main. Click to make it a cell for functions, types and macros.";
+    item.command = {
+      title: "",
+      command: isDeclarations
+        ? "clover-notebook.statements"
+        : "clover-notebook.declarations",
+      arguments: [cell],
+    };
+    return item;
+  },
+};

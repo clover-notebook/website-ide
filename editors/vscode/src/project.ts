@@ -1,6 +1,8 @@
 import { posix } from "node:path";
 import * as vscode from "vscode";
-import type { HostFile } from "../../../src/host/protocol";
+import { docFromBytes } from "../../../src/contents";
+import type { Doc } from "../../../src/model";
+import { setsOptions } from "../../../src/project/projectOptions";
 
 // What a notebook gets of a large project. The files nearest to it come first.
 const mostFiles = 1500;
@@ -48,7 +50,7 @@ export class Project {
   }
 
   /** Reads a file, with what is typed but not saved yet. */
-  async read(uri: vscode.Uri): Promise<HostFile | undefined> {
+  private async read(uri: vscode.Uri): Promise<Doc | undefined> {
     const path = this.pathOf(uri);
     if (path === undefined) return;
     const open = vscode.workspace.textDocuments.find(
@@ -56,22 +58,26 @@ export class Project {
         document.isDirty && document.uri.toString() === uri.toString(),
     );
     if (open)
-      return { path, base64: Buffer.from(open.getText()).toString("base64") };
+      return docFromBytes(path, new TextEncoder().encode(open.getText()));
     try {
       const { type, size } = await vscode.workspace.fs.stat(uri);
       if (!(type & vscode.FileType.File) || size > largestFile) return;
-      const bytes = await vscode.workspace.fs.readFile(uri);
-      return { path, base64: Buffer.from(bytes).toString("base64") };
+      return docFromBytes(path, await vscode.workspace.fs.readFile(uri));
     } catch {
-      // It went away meanwhile.
+      // It went away meanwhile, or is a notebook with mistakes in it.
       return;
     }
   }
 
-  async readAll() {
-    const found = (
+  private async find() {
+    return (
       await vscode.workspace.findFiles(this.pattern, undefined, 20_000)
     ).filter((uri) => this.includes(uri));
+  }
+
+  /** Everything that a program in the built-in compiler can reach. */
+  async readAll() {
+    const found = await this.find();
     const folder = posix.dirname(this.pathOf(this.notebook) ?? "");
     const rank = (uri: vscode.Uri) => {
       const path = this.pathOf(uri)!;
@@ -79,18 +85,32 @@ export class Project {
       return steps + (code.test(path) ? 0 : 100);
     };
     found.sort((a, b) => rank(a) - rank(b));
-    const files: HostFile[] = [];
+    const files: Doc[] = [];
     let bytes = 0;
     for (let i = 0; i < found.length && files.length < mostFiles; i += 50) {
       const some = await Promise.all(
         found.slice(i, i + 50).map((uri) => this.read(uri)),
       );
       for (const file of some) {
-        if (!file || bytes + file.base64.length > mostBytes) continue;
-        bytes += file.base64.length;
+        const size = file?.bytes?.length ?? file?.source.length ?? 0;
+        if (!file || bytes + size > mostBytes) continue;
+        bytes += size;
         files.push(file);
       }
     }
     return files;
+  }
+
+  /** The names of all files, with only those read that say how to build. */
+  async readOptions(): Promise<Doc[]> {
+    const files = await Promise.all(
+      (await this.find()).map(async (uri) => {
+        const name = this.pathOf(uri)!;
+        return setsOptions(name)
+          ? this.read(uri)
+          : { id: name, name, source: "" };
+      }),
+    );
+    return files.filter((file) => file !== undefined);
   }
 }
