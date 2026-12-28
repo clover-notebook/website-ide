@@ -15,9 +15,7 @@ import {
 } from "lucide-react";
 import { isCsv } from "../csv";
 import { isImage } from "../images";
-import { host } from "../host/host";
 import { isCppSource, isHeader, isNotebook } from "../language";
-import { toBase64 } from "../runtime/encodeMedia";
 import { BrandMark, LetterMark } from "./Brand";
 import { SmoothHeight } from "./Rearrange";
 import { dialogIn, dialogOut } from "./motion";
@@ -148,20 +146,6 @@ export function download(name: string, data: string | Blob | Uint8Array) {
               ? "text/plain;charset=utf-8"
               : "application/octet-stream",
         });
-  // Another editor asks where to save it, because its page can't.
-  if (host) {
-    const { send } = host;
-    void blob
-      .arrayBuffer()
-      .then((bytes) =>
-        send({
-          type: "download",
-          name,
-          base64: toBase64(new Uint8Array(bytes)),
-        }),
-      );
-    return;
-  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

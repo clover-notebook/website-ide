@@ -40,7 +40,6 @@ import {
   X,
   Columns2,
 } from "lucide-react";
-import { host } from "../host/host";
 import { canMap } from "../codeMap/model";
 import { fixHere } from "../editor/quickFixes";
 import { fileBeside } from "../sideBySide";
@@ -78,25 +77,6 @@ export function programActions(
       do: () => choose(name),
     })),
   ];
-}
-
-// These keys do something else in the editor around Clover.
-const itsKeys = ["Ctrl Shift S", "Ctrl P", "Ctrl ,"];
-
-export const isHere = (action: Action) => !host || !action.alone;
-
-/** The menu bar, without what the editor around Clover does itself. */
-export function menusHere(...menus: Parameters<typeof applicationMenus>) {
-  const all = applicationMenus(...menus);
-  for (const name of Object.keys(all) as (keyof Menus)[])
-    all[name] = all[name]
-      .filter(isHere)
-      .map((action) =>
-        host && itsKeys.includes(action.key ?? "")
-          ? { ...action, key: undefined }
-          : action,
-      );
-  return all;
 }
 
 // The menu bar. The command palette offers these actions and paletteActions.
@@ -137,26 +117,22 @@ export function applicationMenus(
     File: [
       {
         label: t("New file"),
-        alone: true,
         do: () => c.create(),
         key: "Ctrl Alt N",
         icon: <FilePlus2 />,
       },
       {
         label: t("New notebook"),
-        alone: true,
         do: () => c.create("New notebook"),
         icon: <BookOpen />,
       },
       {
         label: t("New folder"),
-        alone: true,
         do: () => c.create("New folder"),
         icon: <FolderPlus />,
       },
       {
         label: t("New workspace…"),
-        alone: true,
         do: () => c.create("New workspace"),
         disabled: r.busy,
         icon: <Folders />,
@@ -165,7 +141,6 @@ export function applicationMenus(
         ? [
             {
               label: t("Switch workspace"),
-              alone: true,
               do: () => c.showDialog({ type: "workspaces" }),
               disabled: r.busy,
             },
@@ -173,20 +148,17 @@ export function applicationMenus(
         : []),
       {
         label: t("Open files…"),
-        alone: true,
         do: c.pickFiles,
         key: "Ctrl O",
         icon: <FileInput />,
       },
       {
         label: t("Open folder…"),
-        alone: true,
         do: c.pickFolder,
         icon: <FolderOpen />,
       },
       {
         label: t("Download file"),
-        alone: true,
         do: () => c.exportFile(),
         key: "Ctrl Shift S",
         disabled: !file,
@@ -207,24 +179,20 @@ export function applicationMenus(
         : []),
       {
         label: t("Export workspace ZIP"),
-        alone: true,
         do: c.exportWorkspace,
         disabled: !w.files.length && !w.folders?.length,
       },
       {
         label: t("Saved work and storage…"),
-        alone: true,
         do: () => c.showDialog({ type: "storage" }),
       },
       {
         label: t("Open GitHub repository…"),
-        alone: true,
         icon: <FolderGit2 />,
         do: c.showRepositories,
       },
       {
         label: t("Sync with GitHub…"),
-        alone: true,
         icon: <Cloud />,
         do: () => c.showDialog({ type: "sync" }),
       },
@@ -235,13 +203,11 @@ export function applicationMenus(
       },
       {
         label: t("Rename file"),
-        alone: true,
         do: () => c.create("Rename file", file),
         disabled: !file,
       },
       {
         label: t("Close tab"),
-        alone: true,
         do: () => file && c.closeTabs([file]),
         disabled: !file,
       },
@@ -268,21 +234,18 @@ export function applicationMenus(
       },
       {
         label: t("Switch between source and header"),
-        alone: true,
         key: "F4",
         do: () => c.switchToCounterpart?.(),
         disabled: !c.switchToCounterpart,
       },
       {
         label: t("Go back"),
-        alone: true,
         key: "Ctrl F12",
         do: c.goBack,
         disabled: !w.files.length,
       },
       {
         label: t("Go forward"),
-        alone: true,
         key: "Ctrl Shift F12",
         do: c.goForward,
         disabled: !w.files.length,
@@ -344,7 +307,6 @@ export function applicationMenus(
         ? [
             {
               label: t("Two files side by side"),
-              alone: true,
               key: "Shift F4",
               checked: !!fileBeside(w),
               do: c.toggleSides,
@@ -472,15 +434,13 @@ export function applicationMenus(
       },
     ],
     Help: [
-      { label: t("Guided tour"), alone: true, do: c.startTour },
+      { label: t("Guided tour"), do: c.startTour },
       {
         label: t("Source file tutorial"),
-        alone: true,
         do: () => c.openTutorial("program"),
       },
       {
         label: t("Notebook tutorial"),
-        alone: true,
         do: () => c.openTutorial("notebook"),
       },
       { label: t("Shortcuts"), do: () => c.showDialog({ type: "keys" }) },
@@ -514,14 +474,13 @@ export function paletteActions(c: Commands, s: Settings): Action[] {
       : []),
     {
       label: t("Search workspace"),
-      alone: true,
       key: "Ctrl Shift F",
       do: c.searchWorkspace,
     },
-    { label: "GitHub", alone: true, do: c.showRepositories },
-    { label: t("Commit"), alone: true, do: () => c.showSide("Commit") },
+    { label: "GitHub", do: c.showRepositories },
+    { label: t("Commit"), do: () => c.showSide("Commit") },
     { label: t("Variables"), do: () => c.showSide("Variables") },
-    { label: t("Debugger"), alone: true, do: () => c.showSide("Debugger") },
+    { label: t("Debugger"), do: () => c.showSide("Debugger") },
     { label: t("TODO Explorer"), do: () => c.showSide("TODO Explorer") },
     { label: t("Libraries"), do: () => c.showSide("Libraries") },
     { label: t("History"), do: () => c.showSide("History") },

@@ -94,6 +94,7 @@ class Session {
       ordered: false,
       livesOn: language === "c++",
       send: (event) => events.push(event),
+      controls: () => ({ x: 0, y: 0, keys: [], buttons: 0 }),
       ask: async () => this.answers.shift() ?? null,
       signal,
     });

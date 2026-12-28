@@ -1,4 +1,4 @@
-// Draws charts and plays sounds below the cells, in the colors of VS Code.
+// Draws charts, plays sounds and shows the windows of programs below the cells, in the colors of VS Code.
 import { describe, type Chart } from "../../../../src/charts";
 import type { Series } from "../../../../src/model";
 import type { Palette } from "../../../../src/themes";
@@ -8,10 +8,17 @@ import {
   readAt,
   seriesColor,
 } from "../../../../src/ui/paintChart";
+import { showGraphics } from "./graphics";
 import styles from "./style.css?inline";
 
 // The part of VS Code's interface for renderers that this uses.
-type OutputItem = {
+export type RendererContext = {
+  postMessage?: (message: unknown) => void;
+  onDidReceiveMessage?: (listen: (message: unknown) => void) => {
+    dispose: () => void;
+  };
+};
+export type OutputItem = {
   id: string;
   mime: string;
   metadata?: unknown;
@@ -170,7 +177,7 @@ function showSound(item: OutputItem, stops: (() => void)[]) {
   return [figure];
 }
 
-export const activate = () => ({
+export const activate = (context: RendererContext) => ({
   renderOutputItem(item: OutputItem, element: HTMLElement) {
     clean(item.id);
     const stops: (() => void)[] = [];
@@ -179,7 +186,9 @@ export const activate = () => ({
     style.textContent = styles;
     const shown = item.mime.endsWith("sound")
       ? showSound(item, stops)
-      : showCharts(item, stops);
+      : item.mime.endsWith("graphics+json")
+        ? showGraphics(context, item, stops)
+        : showCharts(item, stops);
     element.replaceChildren(style, ...shown);
   },
   disposeOutputItem(id?: string) {

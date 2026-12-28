@@ -165,9 +165,7 @@ export class BuiltInEngine implements Engine {
         if (ended) return;
         if (event.type === "input")
           return void run.ask().then((input) => ended || answer({ input }));
-        // Without a window, nothing is pressed.
-        if (event.type === "frame")
-          answer({ controls: { x: 0, y: 0, keys: [], buttons: 0 } });
+        if (event.type === "frame") answer({ controls: run.controls() });
         if (event.type === "exit") {
           void keepFiles(job, event.files);
         }

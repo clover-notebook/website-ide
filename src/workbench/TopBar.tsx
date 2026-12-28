@@ -22,7 +22,6 @@ import {
 import type { Runner } from "../runtime/useRunner";
 import { BrandSignature } from "../ui/Brand";
 import { IconButton, keyHint, TextOnly } from "../ui/common";
-import { host } from "../host/host";
 import { isRunnable } from "../workspace";
 import type { MenuAt } from "./Menu";
 import {
@@ -103,7 +102,7 @@ export function TopBar({
       >
         <Search />
         <span>{t("Search files, functions and commands")}</span>
-        {!host && keyHint("Ctrl K")}
+        {keyHint("Ctrl K")}
       </button>
       <span className="fill" />
       <IconButton

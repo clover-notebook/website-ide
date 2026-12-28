@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { openChildWindow, openWindowOnTop, type View } from "../ui/childWindow";
-import { host } from "../host/host";
 import { t } from "../i18n/translate.ts";
 
 // The terminal's own browser window. `view` is set while the terminal is there,
@@ -63,6 +62,5 @@ export function useTerminalWindow() {
 }
 export type TerminalWindow = ReturnType<typeof useTerminalWindow>;
 // Phones would open a tab instead, and pause the page that runs the program.
-// Another editor allows no windows either.
 export const terminalWindowAvailable = () =>
-  !host && !matchMedia("(hover: none)").matches;
+  !matchMedia("(hover: none)").matches;

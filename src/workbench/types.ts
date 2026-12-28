@@ -23,8 +23,6 @@ export type Action = {
   // Leaves the menu open, so it can be switched back with another click.
   keepOpen?: boolean;
   divider?: boolean;
-  // Left out inside another editor, which does this itself.
-  alone?: boolean;
   year?: number;
   // Drawn as the zoom row instead of a button.
   zoomRow?: boolean;

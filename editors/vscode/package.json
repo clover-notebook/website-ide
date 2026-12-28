@@ -80,11 +80,13 @@
     "notebookRenderer": [
       {
         "id": "clover-notebook.charts",
-        "displayName": "Charts and sounds",
+        "displayName": "Charts, sounds and graphics",
+        "requiresMessaging": "optional",
         "entrypoint": "./renderer.js",
         "mimeTypes": [
           "application/vnd.clover-notebook.charts+json",
-          "application/vnd.clover-notebook.sound"
+          "application/vnd.clover-notebook.sound",
+          "application/vnd.clover-notebook.graphics+json"
         ]
       }
     ],

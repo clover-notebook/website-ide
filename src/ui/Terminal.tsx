@@ -38,7 +38,7 @@ import type { Notify } from "../notice";
 import type { Problem } from "../notebook";
 import { basename } from "../paths";
 import { codeFonts } from "../codeFonts";
-import { textFont } from "../runtime/graphics";
+import { keyCode, paintFrame } from "./paintFrame";
 import { Pictures, Sounds } from "./Media";
 import { Plots } from "./Plot";
 import { previewPaste, type Paste } from "../runtime/paste";
@@ -74,74 +74,12 @@ function Graphics({ r }: { r: Runner }) {
     keys.current = { ...keys.current, buttons: 0, keys: [] };
   }
   useLayoutEffect(() => {
-    const c = canvas.current!.getContext("2d")!;
-    let clipped = false;
-    const unclip = () => {
-      if (clipped) c.restore();
-      clipped = false;
-    };
-    for (const [op, x, y, a, b, color, label] of frame.draw) {
-      c.strokeStyle = c.fillStyle =
-        "#" + (color >>> 0).toString(16).padStart(8, "0");
-      switch (op) {
-        case 0:
-          c.clearRect(0, 0, frame.width, frame.height);
-          c.fillRect(0, 0, frame.width, frame.height);
-          break;
-        case 1:
-          c.beginPath();
-          c.arc(x, y, Math.max(0, a), 0, Math.PI * 2);
-          c.fill();
-          break;
-        case 2:
-          c.fillRect(x, y, a, b);
-          break;
-        case 3:
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(a, b);
-          c.stroke();
-          break;
-        case 4:
-          c.font = textFont(a);
-          c.textBaseline = "top";
-          c.fillText(label, x, y);
-          break;
-        case 5:
-          unclip();
-          c.save();
-          clipped = true;
-          c.beginPath();
-          c.rect(x, y, a, b);
-          c.clip();
-          break;
-        case 6:
-          unclip();
-          break;
-      }
-    }
-    unclip();
+    paintFrame(canvas.current!.getContext("2d")!, frame);
   }, [frame]);
   useEffect(() => {
     canvas.current?.focus();
     return reset;
   }, []);
-  const codes: Record<string, number> = {
-    ArrowDown: 264,
-    ArrowLeft: 263,
-    ArrowRight: 262,
-    ArrowUp: 265,
-    Escape: 256,
-    Enter: 257,
-    Backspace: 259,
-    Shift: 340,
-    Control: 341,
-    Alt: 342,
-  };
-  // Other named keys, such as CapsLock, have no code.
-  const key = (value: string) =>
-    codes[value] ??
-    (value.length === 1 ? value.toUpperCase().charCodeAt(0) : 0);
   return (
     <div className="game">
       <canvas
@@ -169,8 +107,8 @@ function Graphics({ r }: { r: Runner }) {
         onKeyDown={(e) => {
           if (e.key === "Tab") return;
           e.preventDefault();
-          if (!keys.current.keys.includes(key(e.key)))
-            keys.current.keys.push(key(e.key));
+          if (!keys.current.keys.includes(keyCode(e.key)))
+            keys.current.keys.push(keyCode(e.key));
           if ([...e.key].length === 1 && !e.ctrlKey && !e.metaKey)
             keys.current.typed = (keys.current.typed ?? "") + e.key;
         }}
@@ -180,7 +118,9 @@ function Graphics({ r }: { r: Runner }) {
           keys.current.wheel = (keys.current.wheel ?? 0) - e.deltaY / step;
         }}
         onKeyUp={(e) => {
-          keys.current.keys = keys.current.keys.filter((k) => k !== key(e.key));
+          keys.current.keys = keys.current.keys.filter(
+            (k) => k !== keyCode(e.key),
+          );
         }}
       />
       <IconButton
