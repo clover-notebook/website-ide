@@ -138,6 +138,23 @@ test("stops at a breakpoint, steps into another file and shows values", async ({
   await expect(lit(page)).toHaveCount(0);
 });
 
+test("a program can be debugged right after a run, and the other way round", async ({
+  page,
+}) => {
+  await openProject(page, list, "main.c");
+  await mark(page, 8);
+  await page.keyboard.press("F8");
+  await expect(page.locator(".console")).toContainText("code 0", slow);
+  await page.locator(".top").getByRole("button", { name: "Debug" }).click();
+  await expect(place(page)).toContainText("main.c:8", slow);
+  await page.keyboard.press("F8");
+  await expect(bar(page)).toBeHidden();
+
+  await page.keyboard.press("F8");
+  await expect(page.locator(".console")).toContainText("Run main.c", slow);
+  await expect(page.locator(".console")).toContainText("code 0", slow);
+});
+
 test("breakpoints have conditions, follow their line and stay after a reload", async ({
   page,
 }) => {
