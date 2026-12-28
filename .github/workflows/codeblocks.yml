@@ -1,0 +1,135 @@
+name: Code::Blocks plugin
+# Apart from the website, because it downloads Code::Blocks.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - editors/codeblocks/**
+      - editors/cells/**
+      - src/model.ts
+      - src/notebook.ts
+      - src/runtime/chartRecorder.ts
+      - scripts/libraries.mjs
+      - .github/workflows/codeblocks.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeblocks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CODEBLOCKS: https://downloads.sourceforge.net/project/codeblocks
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    # An older system than most, so that the plugin also starts on newer ones.
+    container: debian:12
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl xz-utils unzip git g++ cmake ninja-build \
+            libwxgtk3.2-dev libwxgtk-media3.2-dev xvfb openbox xdotool imagemagick x11-utils fonts-dejavu-core
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      # The headers that notebooks can include.
+      - run: node -e 'import("./scripts/libraries.mjs").then((it) => it.prepareSources())'
+      - uses: actions/cache@v5
+        with:
+          path: downloads
+          key: codeblocks-25.03-linux-1
+      - name: Download Code::Blocks
+        run: |
+          mkdir -p downloads && cd downloads
+          [ -f source.tar.xz ] || curl -fsSL --retry 5 -o source.tar.xz $CODEBLOCKS/Sources/25.03/codeblocks_25.03.tar.xz
+          [ -f debian.tar.xz ] || curl -fsSL --retry 5 -o debian.tar.xz $CODEBLOCKS/Binaries/25.03/Linux/codeblocks_25.03_amd64_debian12.tar.xz
+          echo "b0f6aa5908d336d7f41f9576b2418ac7d27efbc59282aa8c9171d88cea74049e  source.tar.xz" | sha256sum -c
+          echo "02a5f0f629f84edc2f3ef94bea717a62df3efb87626bec94db4b094997828c9e  debian.tar.xz" | sha256sum -c
+          mkdir ../source ../debian
+          tar xf source.tar.xz -C ../source --strip-components=1
+          tar xf debian.tar.xz -C ../debian
+      - name: Build
+        run: |
+          cmake -S editors/codeblocks -B build -G Ninja -DCODEBLOCKS_SOURCE="$PWD/source/src"
+          ninja -C build
+      - name: Compare with the website
+        run: CORE=build/core node --test editors/codeblocks/tests/core.test.mjs
+      - name: Try it in Code::Blocks
+        run: |
+          apt-get install -y --no-install-recommends $(find "$PWD/debian" -name 'codeblocks_*.deb' -o -name 'codeblocks-common_*.deb' -o -name 'libcodeblocks0_*.deb')
+          Xvfb :7 -screen 0 1440x900x24 &
+          export DISPLAY=:7
+          for _ in $(seq 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 0.5; done
+          openbox &
+          sleep 1
+          editors/codeblocks/tests/try.sh build/*.cbplugin linux.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: codeblocks-linux
+          path: |
+            build/*.cbplugin
+            linux.png
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node -e 'import("./scripts/libraries.mjs").then((it) => it.prepareSources())'
+      - uses: actions/cache@v5
+        with:
+          path: downloads
+          key: codeblocks-25.03-windows-1
+      - name: Download Code::Blocks with its compiler
+        run: |
+          mkdir -p downloads && cd downloads
+          [ -f source.tar.xz ] || curl -fsSL --retry 5 -o source.tar.xz $CODEBLOCKS/Sources/25.03/codeblocks_25.03.tar.xz
+          [ -f program.zip ] || curl -fsSL --retry 5 -o program.zip $CODEBLOCKS/Binaries/25.03/Windows/codeblocks-25.03mingw-nosetup.zip
+          [ -f wx.tar.bz2 ] || curl -fsSL --retry 5 -o wx.tar.bz2 https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.7/wxWidgets-3.2.7.tar.bz2
+          sha256sum -c <<END
+          b0f6aa5908d336d7f41f9576b2418ac7d27efbc59282aa8c9171d88cea74049e  source.tar.xz
+          e5436a4971301d757dce114b1de3d8589cd46bc64c1b8c149f41a8c85b78b5a1  program.zip
+          69a1722f874d91cd1c9e742b72df49e0fab02890782cf794791c3104cee868c6  wx.tar.bz2
+          END
+          mkdir ../source ../wx
+          tar xf source.tar.xz -C ../source --strip-components=1 --wildcards '*/src/include' '*/src/sdk/wxscintilla/include'
+          tar xf wx.tar.bz2 -C ../wx --strip-components=1 --wildcards '*/include'
+          7z x -y -bso0 -o../program program.zip
+      - name: Build
+        run: |
+          here=$(cygpath -m "$PWD")
+          export PATH="$PWD/program/MinGW/bin:$PATH"
+          cmake -S editors/codeblocks -B build -G Ninja -DCMAKE_CXX_COMPILER="$here/program/MinGW/bin/g++.exe" \
+            -DCODEBLOCKS_SOURCE="$here/source/src" -DCODEBLOCKS_PROGRAM="$here/program" -DWX_INCLUDE="$here/wx/include"
+          cmake --build build
+      - name: Try it in Code::Blocks
+        shell: pwsh
+        run: editors/codeblocks/tests/try.ps1 "$PWD\program" (Get-Item build\*.cbplugin).FullName "$PWD\windows.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: codeblocks-windows
+          path: |
+            build/*.cbplugin
+            windows.png
+          retention-days: 14

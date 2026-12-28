@@ -2,10 +2,11 @@
 
 The notebooks of Clover Notebook (`.ccnb` and `.cppcnb`) also open in other editors. There they are a part of that editor: its own cells, buttons, colors, settings and compilers, with nothing of our interface. What is the same everywhere is how cells run, what they show, and the file.
 
-| Editor                | Where                                  | Compilers                                  |
-| --------------------- | -------------------------------------- | ------------------------------------------ |
-| VS Code and relatives | [`editors/vscode/`](../editors/vscode) | GCC and Clang, or the one of the website   |
-| CLion                 | [`editors/clion/`](../editors/clion)   | GCC and Clang from the toolchains of CLion |
+| Editor                | Where                                          | Compilers                                  |
+| --------------------- | ---------------------------------------------- | ------------------------------------------ |
+| VS Code and relatives | [`editors/vscode/`](../editors/vscode)         | GCC and Clang, or the one of the website   |
+| CLion                 | [`editors/clion/`](../editors/clion)           | GCC and Clang from the toolchains of CLion |
+| Code::Blocks          | [`editors/codeblocks/`](../editors/codeblocks) | GCC and Clang as set up in Code::Blocks    |
 
 [`editors/cells/`](../editors/cells) has what every one of them needs to run cells with an installed compiler. Its [README](../editors/cells/README.md) describes the messages between a program and the editor. Start there for a new editor.
 
@@ -104,3 +105,42 @@ Without a screen, start the tests with `xvfb-run`. `-Ppictures=some-folder` make
 2. `./gradlew buildPlugin verifyPlugin` makes the ZIP and runs the checks of the JetBrains Marketplace.
 
 GitHub does the same when something of the plugin changes, and keeps the ZIP for two weeks on the page of its run. In CLion, **Settings**, **Plugins**, the gear, **Install Plugin from Disk** installs it. Publishing one is Celeste's decision.
+
+## Code::Blocks
+
+A plugin in C++ for Code::Blocks 25.03. It draws a notebook with the editors, icons and colors of Code::Blocks, in an ordinary tab. Its [README](../editors/codeblocks/README.md) is for users.
+
+| File                                                                     | Responsibility                                                             |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `core/`                                                                  | Everything without a window, which the tests compare with the website      |
+| `core/json.cpp`, `notebook.cpp`                                          | Reads and writes files, as `src/model.ts` does                             |
+| `core/plan.cpp`, `problems.cpp`                                          | Makes a program of the cells and reads mistakes, as `src/notebook.ts` does |
+| `core/messages.cpp`, `recorder.cpp`, `streams.cpp`                       | What a program sends: marks of cells, charts, pictures and sounds          |
+| `core/chart.cpp`, `markdown.cpp`, `text.cpp`                             | How charts and texts are laid out                                          |
+| `core/history.cpp`                                                       | Undo and Redo for the whole notebook                                       |
+| `ui/plugin.cpp`, `settings.cpp`                                          | Connects it to Code::Blocks: menus, opening files, the settings page       |
+| `ui/toolchain.cpp`, `runner.cpp`, `process.cpp`                          | The compiler and options that apply, building and running                  |
+| `ui/notebooktab.cpp`, `cellview.cpp`, `outputpanel.cpp`, `chartview.cpp` | The notebook, a cell, and what it shows                                    |
+
+`core/` repeats in C++ what `planNotebook`, the file format and `chart.js` of [clover-libraries](https://github.com/clover-notebook/clover-libraries) do. Change both together.
+
+Some traps:
+
+- **Code::Blocks for Windows builds wxWidgets with `WXWIN_COMPATIBILITY_3_0` set to 0.** With the usual 1, a plugin compiles and starts, but calls the wrong functions and hangs. `CMakeLists.txt` sets it.
+- Code::Blocks installs a `.cbplugin` only if the library inside has the name of the file before its first hyphen.
+- The menu takes shortcuts before a cell gets them on Windows, so `CellView` listens to `wxEVT_CHAR_HOOK`.
+- Before the plugin is removed or updated, its tabs must close, because their code goes away. So that question can't be canceled.
+
+### Build it
+
+It needs the [source of Code::Blocks 25.03](https://sourceforge.net/projects/codeblocks/files/Sources/25.03/) for its headers, and `npm test` once for our libraries. On Linux, also the development files of wxWidgets 3.2:
+
+```sh
+cmake -S editors/codeblocks -B build -DCODEBLOCKS_SOURCE=/path/to/codeblocks_25.03/src
+cmake --build build     # makes build/notebooks-….cbplugin
+CORE=build/core node --test editors/codeblocks/tests/core.test.mjs
+```
+
+On Windows it must be the compiler that comes with Code::Blocks, and it also needs the headers of wxWidgets 3.2.7. `.github/workflows/codeblocks.yml` has all the commands. Build on an old Linux, as that file does, so that the plugin also starts on others.
+
+`tests/try.sh` and `tests/try.ps1` start Code::Blocks with the plugin, run a notebook with `F9` and save it. GitHub does this on both systems when something of the plugin changes, and keeps the files for two weeks on the page of its run, with a picture. For the version, change `VERSION` in `CMakeLists.txt`. Publishing one is Celeste's decision.

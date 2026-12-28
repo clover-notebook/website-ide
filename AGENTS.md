@@ -103,7 +103,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/runtime/debugger/`              | The debugger: where a program can stop, its variables, watches and steps                  |
 | `src/account/`                       | The optional Clover Notebook account, switched off until it is online                     |
 | `src/sync/`                          | Syncing with a private repository: GitHub calls, storage format, merging                  |
-| `editors/`                           | Notebooks as a part of VS Code and CLion. `scripts/editors.ts` puts them together.        |
+| `editors/`                           | Notebooks as a part of VS Code, CLion and Code::Blocks. See docs/editors.md.              |
 | `helper/sign-in.js`                  | The one part on a server: exchanges a GitHub sign-in code for a token                     |
 | `src/repositories/`                  | Opening a GitHub repository, committing to it, getting changes and merging them           |
 | `src/links/`                         | Links that open code: reading and making them, what is official, where the code goes      |
@@ -135,7 +135,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 **How a program ends:** `runtime/ending.ts` ends it with a trap for `exit()` and for errors of the page, because C++ would catch a JavaScript error like an exception of its own. `runtime/wasiFixes.ts` corrects mistakes of the WASI package. `runtime/fileFacts.ts` keeps what that package leaves out about files: their times and how many names they have. Programs find a folder for temporary files in `TMPDIR`, which is not part of the workspace. `scripts/temporary-files.c` uses it for `tmpfile` and `tmpnam`, which the C library of C23 and C++ lacks.
 
-**How notebooks work in other editors:** each extension in `editors/` uses the cells, buttons, colors and compilers of its editor, and nothing of our interface. [docs/editors.md](docs/editors.md) describes them. VS Code uses `src/` directly, so keep what it imports free of React. CLion repeats some of it in Java: when `planNotebook`, the file format or the charts change, change `editors/clion/` too. `editors/cells/` has what a program with an installed compiler is linked with.
+**How notebooks work in other editors:** each extension in `editors/` uses the cells, buttons, colors and compilers of its editor, and nothing of our interface. [docs/editors.md](docs/editors.md) describes them. VS Code uses `src/` directly, so keep what it imports free of React. CLion repeats some of it in Java and Code::Blocks in C++: when `planNotebook`, the file format or the charts change, change `editors/clion/` and `editors/codeblocks/src/core/` too. `editors/cells/` has what a program with an installed compiler is linked with.
 
 **How C++ notebooks work:** the name decides, `.cppcnb`, as `languageOf` says. `Doc.language` is only for the first ones, `.ccnb` files that name C++ inside. Rename with `renameDoc`, which keeps both in step. `planNotebook` makes a C++ program of the cells. In Free mode it ends the last step before the objects are destroyed (`livesOn`), and `SessionRun.hidden` drops what they print then.
 
