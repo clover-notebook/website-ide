@@ -15,7 +15,7 @@ import { PathUpdates } from "./PathUpdates";
 import { LanguageSwitch } from "../ui/LanguageSwitch";
 import type { Location } from "../ui/Sidebar";
 import { repository, website } from "./links";
-import { shortcuts } from "./shortcuts";
+import { shownShortcuts } from "./shortcuts";
 import type { Entry, NamePurpose } from "./types";
 import { rich } from "../i18n/rich";
 import { msg, plural, t } from "../i18n/translate";
@@ -430,7 +430,7 @@ export function ShortcutsDialog({ close }: Close) {
   return (
     <Modal title={t("Shortcuts")} close={close}>
       <div className="shortcuts">
-        {shortcuts.map(([name, key]) => (
+        {shownShortcuts.map(([name, key]) => (
           <div key={name}>
             {t(name)}
             {keyHint(t(key))}

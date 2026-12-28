@@ -18,6 +18,7 @@ export function useVim({
   commands,
   navigation,
   save,
+  closeInHost,
   notify,
 }: {
   enabled: boolean;
@@ -27,6 +28,8 @@ export function useVim({
   commands: Commands;
   navigation: EditorNavigation;
   save: () => void;
+  // Set while another editor, such as VS Code, has the tabs.
+  closeInHost?: () => void;
   notify: Notify;
 }) {
   const [mode, setMode] = useState("normal");
@@ -38,6 +41,7 @@ export function useVim({
 
   // Closing also goes on in the next file, so that the keyboard keeps working.
   function close(docs: Doc[]) {
+    if (closeInHost) return closeInHost();
     const { active: next } = closeTabs(workspace, docs);
     const doc = files.find(({ id }) => id === next);
     if (doc) navigation.open({ doc }, [doc], (old) => closeTabs(old, docs));

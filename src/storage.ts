@@ -52,9 +52,9 @@ static inline double clamp(double x, double min, double max) {
   };
 }
 /** The settings of a first visit. */
-export const firstSettings = (): Settings => ({
+export const firstSettings = (scheme = systemScheme()): Settings => ({
   ...defaults,
-  ...defaultTheme(systemScheme()),
+  ...defaultTheme(scheme),
 });
 export type Project = { workspace: Workspace; versions: HistoryStep[] };
 export type Saved = Project & {
@@ -100,18 +100,29 @@ export async function restore(): Promise<Saved> {
   });
   if (!result)
     return { workspace: starter(), settings: firstSettings(), versions: [] };
-  const settings = {
+  return {
+    ...upgradeProject(result),
+    settings: restoreSettings(result.settings),
+    others: (inactive ?? result.others)?.map(upgradeProject),
+  };
+}
+/** Settings that any earlier version saved. */
+export function restoreSettings(
+  saved: Partial<Settings>,
+  scheme = systemScheme(),
+): Settings {
+  const settings: Settings = {
     ...defaults,
-    ...result.settings,
-    ...restoreTheme(result.settings, systemScheme()),
+    ...saved,
+    ...restoreTheme(saved, scheme),
   };
   settings.language = restoreLanguage(settings.language);
   settings.standard = restoreStandard(settings.standard);
   settings.cppStandard = restoreCppStandard(settings.cppStandard);
-  settings.strictness = restoreStrictness(result.settings);
+  settings.strictness = restoreStrictness(saved);
   settings.parameterHelp = restoreParameterHelp(settings.parameterHelp);
   // Who used Clover before it had a tour needs no welcome.
-  settings.welcomed = result.settings.welcomed ?? true;
+  settings.welcomed = saved.welcomed ?? true;
   settings.zoom = restoreZoom(settings.zoom);
   settings.motionSpeed = restoreMotionSpeed(settings.motionSpeed);
   settings.glassTransparency = restoreGlassTransparency(
@@ -120,11 +131,7 @@ export async function restore(): Promise<Saved> {
   settings.codeFont = restoreCodeFont(settings.codeFont);
   settings.minimapLook = restoreMinimapLook(settings.minimapLook);
   settings.print = restorePrintOptions(settings.print);
-  return {
-    ...upgradeProject(result),
-    settings,
-    others: (inactive ?? result.others)?.map(upgradeProject),
-  };
+  return settings;
 }
 // GitHub keys have records of their own, so they never travel with a workspace.
 export const loadConnection = () => loadRecord<Connection>("github");
@@ -142,7 +149,24 @@ export const saveSignIn = (signIn?: SignIn) =>
 // Libraries that the user added, a record each, so that two tabs can add some at
 // the same time and a large one is not written again with every other change.
 const libraryRecord = "library:";
+type LibraryKeeper = {
+  list: UserLibrary[];
+  save: (libraries: UserLibrary[]) => void;
+};
+let keeper: LibraryKeeper | undefined;
+/** Leaves these libraries to the editor that Clover runs in. */
+export function keepLibrariesIn(other: LibraryKeeper) {
+  keeper = other;
+}
+function changeKept(library: UserLibrary, added: UserLibrary[]) {
+  const rest = keeper!.list.filter(
+    (other) => libraryId(other) !== libraryId(library),
+  );
+  keeper!.list = [...rest, ...added];
+  keeper!.save(keeper!.list);
+}
 export async function loadLibraries(): Promise<UserLibrary[]> {
+  if (keeper) return keeper.list;
   if (!db) return [];
   const store = db.transaction("workbench").objectStore("workbench");
   return new Promise((resolve, reject) => {
@@ -154,6 +178,7 @@ export async function loadLibraries(): Promise<UserLibrary[]> {
   });
 }
 export async function saveLibrary(library: UserLibrary) {
+  if (keeper) return changeKept(library, [library]);
   if (!db) throw Error("Storage is unavailable.");
   const write = () => saveRecord(libraryRecord + libraryId(library), library);
   await write().catch(async (error) => {
@@ -161,8 +186,10 @@ export async function saveLibrary(library: UserLibrary) {
     await write();
   });
 }
-export const deleteLibrary = (library: UserLibrary) =>
-  saveRecord(libraryRecord + libraryId(library), undefined);
+export async function deleteLibrary(library: UserLibrary) {
+  if (keeper) return changeKept(library, []);
+  await saveRecord(libraryRecord + libraryId(library), undefined);
+}
 
 // When Clover last asked the browser to keep the saved work.
 export const loadAskedToKeep = () => loadRecord<number>("asked-to-keep");

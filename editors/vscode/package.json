@@ -1,0 +1,117 @@
+{
+  "name": "clover-notebook",
+  "displayName": "Clover Notebook",
+  "description": "C and C++ notebooks that run right away, with charts, pictures and the compiler included. Opens .ccnb and .cppcnb files.",
+  "version": "0.1.0",
+  "publisher": "clover-notebook",
+  "license": "MIT",
+  "homepage": "https://clover-notebook.net",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/clover-notebook/website-ide.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": "https://github.com/clover-notebook/website-ide/issues",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Notebooks",
+    "Programming Languages",
+    "Visualization"
+  ],
+  "keywords": [
+    "c",
+    "c++",
+    "cpp",
+    "notebook",
+    "ccnb",
+    "cppcnb",
+    "clang",
+    "webassembly",
+    "plot"
+  ],
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#0e111a",
+    "theme": "dark"
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Notebooks open, but nothing in them runs until you agree."
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "clover-notebook",
+        "aliases": [
+          "Clover Notebook"
+        ],
+        "extensions": [
+          ".ccnb",
+          ".cppcnb"
+        ],
+        "icon": {
+          "light": "./notebook.svg",
+          "dark": "./notebook.svg"
+        }
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "clover-notebook.notebook",
+        "displayName": "Clover Notebook",
+        "selector": [
+          {
+            "filenamePattern": "*.ccnb"
+          },
+          {
+            "filenamePattern": "*.cppcnb"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "clover-notebook.new",
+        "title": "New C Notebook",
+        "category": "Clover Notebook"
+      },
+      {
+        "command": "clover-notebook.newCpp",
+        "title": "New C++ Notebook",
+        "category": "Clover Notebook"
+      },
+      {
+        "command": "clover-notebook.runAll",
+        "title": "Run All Cells",
+        "category": "Clover Notebook",
+        "enablement": "activeCustomEditorId == 'clover-notebook.notebook'"
+      },
+      {
+        "command": "clover-notebook.stop",
+        "title": "Stop",
+        "category": "Clover Notebook",
+        "enablement": "activeCustomEditorId == 'clover-notebook.notebook'"
+      }
+    ],
+    "menus": {
+      "file/newFile": [
+        {
+          "command": "clover-notebook.new"
+        },
+        {
+          "command": "clover-notebook.newCpp"
+        }
+      ]
+    }
+  }
+}
