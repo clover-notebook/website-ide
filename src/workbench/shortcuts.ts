@@ -1,4 +1,3 @@
-import { host } from "../host/host.ts";
 import { msg } from "../i18n/translate.ts";
 // Shown in Help, Shortcuts.
 export const shortcuts = [
@@ -56,13 +55,6 @@ export const shortcuts = [
   [msg("Reset zoom"), "Alt + Shift + 0"],
   [msg("Settings"), "Ctrl + ,"],
 ] as const;
-// What the editor around Clover does with its own keys, or has no use for.
-const alone =
-  /^(Command palette|New file|Open files|Explorer|Tabs|Two files|Highlight|Download active|Print|Toggle terminal|Toggle sidebar|Search workspace|Switch between|Go back|Start the debugger|Debugger|Add or remove|Settings$)/;
-/** Those that work here. */
-export const shownShortcuts = shortcuts.filter(
-  ([name]) => !host || !alone.test(name),
-);
 export type ShortcutName = (typeof shortcuts)[number][0];
 export const shortcutKey = (name: ShortcutName) =>
   shortcuts.find(([label]) => label === name)![1];

@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: &paths
       - editors/clion/**
-      - src/host/**
+      - editors/cells/**
       - scripts/editors.ts
       - .github/workflows/clion.yml
   pull_request:

@@ -1,0 +1,56 @@
+.top .clover-account svg {
+  width: 19px;
+  height: 19px;
+}
+.account-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.account-about {
+  max-width: 270px;
+  padding: 6px 9px 10px;
+}
+.account-about b {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-about p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.account-about.signed-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-about .account-initial {
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+}
+.account-about span:not(.account-initial) {
+  min-width: 0;
+  line-height: 1.35;
+}
+.account-about span:not(.account-initial) > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-about small {
+  color: var(--muted);
+  font-size: 11px;
+}

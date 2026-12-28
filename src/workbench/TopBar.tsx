@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import {
   Bug,
   ChevronDown,
@@ -22,7 +22,6 @@ import {
 import type { Runner } from "../runtime/useRunner";
 import { BrandSignature } from "../ui/Brand";
 import { IconButton, keyHint, TextOnly } from "../ui/common";
-import { host } from "../host/host";
 import { isRunnable } from "../workspace";
 import type { MenuAt } from "./Menu";
 import {
@@ -46,6 +45,7 @@ export function TopBar({
   openMenu,
   menuAt,
   commands: c,
+  children,
 }: {
   file?: Doc;
   // What Run starts, and its name if the project lists it.
@@ -60,6 +60,8 @@ export function TopBar({
   openMenu?: string;
   menuAt: MenuAt;
   commands: Commands;
+  // The account, once it is online.
+  children?: ReactNode;
 }) {
   const textOnly = useContext(TextOnly);
   const canRun = isRunnable(program);
@@ -100,7 +102,7 @@ export function TopBar({
       >
         <Search />
         <span>{t("Search files, functions and commands")}</span>
-        {!host && keyHint("Ctrl K")}
+        {keyHint("Ctrl K")}
       </button>
       <span className="fill" />
       <IconButton
@@ -237,6 +239,7 @@ export function TopBar({
           {textOnly ? t("More") : <ChevronDown />}
         </button>
       </div>
+      {children}
       <IconButton
         label={t("All commands")}
         textLabel={t("Menu")}

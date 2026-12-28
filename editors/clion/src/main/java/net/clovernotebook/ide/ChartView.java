@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.ui.ColorUtil;
 import com.intellij.ui.JBColor;
+import com.intellij.ui.scale.JBUIScale;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import java.awt.BasicStroke;
@@ -499,7 +500,7 @@ final class ChartView extends JPanel {
       g.setColor(COLORS[i % COLORS.length]);
       var stroke = g.getStroke();
       g.setStroke(
-          new BasicStroke(JBUI.scale(2.35f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+          new BasicStroke(JBUIScale.scale(2.35f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
       g.draw(path);
       g.setStroke(stroke);
       var mark = reading ? nearest(one) : one.points().length == 1 ? one.points()[0] : null;
@@ -510,7 +511,7 @@ final class ChartView extends JPanel {
               toX(mark[0]) - radius, toY(mark[1]) - radius, 2 * radius, 2 * radius);
       g.fill(dot);
       g.setColor(EditorColorsManager.getInstance().getGlobalScheme().getDefaultBackground());
-      g.setStroke(new BasicStroke(JBUI.scale(2f)));
+      g.setStroke(new BasicStroke(JBUIScale.scale(2f)));
       g.draw(dot);
       g.setStroke(stroke);
     }
@@ -596,7 +597,7 @@ final class ChartView extends JPanel {
     var picked = slot();
     if (picked >= 0) {
       g.setColor(UIUtil.getLabelForeground());
-      g.setStroke(new BasicStroke(JBUI.scale(1.5f)));
+      g.setStroke(new BasicStroke(JBUIScale.scale(1.5f)));
       g.draw(
           new Rectangle2D.Double(
               left + picked % columns * width,

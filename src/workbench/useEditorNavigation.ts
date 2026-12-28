@@ -7,7 +7,6 @@ import {
 } from "react";
 import type { Doc, Workspace } from "../model";
 import { leave, noTrail, step, type Place, type Trail } from "../places";
-import { host } from "../host/host";
 import { jump } from "../ui/Editor";
 import { Editors } from "../ui/editors";
 import { reveal } from "../ui/motion";
@@ -106,9 +105,6 @@ export function useEditorNavigation({
     docs = [location.doc],
     change?: (old: Workspace) => Workspace,
   ) {
-    const { doc, line, col } = location;
-    if (host && doc.id !== workspace.active && workspace.files.includes(doc))
-      return host.send({ type: "show", path: doc.name, line, column: col });
     leaveHere();
     show(location, docs, change);
   }

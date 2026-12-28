@@ -6,7 +6,9 @@ import {
   type Problem,
   type Step,
 } from "../../../src/notebook";
-import type { Event, Trace } from "../../../src/runtime/protocol";
+import type { Event, Frame, Trace } from "../../../src/runtime/protocol";
+import { catalogOf } from "../../../src/catalog";
+import type { Language } from "../../../src/language";
 import type { Doc, ExecutionMode } from "../../../src/model";
 import type { Engine, Job } from "./engine";
 import {
@@ -20,7 +22,7 @@ import {
 } from "./format";
 import { settingsFor } from "./settings";
 import type { Mistakes } from "./mistakes";
-import { Graphics } from "./graphics";
+import type { Graphics, Window } from "./graphics";
 
 type Session = {
   steps: Step[];
@@ -148,6 +150,7 @@ export class Runner {
     let late = false;
     const settings = settingsFor(notebook.uri);
     const limited = new AbortController();
+    const window = this.graphics.window();
     const arm = () => {
       clearTimeout(timer);
       if (settings.timeLimit)
@@ -177,6 +180,13 @@ export class Runner {
         current = place;
         current.start();
         current.write(built.text, true);
+        const header =
+          !controller.id.endsWith(".built-in") &&
+          missingHeader(built.text, language);
+        if (header)
+          current.note(
+            `${header} isn’t installed for this compiler. Built-in Clang has it: click the compiler at the top right to change it.`,
+          );
         return false;
       }
       arm();
@@ -193,6 +203,7 @@ export class Runner {
           if (line !== null) current.write(line + "\n", false, true);
           return line;
         },
+        controls: () => window.take(),
         send: (event) => {
           if (event.type === "cell") {
             const next = shown.get(plan.indices[event.index])!;
@@ -200,8 +211,7 @@ export class Runner {
             current = next;
             current.start();
             current.order(++order);
-          } else if (event.type === "frame")
-            this.graphics.show(notebook, event);
+          } else if (event.type === "frame") current.picture(window, event);
           else current.receive(event);
           if (event.type === "exit" && event.code === 0) {
             if (event.traces) {
@@ -229,12 +239,25 @@ export class Runner {
       return false;
     } finally {
       clearTimeout(timer);
+      window.close();
       signal.removeEventListener("abort", stopped);
       this.orders.set(key, order);
       current.end(good);
       for (const output of shown.values()) output.end(undefined);
     }
   }
+}
+
+/** A header that the compiler didn't find, but that the built-in one has. */
+function missingHeader(text: string, language: Language) {
+  const [, gcc, clang] =
+    /fatal error: (?:(\S+): No such file|'([^']+)' file not found)/.exec(
+      text,
+    ) ?? [];
+  const header = gcc ?? clang;
+  return catalogOf(language, true).find(
+    (entry) => entry.header === header && !entry.blocked,
+  )?.header;
 }
 
 /** What one cell shows while it runs. */
@@ -245,6 +268,7 @@ class CellOutput {
   // The output that more text goes to.
   private open:
     { output: vscode.NotebookCellOutput; error: boolean } | undefined;
+  private window: Window | undefined;
   private readonly metadata: OutputMetadata;
   lastLine = "";
 
@@ -271,6 +295,13 @@ class CellOutput {
     if (!this.started) this.execution.start();
     this.ended = true;
     const now = this.started ? Date.now() : undefined;
+    const { output } = this.window ?? {};
+    const last = this.window?.item();
+    // Otherwise the first picture is back after scrolling.
+    if (output && last)
+      this.changes = this.changes.then(() =>
+        this.execution.replaceOutputItems(last, output),
+      );
     // It ignores what arrives after the end.
     this.changes = this.changes.then(
       () => this.execution.end(good, now),
@@ -300,6 +331,14 @@ class CellOutput {
       typed ? { ...this.metadata, extra: true } : this.metadata,
     );
     this.open = typed ? undefined : { output, error };
+    this.add(output);
+  }
+  /** Shows the window of a program, which stays the same output. */
+  picture(window: Window, frame: Frame) {
+    const output = window.show(frame, this.metadata);
+    if (!output) return;
+    this.open = undefined;
+    this.window = window;
     this.add(output);
   }
   /** Says something of ours, which the file doesn't keep. */

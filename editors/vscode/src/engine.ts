@@ -1,6 +1,6 @@
 import type { Language } from "../../../src/language";
 import type { Problem } from "../../../src/notebook";
-import type { Event, Trace } from "../../../src/runtime/protocol";
+import type { Controls, Event, Trace } from "../../../src/runtime/protocol";
 import type { Project } from "./project";
 import type { NotebookSettings } from "./settings";
 
@@ -26,6 +26,8 @@ export type Run = {
   send: (event: Event) => void;
   // A line, or null at the end of the input.
   ask: () => Promise<string | null>;
+  /** What is pressed in the window of a program, for its next picture. */
+  controls: () => Controls;
   signal: AbortSignal;
 };
 export type Program = {

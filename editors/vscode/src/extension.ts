@@ -19,11 +19,13 @@ const isOurs = ({ notebookType }: vscode.NotebookDocument) =>
 
 export function activate(context: vscode.ExtensionContext) {
   const mistakes = new Mistakes();
-  const runner = new Runner(mistakes, new Graphics());
+  const graphics = new Graphics();
+  const runner = new Runner(mistakes, graphics);
   const { registerCommand } = vscode.commands;
   const { workspace } = vscode;
   context.subscriptions.push(
     mistakes,
+    graphics,
     workspace.registerNotebookSerializer(
       notebookTypes.c,
       new CloverSerializer("c"),

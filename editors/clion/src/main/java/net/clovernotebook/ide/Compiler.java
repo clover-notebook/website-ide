@@ -17,12 +17,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.Nullable;
 
 /** GCC or Clang of a toolchain of CLion, and what it can do. */
-record Compiler(CPPEnvironment environment, String path, boolean clang, String target) {
+/** `headers` is the folder with the headers that belong to the compiler itself. */
+record Compiler(
+    CPPEnvironment environment, String path, boolean clang, String target, String headers) {
   record Said(boolean failed, String text) {}
 
   private static final Map<String, String[]> ABOUT = new ConcurrentHashMap<>();
@@ -69,17 +72,18 @@ record Compiler(CPPEnvironment environment, String path, boolean clang, String t
         ABOUT.computeIfAbsent(
             path,
             key -> {
-              var asked = new Compiler(environment, path, false, "");
+              var asked = new Compiler(environment, path, false, "", "");
               try {
                 return new String[] {
                   asked.call(List.of("--version"), folder, null).text(),
-                  asked.call(List.of("-dumpmachine"), folder, null).text()
+                  asked.call(List.of("-dumpmachine"), folder, null).text(),
+                  asked.call(List.of("-print-file-name=include"), folder, null).text().strip()
                 };
               } catch (ExecutionException error) {
-                return new String[] {"", ""};
+                return new String[] {"", "", ""};
               }
             });
-    return new Compiler(environment, path, CLANG.matcher(about[0]).find(), about[1]);
+    return new Compiler(environment, path, CLANG.matcher(about[0]).find(), about[1], about[2]);
   }
 
   private static @Nullable String find(CPPToolchains.Toolchain toolchain, boolean cpp) {
@@ -94,11 +98,14 @@ record Compiler(CPPEnvironment environment, String path, boolean clang, String t
           var inHome = new File(home, "bin/" + file);
           if (inHome.canExecute()) return inHome.getPath();
         }
-    for (var name : names) {
-      var file =
-          PathEnvironmentVariableUtil.findInPath(SystemInfo.isWindows ? name + ".exe" : name);
-      if (file != null) return file.getPath();
-    }
+    var folders =
+        PathEnvironmentVariableUtil.getPathDirs(
+            Objects.requireNonNullElse(PathEnvironmentVariableUtil.getPathVariableValue(), ""));
+    for (var name : names)
+      for (var folder : folders) {
+        var file = new File(folder, SystemInfo.isWindows ? name + ".exe" : name);
+        if (file.isFile() && file.canExecute()) return file.getPath();
+      }
     return null;
   }
 

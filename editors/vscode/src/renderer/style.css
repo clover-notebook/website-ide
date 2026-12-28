@@ -67,3 +67,11 @@
 .vscode-high-contrast:not(.vscode-high-contrast-light) .clover-sound audio {
   color-scheme: dark;
 }
+.clover-graphics {
+  display: block;
+  max-width: 100%;
+  margin: 4px 0 12px;
+}
+.clover-graphics:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}

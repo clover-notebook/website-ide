@@ -39,6 +39,7 @@ import java.awt.FlowLayout;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BoxLayout;
@@ -69,10 +70,11 @@ final class NotebookEditor extends UserDataHolderBase
   private final JPanel panel = new Root();
   private final Alarm later;
   private final Session session;
+  private final LiveMistakes mistakes;
   // Undo of a new, removed or moved cell needs a document that it belongs to.
   private final Document structure = EditorFactory.getInstance().createDocument("");
   private CellView selected;
-  private boolean topToBottom;
+  private volatile boolean topToBottom;
   private final boolean namesCpp;
   // Whether what is on the screen is on its way into the file, or the other way around.
   private boolean storing, reading;
@@ -94,6 +96,8 @@ final class NotebookEditor extends UserDataHolderBase
     cpp = namesCpp || "cppcnb".equals(file.getExtension());
     session = new Session(this);
     Disposer.register(this, session);
+    mistakes = new LiveMistakes(this);
+    Disposer.register(this, mistakes);
 
     var actions = ActionManager.getInstance();
     var toolbar =
@@ -119,6 +123,10 @@ final class NotebookEditor extends UserDataHolderBase
     if (notebook != null) load(notebook);
     else fail(wrong);
     follow();
+    cells.stream()
+        .filter(cell -> cell.kind() != Kind.MARKDOWN)
+        .findFirst()
+        .ifPresent(Typing::prepare);
   }
 
   /** Everything inside of the notebook can find it. */
@@ -143,6 +151,12 @@ final class NotebookEditor extends UserDataHolderBase
 
   boolean isTopToBottom() {
     return topToBottom;
+  }
+
+  /** Where the notebook is, for the files that it includes and reads. */
+  Path folder() {
+    var parent = file.getParent();
+    return Path.of(parent == null ? project.getBasePath() : parent.getPath());
   }
 
   Session session() {
@@ -259,6 +273,7 @@ final class NotebookEditor extends UserDataHolderBase
                 var view = event.getDocument().getUserData(CellView.KEY);
                 if (view == null || view.notebook != NotebookEditor.this) return;
                 storeLater();
+                mistakes.changed();
                 column.revalidate();
               }
             },
@@ -370,6 +385,7 @@ final class NotebookEditor extends UserDataHolderBase
     }
     known.forEach(Disposer::dispose);
     arrange();
+    mistakes.changed();
     if (!cells.contains(selected)) {
       selected = null;
       select(cells.getFirst());
@@ -595,6 +611,7 @@ final class NotebookEditor extends UserDataHolderBase
   @Override
   public void dispose() {
     if (!later.isEmpty()) store();
+    if (!project.isDisposed()) Clangd.of(project).close(file.getUrl());
     cells.forEach(Disposer::dispose);
     cells.clear();
   }
