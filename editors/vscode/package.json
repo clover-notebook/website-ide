@@ -379,6 +379,13 @@
           }
         }
       }
+    ],
+    "keybindings": [
+      {
+        "command": "notebook.cell.execute",
+        "key": "ctrl+enter",
+        "when": "notebookEditorFocused && notebookType =~ /^clover-c(pp)?$/ && !inlineChatFocused"
+      }
     ]
   },
   "activationEvents": [

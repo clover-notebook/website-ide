@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { posix } from "node:path";
 import * as vscode from "vscode";
 import { docFromBytes } from "../../../src/contents";
@@ -20,9 +21,20 @@ export class Project {
   // Its folder could be a whole disk.
   readonly pattern: vscode.RelativePattern;
 
+  // Whether there are any files: a new notebook without a folder has none.
+  private readonly empty: boolean;
+
   constructor(private readonly notebook: vscode.Uri) {
-    const folder = vscode.workspace.getWorkspaceFolder(notebook);
-    this.root = folder?.uri ?? vscode.Uri.joinPath(notebook, "..");
+    const isNew = notebook.scheme === "untitled";
+    const folder =
+      vscode.workspace.getWorkspaceFolder(notebook) ??
+      (isNew ? vscode.workspace.workspaceFolders?.[0] : undefined);
+    this.empty = isNew && !folder;
+    this.root =
+      folder?.uri ??
+      (isNew
+        ? vscode.Uri.file(homedir())
+        : vscode.Uri.joinPath(notebook, ".."));
     this.pattern = new vscode.RelativePattern(this.root, folder ? "**/*" : "*");
   }
 
@@ -71,6 +83,7 @@ export class Project {
   }
 
   private async find() {
+    if (this.empty) return [];
     return (
       await vscode.workspace.findFiles(this.pattern, undefined, 20_000)
     ).filter((uri) => this.includes(uri));
@@ -119,6 +132,7 @@ export class Project {
   /** The same with headers, kept until something changes. Every key press can
    * ask for them. */
   readHeaders() {
+    if (this.empty) return Promise.resolve([]);
     const key = this.root.toString() + this.pattern.pattern;
     const known = kept.get(key);
     // Nothing watches files outside of the folders that are open.

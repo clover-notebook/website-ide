@@ -161,6 +161,8 @@ async function create(language: "c" | "c++") {
     new vscode.NotebookData([cell]),
   );
   await vscode.window.showNotebookDocument(notebook);
+  // So that the user can start typing.
+  await vscode.commands.executeCommand("notebook.cell.edit");
 }
 
 function selectedCell() {

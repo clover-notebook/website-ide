@@ -162,15 +162,23 @@ export class Typing
     const scope = (cpp && /(?:\w+::)+$/.exec(before)?.[0]) || "";
     const output = await ask(source, from);
     if (token.isCancellationRequested) return;
-    const options: Option[] = cpp
+    let options: Option[] = cpp
       ? cppOptions(output, member ? "member" : scope ? "scope" : "anywhere")
       : clangOptions(output, member);
     if (!member) {
       if (cpp) await loadCppNames();
-      const known = new Set(options.map(({ label }) => label));
       const words = cpp
         ? cppWords(settings.cppStandard, doc, files, id, source, from, scope)
         : standardWords(settings.standard, doc, files, id, source);
+      // The headers of Clang's library bring others with them that those of
+      // another compiler don't, so a name comes with its own header.
+      if (scope) {
+        const elsewhere = new Set(
+          words.filter(({ include }) => include).map(({ label }) => label),
+        );
+        options = options.filter(({ label }) => !elsewhere.has(label));
+      }
+      const known = new Set(options.map(({ label }) => label));
       options.push(...words.filter(({ label }) => !known.has(label)));
     }
     const range = new vscode.Range(

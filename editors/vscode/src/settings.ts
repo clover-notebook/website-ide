@@ -7,6 +7,7 @@ import {
   type Standard,
 } from "../../../src/model";
 import { restoreStrictness, type Strictness } from "../../../src/strictness";
+import { Project } from "./project";
 
 export type NotebookSettings = {
   standard: Standard;
@@ -31,12 +32,14 @@ const texts = (value: unknown) =>
 /** The settings for one notebook, whose folder can have its own. */
 export function settingsFor(uri: vscode.Uri): NotebookSettings {
   const settings = vscode.workspace.getConfiguration("cloverNotebook", uri);
-  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  const { root } = new Project(uri);
+  const beside =
+    uri.scheme === "untitled" ? root : vscode.Uri.joinPath(uri, "..");
   // The variables that people know from other extensions.
   const filled = (text: string) =>
     text
-      .replaceAll("${workspaceFolder}", folder?.uri.fsPath ?? "")
-      .replaceAll("${fileDirname}", vscode.Uri.joinPath(uri, "..").fsPath)
+      .replaceAll("${workspaceFolder}", root.fsPath)
+      .replaceAll("${fileDirname}", beside.fsPath)
       .replace(/\$\{env:(\w+)\}/g, (_, name) => process.env[name] ?? "");
   const list = (name: string) => texts(settings.get(name)).map(filled);
   const env = settings.get<Record<string, unknown>>("env") ?? {};
