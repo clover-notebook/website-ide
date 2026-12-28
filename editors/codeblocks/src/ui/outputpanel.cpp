@@ -116,8 +116,8 @@ public:
     SoundPanel(wxWindow *parent, const Sound &from, const Look &look) : wxPanel(parent), wav(from.wav) {
         SetBackgroundColour(look.background);
         auto *row = new wxBoxSizer(wxHORIZONTAL);
-        auto *play = new wxButton(this, wxID_ANY, _("Play"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
-        auto *keep = new wxButton(this, wxID_ANY, _("Save..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
+        auto *play = new wxButton(this, wxID_ANY, _("Play"));
+        auto *keep = new wxButton(this, wxID_ANY, _("Save..."));
         auto *name = new wxStaticText(this, wxID_ANY, from.title.empty() ? _("Sound") : fromUtf8(from.title));
         name->SetForegroundColour(look.text);
         row->Add(play);

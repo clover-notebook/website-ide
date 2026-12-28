@@ -40,7 +40,7 @@ std::string explainCells(const std::string &text) {
     static const std::regex outside("function definition is not allowed here|(templates|namespaces) can only be |"
                                     "templates cannot be declared inside of a local class|"
                                     "a function-definition is not allowed here|a template declaration cannot appear at block scope|"
-                                    "'namespace' definition is not allowed here");
+                                    "namespace.{1,3} definition is not allowed here");
     for (const Problem &problem : readProblems(text))
         if (problem.cell >= 0 && std::regex_search(problem.message, outside))
             return text + (text.empty() || text.back() == '\n' ? "" : "\n") +

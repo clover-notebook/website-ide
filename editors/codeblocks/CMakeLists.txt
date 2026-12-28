@@ -45,7 +45,8 @@ if(CODEBLOCKS_SOURCE)
     DEPENDS ${FILES} resources.cmake VERBATIM)
 
   add_library(notebooks MODULE ${CORE} ${UI} "${RESOURCE_CODE}")
-  set_target_properties(notebooks PROPERTIES PREFIX "" OUTPUT_NAME $<IF:$<BOOL:${WIN32}>,notebooks,libnotebooks>)
+  # Code::Blocks only installs a library with the name of the package.
+  set_target_properties(notebooks PROPERTIES PREFIX "")
   target_include_directories(notebooks PRIVATE src)
   # Their headers give many warnings of their own.
   target_include_directories(notebooks SYSTEM PRIVATE

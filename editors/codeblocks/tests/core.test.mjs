@@ -7,8 +7,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { decodeNotebook, serialize } from "../../../src/model.ts";
-import { diagnostics, planNotebook } from "../../../src/notebook.ts";
+import { diagnostics, explainCells, planNotebook } from "../../../src/notebook.ts";
 import { chartRecorder } from "../../../src/runtime/chartRecorder.ts";
+import { measure, pretty, readAt, ticks } from "../../../libraries/clover/plot/chart.js";
 
 const core = resolve(process.env.CORE ?? "core");
 const call = (args, input) =>
@@ -129,6 +130,87 @@ test("reads what a program draws like the website", () => {
   const output = { text: "before\n\x1b]other;[4][48]after\x1b", ...charts.take() };
   const cells = [{ kind: "code", source: "", output }];
   assert.equal(call(["output", "c", token], program), serialize({ name: "a.ccnb", cells }));
+});
+
+test("measures charts like the website", () => {
+  const wave = Array.from({ length: 60 }, (_, i) => Math.sin(i * 7.3) * 10 + i / 9);
+  const charts = [
+    { kind: "lines", series: [
+      { name: "a", points: wave.map((y, i) => [i * 1.7, y]) },
+      { name: "b", points: [[3, -40], [3, 40], [90, 1e9]] },
+    ] },
+    { kind: "lines", x: "x", y: "y", title: "One point", series: [{ name: "a", points: [[2, 5]] }] },
+    { kind: "bars", labels: ["p", "é", "q"], series: [
+      { name: "a", values: [3, null, -1.5] },
+      { name: "b", values: [1, 2, 8e-7] },
+    ] },
+    { kind: "histogram", series: [{ name: "a", values: wave }, { name: "b", values: wave.map((n) => n * n) }] },
+    { kind: "histogram", bins: 7, series: [{ name: "a", values: wave }] },
+    { kind: "histogram", series: [{ name: "a", values: [5, 5, 5] }] },
+    { kind: "heatmap", name: "h", columns: 5, values: wave.map((n, i) => (i % 11 ? n : null)) },
+  ];
+  const cells = [{ kind: "code", source: "", output: { text: "", series: [], charts } }];
+  const size = { width: 640, height: 280 };
+  for (const hides of [[], [1], [0, 1]]) {
+    const lines = [];
+    for (const chart of decodeNotebook(file(cells)).cells[0].output.charts) {
+      const hidden = (chart.series ?? []).filter((_, i) => hides[i]).map((s) => s.name);
+      const view = measure(chart, hidden);
+      lines.push(["active", ...view.active].join(" "), "x " + view.x.join(" "), "y " + view.y.join(" "));
+      for (const bin of view.bins) lines.push(`bin ${bin.from} ${bin.to}`, ...bin.counts);
+      for (const n of [...ticks(view.x, 9), ...ticks(view.y, 5)]) lines.push("tick " + pretty(n));
+      for (let y = 10; y < 280; y += 53)
+        for (let x = 40; x < 640; x += 37) {
+          const reading = readAt(view, size, { x, y });
+          if (!reading) continue;
+          lines.push(`${x} ${y} ${reading.title} ${reading.slot ?? -1}`);
+          for (const row of reading.rows) lines.push(`${row.name} = ${row.value}`);
+        }
+    }
+    assert.deepEqual(call(["charts", "c", ...hides], file(cells)).trim().split("\n"), lines.map(String));
+  }
+});
+
+test("turns the bytes of a program into text", () => {
+  const bytes = Buffer.concat([
+    Buffer.from("é 😀\r\nend\rx"),
+    Buffer.from([0xff, 0xc3, 0x28, 0xed, 0xa0, 0x80, 0x41, 0xe2, 0x82]),
+  ]);
+  assert.equal(call(["text"], bytes), "é 😀\nend\rx\ufffd\ufffd(\ufffd\ufffd\ufffdA\ufffd\ufffd");
+});
+
+test("keeps errors with the cell that they come from", () => {
+  const mark = (step) => `\x1b]t0;cell;${step}\x07`;
+  const input = [
+    "1" + mark(0) + "one" + mark(1) + "two",
+    "2" + mark(0) + "wrong",
+    "2" + mark(1) + "bad",
+    "1" + "\x1b]t0;point;-;1;2\x07" + "end",
+  ].join("\n");
+  assert.equal(call(["streams", "c", "t0"], input), "|[0]one!wrong|[1]two!bad|<point>end|");
+});
+
+test("goes back and forward through edits", () => {
+  const cells = [{ kind: "code", source: "a" }, { kind: "code", source: "z" }];
+  assert.equal(
+    call(["history", "c", "b", "c", "wait", "d", "undo", "undo", "redo", "remove", "undo", "undo", "e", "redo"], file(cells)),
+    ["2:ab u", "2:abc u", "2:abc u", "2:abcd u", "2:abc u r", "2:a r", "2:abc u r", "1:z u", "2:abc u r", "2:a r", "2:ae u", "2:ae u", ""].join("\n"),
+  );
+});
+
+test("says where functions go", () => {
+  for (const words of [
+    "function definition is not allowed here",
+    "a function-definition is not allowed here before '{' token",
+    "‘namespace’ definition is not allowed here",
+    "'namespace' definition is not allowed here",
+    "templates can only be declared in namespace or class scope",
+  ]) {
+    const said = call(["explain"], `cell-2.cpp:1:1: error: ${words}\n`);
+    assert.match(said, /Declarations cell/, words);
+    assert.ok(explainCells([{ message: words, line: 1, col: 1, severity: "error", file: "cell-2.cpp" }])[0].hint, words);
+  }
+  assert.doesNotMatch(call(["explain"], "cell-2.cpp:1:1: error: expected ';'\n"), /Declarations/);
 });
 
 test("reads the messages of GCC and Clang", () => {

@@ -84,11 +84,17 @@ void NotebookPlugin::OnAttach() {
 void NotebookPlugin::OnRelease(bool appShutDown) {
     filter.reset();
     if (!appShutDown) {
-        // Tabs can't stay without the code that draws them.
+        // Tabs can't stay without the code that draws them, so nothing here can be canceled.
         EditorManager *editors = Manager::Get()->GetEditorManager();
         for (int i = editors->GetEditorsCount() - 1; i >= 0; --i)
-            if (auto *tab = dynamic_cast<NotebookTab *>(editors->GetEditor(i)))
-                if (tab->QueryClose()) editors->Close(tab, true);
+            if (auto *tab = dynamic_cast<NotebookTab *>(editors->GetEditor(i))) {
+                while (tab->GetModified() &&
+                       cbMessageBox(wxString::Format(_("%s closes together with the plugin.\n\nSave the changes?"), tab->GetShortName()),
+                                    _("Save file"), wxYES_NO | wxICON_QUESTION | wxSTAY_ON_TOP) == wxID_YES &&
+                       !tab->Save()) {
+                }
+                editors->Close(tab, true);
+            }
     }
     removeWorkFolder();
 }

@@ -210,7 +210,7 @@ wxString Toolchain::link(const std::vector<wxString> &objects, const wxString &p
                             program, "", "");
     // As clockArguments of editors/cells/arguments.ts
     if (clocks) {
-        wxString names = platform::windows ? "time _time64 clock"
+        wxString names = platform::windows ? "time _time64 clock __imp__time64 __imp_clock __imp_Sleep"
                                            : "time clock clock_gettime timespec_get gettimeofday nanosleep usleep sleep"
                                              " clock_nanosleep thrd_sleep _ZNSt3__16chrono12system_clock3nowEv"
                                              " _ZNSt3__16chrono12steady_clock3nowEv _ZNSt3__113random_deviceclEv";

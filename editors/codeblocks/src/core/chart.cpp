@@ -199,9 +199,10 @@ bool readAt(const Chart &chart, const ChartView &view, double width, double heig
     if (chart.kind == Chart::Kind::lines) {
         for (int i : view.active) {
             const auto &points = chart.lines[i].points;
-            const Point near = *std::min_element(points.begin(), points.end(), [&](const Point &a, const Point &b) {
-                return std::fabs(a.x - value) < std::fabs(b.x - value);
-            });
+            Point near = points.front();
+            // The last one of those that are equally near
+            for (const Point &point : points)
+                if (std::fabs(point.x - value) <= std::fabs(near.x - value)) near = point;
             reading.marks.push_back({i, near.x, near.y});
             reading.rows.push_back({chart.lines[i].name, pretty(near.y)});
         }

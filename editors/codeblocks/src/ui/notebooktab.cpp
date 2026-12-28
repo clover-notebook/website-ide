@@ -208,6 +208,8 @@ void NotebookTab::createTools() {
     order->Append(_("Top to bottom"));
     order->SetToolTip(_("Any order: a cell goes on from the cells that ran before it.\n"
                         "Top to bottom: a cell always runs with all cells above it."));
+    // Some themes only leave room for the first of them.
+    order->SetMinSize(wxSize(order->GetTextExtent(_("Top to bottom")).x + FromDIP(52), -1));
     tools->AddControl(order);
     add(toolClear, "", picture("resources", "history_clear.png"), _("Clear all outputs"));
     tools->AddStretchableSpace();
