@@ -15,7 +15,7 @@ The website and the built-in compiler run a notebook in WebAssembly. This folder
 | File              | Purpose                                                                                                                                                                                                                 |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clover_cells.c`  | Marks where each cell starts, and hands over charts, pictures and sounds. `-DCLOVER_PLOT`, `-DCLOVER_PICTURE` and `-DCLOVER_SOUND` add the functions of a header, only for notebooks that include it.                   |
-| `clover_clocks.c` | Remembers the time and random numbers. `clockArguments` in `arguments.ts` has the options that the linker needs. Apple's linker can't do it, so there the notebook is compiled with `-include clover_clocks.h` instead. |
+| `clover_clocks.c` | Remembers the time and random numbers. `clockArguments` in `arguments.ts` has the options that the linker needs. Apple's linker can't do it and needs none: a program there prefers its own functions, which have the real names. |
 
 Both are compiled once, with the C compiler, and kept. If linking fails because of `clover_clocks.c`, for example with an unusual linker, leave it out: everything else works without it.
 

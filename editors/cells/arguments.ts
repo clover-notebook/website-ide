@@ -75,10 +75,10 @@ const reading =
 export const readsInput = (code: string) => reading.test(code);
 
 /** How a notebook can get the same time again, as clover_clocks.c explains. */
-export type Clocks = "linker" | "header" | "none";
+export type Clocks = "linker" | "names" | "none";
 export const clocksFor = (target: string): Clocks =>
   /apple|darwin/.test(target)
-    ? "header"
+    ? "names"
     : /msvc/.test(target)
       ? "none"
       : "linker";

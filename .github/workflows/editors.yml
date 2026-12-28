@@ -31,28 +31,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - name: Look
-        if: runner.os == 'macOS'
-        run: |
-          cd editors/cells
-          printf '#include <time.h>\n#include <stdio.h>\nint clover_step;\nint main(void){printf("%%ld\\n",(long)time(NULL));return 0;}' > /tmp/a.c
-          for c in clang gcc-14; do
-            $c -c clover_clocks.c -o /tmp/k.o; $c -include clover_clocks.h -c /tmp/a.c -o /tmp/a.o
-            nm /tmp/a.o; nm /tmp/k.o; $c /tmp/a.o /tmp/k.o -o /tmp/a || true
-            CLOVER_NEW_TIMES=/tmp/t /tmp/a && xxd /tmp/t
-          done
-      - name: Look
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          cd editors/cells
-          printf '#include <time.h>\n#include <stdio.h>\nint clover_step;\nint main(void){printf("%%ld\\n",(long)time(NULL));return 0;}' > a.c
-          for c in $(which -a gcc | sort -u); do
-            echo "== $c"; "$c" -v 2>&1 | tail -1
-            "$c" -c clover_clocks.c -o k.o; "$c" -c a.c -o a.o
-            nm a.o; nm k.o; "$c" a.o k.o -Wl,--wrap=time -Wl,--wrap=_time64 -Wl,--wrap=clock -o a.exe || true
-            CLOVER_NEW_TIMES=t ./a.exe && xxd t
-          done
       - uses: actions/setup-node@v6
         with:
           node-version: 24
