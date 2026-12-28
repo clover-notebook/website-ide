@@ -45,13 +45,13 @@
       "supported": "limited",
       "description": "Notebooks open, but cells only run once you trust the folder.",
       "restrictedConfigurations": [
-        "clover-notebook.compilerArgs",
-        "clover-notebook.linkerArgs",
-        "clover-notebook.includePath",
-        "clover-notebook.defines",
-        "clover-notebook.programArgs",
-        "clover-notebook.cwd",
-        "clover-notebook.env"
+        "cloverNotebook.compilerArgs",
+        "cloverNotebook.linkerArgs",
+        "cloverNotebook.includePath",
+        "cloverNotebook.defines",
+        "cloverNotebook.programArgs",
+        "cloverNotebook.cwd",
+        "cloverNotebook.env"
       ]
     },
     "virtualWorkspaces": false
@@ -184,7 +184,7 @@
       {
         "title": "Compiler",
         "properties": {
-          "clover-notebook.compilers": {
+          "cloverNotebook.compilers": {
             "type": "array",
             "items": {
               "type": "string"
@@ -194,7 +194,7 @@
             "order": 0,
             "markdownDescription": "Paths of more compilers, such as `/opt/gcc-15/bin/gcc`. GCC and Clang in `PATH` and in the usual folders are found without this. Choose one with **Select Kernel** at the top right of a notebook."
           },
-          "clover-notebook.cStandard": {
+          "cloverNotebook.cStandard": {
             "type": "string",
             "enum": [
               "c23",
@@ -213,7 +213,7 @@
             "markdownDescription": "The C standard. Those that start with `gnu` also allow the extensions of GCC.",
             "order": 1
           },
-          "clover-notebook.cppStandard": {
+          "cloverNotebook.cppStandard": {
             "type": "string",
             "enum": [
               "c++26",
@@ -238,7 +238,7 @@
             "markdownDescription": "The C++ standard. Those that start with `gnu` also allow the extensions of GCC.",
             "order": 2
           },
-          "clover-notebook.warnings": {
+          "cloverNotebook.warnings": {
             "type": "string",
             "enum": [
               "relaxed",
@@ -257,7 +257,7 @@
             ],
             "order": 3
           },
-          "clover-notebook.optimization": {
+          "cloverNotebook.optimization": {
             "type": "string",
             "enum": [
               "0",
@@ -271,14 +271,14 @@
             "markdownDescription": "How much the compiler optimizes, as in `-O2`.",
             "order": 4
           },
-          "clover-notebook.sanitizers": {
+          "cloverNotebook.sanitizers": {
             "type": "boolean",
             "default": false,
             "scope": "resource",
             "markdownDescription": "Stop at mistakes with memory and at undefined behavior (`-fsanitize=address,undefined`). GCC for Windows doesn’t have this.",
             "order": 5
           },
-          "clover-notebook.includePath": {
+          "cloverNotebook.includePath": {
             "type": "array",
             "items": {
               "type": "string"
@@ -288,7 +288,7 @@
             "markdownDescription": "Folders with headers, from the project folder or as full paths. `${workspaceFolder}`, `${fileDirname}` and `${env:NAME}` work here.",
             "order": 6
           },
-          "clover-notebook.defines": {
+          "cloverNotebook.defines": {
             "type": "array",
             "items": {
               "type": "string"
@@ -298,7 +298,7 @@
             "markdownDescription": "Macros, such as `DEBUG` or `SIZE=10`.",
             "order": 7
           },
-          "clover-notebook.compilerArgs": {
+          "cloverNotebook.compilerArgs": {
             "type": "array",
             "items": {
               "type": "string"
@@ -308,7 +308,7 @@
             "markdownDescription": "More options for the compiler, one in each item. The built-in Clang doesn’t use them. `${workspaceFolder}`, `${fileDirname}` and `${env:NAME}` work here.",
             "order": 8
           },
-          "clover-notebook.linkerArgs": {
+          "cloverNotebook.linkerArgs": {
             "type": "array",
             "items": {
               "type": "string"
@@ -323,7 +323,7 @@
       {
         "title": "Program",
         "properties": {
-          "clover-notebook.programArgs": {
+          "cloverNotebook.programArgs": {
             "type": "array",
             "items": {
               "type": "string"
@@ -333,14 +333,14 @@
             "markdownDescription": "What the program gets as `argv`, one in each item. `${workspaceFolder}`, `${fileDirname}` and `${env:NAME}` work here.",
             "order": 0
           },
-          "clover-notebook.cwd": {
+          "cloverNotebook.cwd": {
             "type": "string",
             "default": "",
             "scope": "resource",
             "markdownDescription": "The folder that programs run in. Empty is the project folder. The built-in Clang always uses that one. `${workspaceFolder}`, `${fileDirname}` and `${env:NAME}` work here.",
             "order": 1
           },
-          "clover-notebook.env": {
+          "cloverNotebook.env": {
             "type": "object",
             "additionalProperties": {
               "type": "string"
@@ -350,13 +350,32 @@
             "markdownDescription": "Environment variables for programs. The built-in Clang doesn’t use them.",
             "order": 2
           },
-          "clover-notebook.timeLimit": {
+          "cloverNotebook.timeLimit": {
             "type": "number",
             "minimum": 0,
             "default": 0,
             "scope": "resource",
             "markdownDescription": "Stop a program after this many seconds. `0` never does. Waiting for input doesn’t count.",
             "order": 3
+          }
+        }
+      },
+      {
+        "title": "Editor",
+        "properties": {
+          "cloverNotebook.suggestions": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "markdownDescription": "Suggest names, show what a name is when the pointer rests on it, and show the parameters of a call. Turn this off if another extension already does it in notebooks.",
+            "order": 0
+          },
+          "cloverNotebook.checkWhileTyping": {
+            "type": "boolean",
+            "default": true,
+            "scope": "resource",
+            "markdownDescription": "Show mistakes shortly after you stop typing, with the compiler of the notebook. Otherwise they show after a run.",
+            "order": 1
           }
         }
       }

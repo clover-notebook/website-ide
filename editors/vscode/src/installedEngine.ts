@@ -192,7 +192,7 @@ export class InstalledEngine implements Engine {
         run: async ({ previous, ...run }) => {
           if (!(await stat(cwd).catch(() => undefined))?.isDirectory())
             throw Error(
-              `The folder to run in doesn’t exist: ${cwd}. Change the setting clover-notebook.cwd.`,
+              `The folder to run in doesn’t exist: ${cwd}. Change the setting cloverNotebook.cwd.`,
             );
           await runProgram({
             ...run,

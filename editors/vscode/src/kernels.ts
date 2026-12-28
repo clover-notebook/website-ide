@@ -34,7 +34,7 @@ export class Kernels {
   /** Looks for compilers again, for example after a change of the settings. */
   async refresh() {
     const added = vscode.workspace
-      .getConfiguration("clover-notebook")
+      .getConfiguration("cloverNotebook")
       .get<string[]>("compilers", []);
     const compilers = await findCompilers(added);
     const wanted = new Set<string>();

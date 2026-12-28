@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import * as vscode from "vscode";
 import { docFromBytes } from "../../../src/contents";
 import type { Doc } from "../../../src/model";
+import { isHeader } from "../../../src/language";
 import { setsOptions } from "../../../src/project/projectOptions";
 
 // What a notebook gets of a large project. The files nearest to it come first.
@@ -101,16 +102,49 @@ export class Project {
     return files;
   }
 
-  /** The names of all files, with only those read that say how to build. */
-  async readOptions(): Promise<Doc[]> {
+  /** The names of all files. Only headers, unless they are left out, and what
+   * says how to build are read. */
+  async readOptions(headers = false): Promise<Doc[]> {
     const files = await Promise.all(
       (await this.find()).map(async (uri) => {
         const name = this.pathOf(uri)!;
-        return setsOptions(name)
+        return setsOptions(name) || (headers && isHeader(name))
           ? this.read(uri)
           : { id: name, name, source: "" };
       }),
     );
     return files.filter((file) => file !== undefined);
   }
+
+  /** The same with headers, kept until something changes. Every key press can
+   * ask for them. */
+  readHeaders() {
+    const key = this.root.toString() + this.pattern.pattern;
+    const known = kept.get(key);
+    // Nothing watches files outside of the folders that are open.
+    const lasts = this.pattern.pattern === "*" ? 3000 : Infinity;
+    if (known && Date.now() - known.since < lasts) return known.files;
+    const files = this.readOptions(true);
+    kept.set(key, { files, since: Date.now() });
+    files.catch(() => kept.delete(key));
+    return files;
+  }
+}
+
+const kept = new Map<string, { files: Promise<Doc[]>; since: number }>();
+/** Notices when files change. */
+export function watchFiles() {
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*");
+  const changed = ({ path }: vscode.Uri) => {
+    if (kept.size && !path.includes("/.git/")) kept.clear();
+  };
+  return vscode.Disposable.from(
+    watcher,
+    watcher.onDidChange(changed),
+    watcher.onDidCreate(changed),
+    watcher.onDidDelete(changed),
+    vscode.workspace.onDidChangeTextDocument(({ document }) => {
+      if (document.uri.scheme !== "vscode-notebook-cell") changed(document.uri);
+    }),
+  );
 }

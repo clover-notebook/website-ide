@@ -36,5 +36,7 @@ export type Program = {
 /** Something that can run notebooks: an installed compiler or the built-in one. */
 export interface Engine {
   build(job: Job, signal: AbortSignal): Promise<Built>;
+  /** The mistakes in it, without building. Nothing if that isn't known now. */
+  check(job: Job, signal: AbortSignal): Promise<Problem[] | undefined>;
   dispose(): void;
 }

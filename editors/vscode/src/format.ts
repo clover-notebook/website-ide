@@ -7,7 +7,8 @@ import {
   type Kind,
   type Output,
 } from "../../../src/model";
-import type { Language } from "../../../src/language";
+import { languageOf, type Language } from "../../../src/language";
+import { Project } from "./project";
 
 /** What the notebook and its cells keep besides their text. */
 export type NotebookMetadata = {
@@ -195,4 +196,16 @@ export function docOf(notebook: vscode.NotebookDocument, name: string): Doc {
       };
     }),
   };
+}
+
+/** The notebook, the project around it and its name there. */
+export function describe(notebook: vscode.NotebookDocument) {
+  const project = new Project(notebook.uri);
+  const name =
+    project.pathOf(notebook.uri) ??
+    (notebook.notebookType === "clover-cpp"
+      ? "notebook.cppcnb"
+      : "notebook.ccnb");
+  const doc = docOf(notebook, name);
+  return { project, name, doc, language: languageOf(doc) };
 }

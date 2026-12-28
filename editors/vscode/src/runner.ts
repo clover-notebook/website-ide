@@ -6,20 +6,18 @@ import {
   type Problem,
   type Step,
 } from "../../../src/notebook";
-import { languageOf } from "../../../src/language";
 import type { Event, Trace } from "../../../src/runtime/protocol";
 import type { Doc, ExecutionMode } from "../../../src/model";
 import type { Engine, Job } from "./engine";
 import {
   chartsOutput,
-  docOf,
+  describe,
   pictureOutput,
   soundType,
   textOutput,
   type NotebookMetadata,
   type OutputMetadata,
 } from "./format";
-import { Project } from "./project";
 import { settingsFor } from "./settings";
 import type { Mistakes } from "./mistakes";
 import { Graphics } from "./graphics";
@@ -62,6 +60,8 @@ export class Runner {
     this.sessions.delete(key);
     this.orders.delete(key);
   }
+  isRunning = (notebook: vscode.NotebookDocument) =>
+    this.running.has(notebook.uri.toString());
   interrupt(notebook: vscode.NotebookDocument) {
     this.running.get(notebook.uri.toString())?.abort();
   }
@@ -108,14 +108,7 @@ export class Runner {
     if (signal.aborted) return false;
     const key = notebook.uri.toString();
     const cells = notebook.getCells();
-    const project = new Project(notebook.uri);
-    const name =
-      project.pathOf(notebook.uri) ??
-      (notebook.notebookType === "clover-cpp"
-        ? "notebook.cppcnb"
-        : "notebook.ccnb");
-    const doc = docOf(notebook, name);
-    const language = languageOf(doc);
+    const { project, name, doc, language } = describe(notebook);
     const ordered = mode === "top-to-bottom";
     // "Run through this cell" is ordered, but Free mode goes on from there.
     const livesOn = modeOf(notebook) === "free";

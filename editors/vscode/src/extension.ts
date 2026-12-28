@@ -8,8 +8,11 @@ import {
 } from "./format";
 import { Graphics } from "./graphics";
 import { Kernels, notebookTypes } from "./kernels";
+import { LiveMistakes } from "./liveMistakes";
 import { Mistakes } from "./mistakes";
+import { watchFiles } from "./project";
 import { modeOf, Runner } from "./runner";
+import { Typing } from "./typing";
 
 const isOurs = ({ notebookType }: vscode.NotebookDocument) =>
   Object.values(notebookTypes).includes(notebookType);
@@ -65,6 +68,7 @@ export function activate(context: vscode.ExtensionContext) {
     ready.catch((error) =>
       vscode.window.showErrorMessage(`Clover Notebook: ${error}`),
     );
+    const live = new LiveMistakes(kernels, runner, mistakes);
     const chooseMode = async () => {
       const notebook = vscode.window.activeNotebookEditor?.notebook;
       if (!notebook || !isOurs(notebook)) return;
@@ -103,10 +107,17 @@ export function activate(context: vscode.ExtensionContext) {
     };
     context.subscriptions.push(
       kernels,
+      live,
+      watchFiles(),
+      new Typing(kernels.builtIn, runner).register(),
+      workspace.onDidChangeNotebookDocument((change) => {
+        if (isOurs(change.notebook)) live.changed(change);
+      }),
+      workspace.onDidCloseNotebookDocument((notebook) => live.stop(notebook)),
       workspace.onDidOpenNotebookDocument(kernels.prefer),
       vscode.window.onDidChangeVisibleNotebookEditors(kernels.choose),
       workspace.onDidChangeConfiguration((change) => {
-        if (change.affectsConfiguration("clover-notebook.compilers"))
+        if (change.affectsConfiguration("cloverNotebook.compilers"))
           void kernels.refresh();
       }),
       registerCommand("clover-notebook.restart", () => {

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
+import { MessageChannel, Worker } from "node:worker_threads";
 import * as vscode from "vscode";
 import { fileBytes } from "../../../src/contents";
 import { isHeader } from "../../../src/language";
@@ -7,11 +7,14 @@ import { projectOptions } from "../../../src/project/projectOptions";
 import type {
   Answer,
   Build,
+  CheckQuery,
+  CompletionQuery,
   Compiled,
   Event,
   Execute,
 } from "../../../src/runtime/protocol";
 import { site } from "./builtIn/site";
+import type { Problem } from "../../../src/notebook";
 import type { Built, Engine, Job, Run } from "./engine";
 import { builtInSettings } from "./settings";
 
@@ -35,7 +38,7 @@ export class BuiltInEngine implements Engine {
   }
 
   async program(job: Job): Promise<Build> {
-    const files = (await job.project.readAll()).filter((file) => !file.cells);
+    const files = await job.project.readHeaders();
     const { include, defines, problem } = projectOptions(files, job.name);
     if (problem) throw Error(problem);
     const { settings } = job;
@@ -93,6 +96,46 @@ export class BuiltInEngine implements Engine {
       problems,
       program: bytes && { run: (run) => this.run(job, build, bytes, run) },
     };
+  }
+
+  /** Asks Clang what it knows about a place, or the mistakes in a program.
+   * Returns nothing when a newer question or a run came first. */
+  private async ask<Reply>(
+    job: Job,
+    question: (reply: MessagePort) => Partial<CompletionQuery & CheckQuery>,
+  ) {
+    const build = await this.program(job);
+    const worker = this.compiler();
+    const { port1, port2 } = new MessageChannel();
+    return new Promise<Reply | undefined>((resolve) => {
+      const finish = (reply?: Reply) => {
+        clearTimeout(timer);
+        worker.off("exit", ended);
+        port1.close();
+        resolve(reply || undefined);
+      };
+      const ended = () => finish();
+      const timer = setTimeout(finish, 30_000);
+      worker.once("exit", ended);
+      port1.once("message", finish);
+      const query = question(port2 as unknown as MessagePort);
+      worker.postMessage({ ...build, ...query }, [port2]);
+    });
+  }
+  complete(
+    job: Job,
+    place: Omit<CompletionQuery["completion"], "reply" | "language">,
+  ) {
+    const { language } = job;
+    return this.ask<string>(job, (reply) => ({
+      completion: { ...place, language, reply },
+    }));
+  }
+  async check(job: Job) {
+    const { language } = job;
+    return this.ask<Problem[]>(job, (reply) => ({
+      check: { language, header: false, reply },
+    }));
   }
 
   private async run(

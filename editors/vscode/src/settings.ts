@@ -30,7 +30,7 @@ const texts = (value: unknown) =>
 
 /** The settings for one notebook, whose folder can have its own. */
 export function settingsFor(uri: vscode.Uri): NotebookSettings {
-  const settings = vscode.workspace.getConfiguration("clover-notebook", uri);
+  const settings = vscode.workspace.getConfiguration("cloverNotebook", uri);
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   // The variables that people know from other extensions.
   const filled = (text: string) =>
