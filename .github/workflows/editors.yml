@@ -37,5 +37,5 @@ jobs:
           cache: npm
       - run: npm ci
       # The headers that notebooks can include.
-      - run: node scripts/libraries.mjs
+      - run: node -e 'import("./scripts/libraries.mjs").then((it) => it.prepareSources())'
       - run: node --experimental-strip-types --test tests/installed-compilers.test.ts
