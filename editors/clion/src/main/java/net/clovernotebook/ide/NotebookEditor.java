@@ -51,6 +51,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -81,6 +82,7 @@ final class NotebookEditor extends UserDataHolderBase
   // What the page has.
   private String text;
   private boolean started;
+  private volatile boolean disposed;
 
   NotebookEditor(Project project, VirtualFile file, Document document) {
     this.project = project;
@@ -245,7 +247,7 @@ final class NotebookEditor extends UserDataHolderBase
                   return other;
                 });
     if (message.get("show").getAsBoolean())
-      FileEditorManager.getInstance(project).openFile(written, true);
+      new OpenFileDescriptor(project, written).navigate(true);
   }
 
   private static Path free(Path path) {
@@ -387,7 +389,7 @@ final class NotebookEditor extends UserDataHolderBase
 
   private JsonObject changes(Collection<String> paths) {
     var removed = new JsonArray();
-    var there = new java.util.ArrayList<VirtualFile>();
+    var there = new ArrayList<VirtualFile>();
     var root = files.root();
     for (var path : paths) {
       var relative = path.substring(root.getPath().length()).replaceFirst("^/", "");
@@ -408,7 +410,7 @@ final class NotebookEditor extends UserDataHolderBase
   // The IDE lets nothing change its files while a dialog is open.
   private void onEdt(Runnable action) {
     ApplicationManager.getApplication()
-        .invokeLater(action, ModalityState.nonModal(), ignored -> Disposer.isDisposed(browser));
+        .invokeLater(action, ModalityState.nonModal(), ignored -> disposed);
   }
 
   // --- What the IDE asks ---
@@ -460,5 +462,7 @@ final class NotebookEditor extends UserDataHolderBase
   public void removePropertyChangeListener(@NotNull PropertyChangeListener listener) {}
 
   @Override
-  public void dispose() {}
+  public void dispose() {
+    disposed = true;
+  }
 }

@@ -21,7 +21,7 @@ final class Keys {
     var code = javaCode(key.get("keyCode").getAsInt());
     var shortcut = new KeyboardShortcut(KeyStroke.getKeyStroke(code, modifiers), null);
     var actions = ActionManager.getInstance();
-    for (var id : KeymapManager.getInstance().getActiveKeymap().getActionIds(shortcut)) {
+    for (var id : KeymapManager.getInstance().getActiveKeymap().getActionIdList(shortcut)) {
       var action = actions.getAction(id);
       if (action == null) continue;
       var done = actions.tryToExecute(action, null, component, ActionPlaces.KEYBOARD_SHORTCUT, true);

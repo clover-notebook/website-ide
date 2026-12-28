@@ -2,6 +2,7 @@ package net.clovernotebook.ide;
 
 import com.intellij.ide.actions.CreateFileFromTemplateAction;
 import com.intellij.ide.actions.CreateFileFromTemplateDialog;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
@@ -31,8 +32,7 @@ public final class NewNotebookAction extends CreateFileFromTemplateAction {
             .createFileFromText(
                 name.endsWith(ending) ? name : name + ending, NotebookFileType.INSTANCE, "");
     var added = (PsiFile) directory.add(file);
-    com.intellij.openapi.fileEditor.FileEditorManager.getInstance(directory.getProject())
-        .openFile(added.getVirtualFile(), true);
+    new OpenFileDescriptor(directory.getProject(), added.getVirtualFile()).navigate(true);
     return added;
   }
 

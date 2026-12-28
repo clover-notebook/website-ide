@@ -1,6 +1,6 @@
 package net.clovernotebook.ide;
 
-import com.intellij.ide.plugins.PluginManagerCore;
+import com.intellij.ide.plugins.PluginManager;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
@@ -70,7 +70,8 @@ public final class PageServer implements Disposable {
   private final String host;
 
   public PageServer() throws IOException {
-    var plugin = PluginManagerCore.getPlugin(PluginId.getId("net.clover-notebook"));
+    var id = PluginId.getId("net.clover-notebook");
+    var plugin = PluginManager.getInstance().findEnabledPlugin(id);
     folder = plugin.getPluginPath().resolve("page");
     server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
     host = "127.0.0.1:" + server.getAddress().getPort();
