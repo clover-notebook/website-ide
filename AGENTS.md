@@ -22,7 +22,7 @@ Clover is a free, open source (MIT) IDE for C and C++ that runs entirely in the 
 | **Not a learning tool**                     | Do not add lessons, exercises or tutorials, or write interface text for students. Learning will be a separate product.                                                      |
 | C and C++, to the same standard             | A feature for one is expected in the other. `cppLanguage` in the code is the parser of both. Ask `src/language.ts` which one a file is, never its extension.                |
 | C23 is a normal standard                    | It has a newer C library than C17 and older. What that library lacks comes from C23_compat.                                                                                 |
-| Everything is bundled                       | No Clover account and no CDN. The only other sites are GitHub, once the user opens or syncs with it, the helper that signs them in, and our own website, to check an example from a link. Source code goes to GitHub at most. |
+| Everything is bundled                       | Nobody needs an account, and there is no CDN. An optional account is prepared but switched off. The only other sites are GitHub, once the user opens or syncs with it, the helper that signs them in, and our own website, to check an example from a link. Source code goes to GitHub at most. |
 | A desktop app in Rust comes later           | Do not start it. Keep logic separate from React and browser APIs where that is natural, so it can be reused.                                                                |
 
 ## Set up and check your work
@@ -101,6 +101,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/visual/`, `src/ui/visual/`      | Lossless block model, source generation and editing operations, then the visual editor     |
 | `src/runtime/`                       | Compiling, running, sessions, coverage, profiler, variables, visualizer                   |
 | `src/runtime/debugger/`              | The debugger: where a program can stop, its variables, watches and steps                  |
+| `src/account/`                       | The optional Clover Notebook account, switched off until it is online                     |
 | `src/sync/`                          | Syncing with a private repository: GitHub calls, storage format, merging                  |
 | `src/host/`                          | Showing a notebook inside another editor, such as VS Code: messages, files, keys          |
 | `editors/`                           | The extensions for other editors. `scripts/editors.ts` puts them together.                |
@@ -174,6 +175,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How links that open code work:** everything is after the `#`, so it never reaches a server. `link.ts` reads and makes the links, `useLinks.ts` opens them, and `place.ts` keeps single files in workspaces of their own. Code that isn't ours sets `Workspace.untrusted`, and `run` in `useRunner.ts`, which every way to run something passes, asks first. `official.ts` decides what is ours. Never let a link, a name or anything else that a stranger can write take part in that decision, and treat any doubt as not ours. A copy or another branch of untrusted code is untrusted too.
 
 **How two files side by side work:** `Workspace.active` is the one in use, and everything that knows one open file follows it. `Workspace.beside` is the other. `sideBySide.ts` has the rules, and `SideBySide.tsx` makes a file active before a click or a key in it is handled. What is drawn for a file therefore takes that file, never the active one.
+
+**How the Clover Notebook account works:** it is optional, separate from GitHub, and switched off while the address in `src/account/setup.ts` is empty. Then nothing of it may show or be asked for, which a browser test checks. Nothing in Clover may ever need it. `account.js` is a copy: the account's own repository has the original, and says how to try the button and switch it on. Only Celeste decides when.
 
 **How changes since a commit are shown:** a click in the Commit panel reaches `useFileChanges.ts`, which gets the committed version by its hash (`readCommitted` in `useRepository.ts`). `editor/changes.ts` marks the differences in the normal editor with `@codemirror/merge`, and `compareText.ts` finds them line by line first, because the library's own comparison gives up on long files. A notebook is compared as one Markdown text (`repositories/compare.ts`) that can't be edited.
 
