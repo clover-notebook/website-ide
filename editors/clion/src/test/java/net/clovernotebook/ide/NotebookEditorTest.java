@@ -1,41 +1,50 @@
 package net.clovernotebook.ide;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
+import com.intellij.codeInsight.CodeInsightSettings;
+import com.intellij.ide.impl.HeadlessDataManager;
+import com.intellij.openapi.actionSystem.impl.ActionButton;
+import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.EditorMouseHoverPopupManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.HeavyPlatformTestCase;
-import com.intellij.testFramework.common.ThreadLeakTracker;
+import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.util.system.OS;
+import com.intellij.util.ui.UIUtil;
+import com.jetbrains.cidr.cpp.toolchains.CPPToolSet;
+import com.jetbrains.cidr.cpp.toolchains.CPPToolchains;
 import java.awt.Robot;
-import java.awt.event.KeyEvent;
+import java.awt.image.RenderedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.Callable;
+import javax.imageio.ImageIO;
 import javax.swing.JFrame;
-import org.cef.browser.CefBrowser;
-import org.cef.handler.CefDisplayHandlerAdapter;
+import javax.swing.JTextField;
+import net.clovernotebook.ide.Notebook.Kind;
 
-/** Opens notebooks in a real window with the browser of the IDE, and types with real keys. */
+/** Opens notebooks in a real window, and runs them with the compilers of this computer. */
 public class NotebookEditorTest extends HeavyPlatformTestCase {
-  private static final int PATIENCE = 60_000;
+  private static final int PATIENCE = 20_000;
+  // A folder for pictures of the windows, to look at.
+  private static final String PICTURES = System.getProperty("clover.pictures");
 
   private Path folder;
   private VirtualFile file;
   private Document document;
   private NotebookEditor editor;
   private JFrame window;
-  private volatile String page = "";
 
-  // The page only goes on while the IDE does.
+  // Runs go on in the background and show their results on the UI thread.
   @Override
   protected boolean runInDispatchThread() {
     return false;
@@ -43,20 +52,43 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
 
   @Override
   protected void setUp() throws Exception {
+    if (PICTURES != null) Look.showIcons();
+    // It listens to all editors once it is there, which would look like a leak of the first test.
+    TestApplicationManager.getInstance();
+    onEdt(() -> EditorMouseHoverPopupManager.getInstance());
     super.setUp();
-    // The web server and the browser of the IDE stay until the end.
-    ThreadLeakTracker.longRunningThreadCreated(
-        ApplicationManager.getApplication(), "idle-timeout-task", "HTTP-Dispatcher");
+    // So that the buttons find their notebook.
+    HeadlessDataManager.fallbackToProductionDataManager(getTestRootDisposable());
+    if (PICTURES != null) Look.showIcons();
     // Paths with a space, as people have.
     folder = Path.of(getProject().getBasePath());
     write("my wave.h", "static inline double wave(double x) { return x * 2; }\n");
-    write(
-        "a notebook.ccnb",
-        """
-        {"format":"clover-c-notebook","version":1,"cells":[{"kind":"code",\
-        "source":"#include \\"my wave.h\\"\\nprintf(\\"it is %.1f\\\\n\\", wave(2));"}]}""");
     find("my wave.h");
-    file = find("a notebook.ccnb");
+    if (PICTURES != null) onEdt(() -> Look.use(!getName().contains("Light")));
+    onEdt(
+        () ->
+            WriteAction.run(
+                () -> {
+                  var toolchains = CPPToolchains.getInstance();
+                  if (toolchains.getDefaultToolchain() != null) return;
+                  var toolchain = new CPPToolchains.Toolchain(OS.CURRENT);
+                  toolchain.setToolSetKind(CPPToolSet.Kind.SYSTEM_UNIX_TOOLSET);
+                  toolchain.setName("Default");
+                  toolchains.addToolchain(toolchain);
+                }));
+  }
+
+  private void open(String name, String... cells) throws Exception {
+    var list = new StringBuilder();
+    for (var cell : cells) {
+      var parts = cell.split(":", 2);
+      list.append(list.isEmpty() ? "" : ",")
+          .append("{\"kind\":\"" + parts[0] + "\",\"source\":")
+          .append(new com.google.gson.JsonPrimitive(parts[1]))
+          .append("}");
+    }
+    write(name, "{\"format\":\"clover-c-notebook\",\"version\":1,\"cells\":[" + list + "]}");
+    file = find(name);
     onEdt(
         () -> {
           var provider = new NotebookEditorProvider();
@@ -65,28 +97,8 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
           editor = (NotebookEditor) provider.createEditor(getProject(), file);
           window = new JFrame();
           window.add(editor.getComponent());
-          window.setSize(1200, 800);
+          window.setSize(1200, 900);
           window.setVisible(true);
-        });
-    // The title of the wrapper tells the test what the notebook shows.
-    var titles =
-        new CefDisplayHandlerAdapter() {
-          @Override
-          public void onTitleChange(CefBrowser browser, String title) {
-            page = title;
-          }
-        };
-    editor.browser.getJBCefClient().addDisplayHandler(titles, editor.browser.getCefBrowser());
-    until(
-        "the page shows the notebook",
-        () -> {
-          editor.run(
-              """
-              window.watching ??= setInterval(() => {
-                document.title = [...frame.contentDocument.querySelectorAll(".cm-content")]
-                  .map((cell) => cell.innerText).join(" | ");
-              }, 50);""");
-          return page.contains("wave(2)");
         });
   }
 
@@ -97,6 +109,9 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
           () -> {
             if (window != null) window.dispose();
             if (editor != null) Disposer.dispose(editor);
+            // CLion turns this on when it starts, which the test framework takes for a mistake.
+            CodeInsightSettings.getInstance().AUTO_POPUP_JAVADOC_INFO =
+                new CodeInsightSettings().AUTO_POPUP_JAVADOC_INFO;
           });
     } catch (Throwable error) {
       addSuppressedException(error);
@@ -105,154 +120,177 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
     }
   }
 
-  public void testRunsWithTheFilesOfTheProject() throws Exception {
-    click("Run All");
-    until("the result is in the file", () -> text().contains("it is 4.0"));
-    // The program reads what is typed in the IDE, also before it is saved.
-    var header = find("my wave.h");
-    onEdt(
-        () ->
-            WriteAction.run(
-                () ->
-                    FileDocumentManager.getInstance()
-                        .getDocument(header)
-                        .setText("static inline double wave(double x) { return x * 3; }\n")));
-    Thread.sleep(1000);
-    click("Run All");
-    until("the new header is used", () -> text().contains("it is 6.0"));
+  public void testRunsCellsWithTheFilesOfTheProject() throws Exception {
+    open(
+        "a notebook.ccnb",
+        "markdown:# A wave\nIt is *twice* as high.",
+        "declarations:#include \"my wave.h\"\n#include <stdio.h>",
+        "code:int count = 1;\nprintf(\"it is %.1f\\n\", wave(2));",
+        "code:count++;\nprintf(\"count %d\\n\", count);");
+    runAll();
+    assertEquals("it is 4.0\n", output(2));
+    assertEquals("count 2\n", output(3));
+    // A cell goes on where the last one ended.
+    run(3);
+    assertEquals("count 3\n", output(3));
+    until("the result is in the file", () -> text().contains("count 3"));
+    picture("run");
   }
 
-  public void testTypingSavingAndUndoing() throws Exception {
-    var before = text();
-    focusCode();
-    press(KeyEvent.VK_CONTROL, KeyEvent.VK_END);
-    press(KeyEvent.VK_X);
-    press(KeyEvent.VK_Y);
-    // At once, before the page sent the text by itself.
-    onEdt(() -> FileDocumentManager.getInstance().saveAllDocuments());
-    until("what was typed is on the disk", () -> disk().contains("wave(2));xy"));
+  public void testShowsChartsPicturesAndSounds() throws Exception {
+    open(
+        "charts.cppcnb",
+        "code:#include <plot.h>\n#include <cmath>\nfor (int i = 0; i < 60; i++) {\n"
+            + "  plot(\"sine\", i / 6.0, std::sin(i / 6.0));\n"
+            + "  plot(\"cosine\", i / 6.0, std::cos(i / 6.0));\n}",
+        "code:#include <iostream>\nstd::cout << \"done\\n\";");
+    runAll();
+    until("the chart is in the file", () -> text().contains("\"cosine\""));
+    assertEquals("done\n", output(1));
+    picture("charts");
+  }
 
+  /** The picture that people see before they install the plugin. */
+  public void testShowcase() throws Exception {
+    if (PICTURES == null) return;
+    open(
+        "waves.cppcnb",
+        "markdown:# Two waves\n\nWhat happens when two waves meet? Run the cells to find out.",
+        "declarations:#include <cmath>\n#include <iostream>\n#include <plot.h>\n\n"
+            + "double wave(double x, double speed) {\n    return std::sin(x * speed);\n}",
+        "code:double highest = 0;\nfor (double x = 0; x < 12; x += 0.05) {\n"
+            + "    double sum = wave(x, 2.0) + wave(x, 2.6);\n"
+            + "    plot(\"Both waves\", x, sum);\n    highest = std::max(highest, sum);\n}",
+        "code:std::cout << \"The highest point is \" << highest << '\\n';");
+    runAll();
+    onEdt(() -> editor.go(editor.cells().get(3)));
+    // No window manager tells the IDE here that the window is in use.
+    onEdt(
+        () ->
+            UIUtil.findComponentsOfType(editor.getComponent(), ActionToolbarImpl.class)
+                .forEach(ActionToolbarImpl::updateActionsImmediately));
+    until("its button is on", () -> button("Run All Cells").isEnabled());
+    picture("showcase");
+  }
+
+  public void testAsksForInput() throws Exception {
+    open(
+        "input.ccnb",
+        "code:#include <stdio.h>\nint n = 0;\nprintf(\"How many? \");\nscanf(\"%d\", &n);\n"
+            + "printf(\"twice is %d\\n\", 2 * n);");
+    onEdt(() -> editor.session().runAll());
+    until("it asks", () -> field() != null);
+    onEdt(
+        () -> {
+          field().setText("21");
+          field().postActionEvent();
+        });
+    until("it ended", () -> !editor.session().isRunning());
+    assertEquals("How many? 21\ntwice is 42\n", output(0));
+  }
+
+  public void testStopsAndShowsMistakes() throws Exception {
+    open("wrong.ccnb", "code:int a = b;", "code:for (;;) {}");
+    runAll();
+    assertTrue(output(0), output(0).contains("error"));
+    assertFalse(onEdt(() -> editor.cells().get(0).editor.getMarkupModel().getAllHighlighters())
+        .length == 0);
+    picture("mistake");
+    onEdt(() -> editor.session().run(editor.cells().get(1), false));
+    Thread.sleep(1500);
+    onEdt(() -> editor.session().stop());
+    until("it stopped", () -> !editor.session().isRunning());
+  }
+
+  public void testEditingSavingAndUndoing() throws Exception {
+    open("edit.ccnb", "code:int a = 1;", "code:a++;");
+    var before = text();
+    onEdt(
+        () ->
+            WriteCommandAction.runWriteCommandAction(
+                getProject(), () -> editor.cells().get(0).document.insertString(0, "// new\n")));
+    // At once, before the notebook wrote it by itself.
+    onEdt(() -> FileDocumentManager.getInstance().saveAllDocuments());
+    assertTrue(disk().contains("// new"));
+    onEdt(
+        () -> {
+          editor.move(editor.cells().get(0), 1);
+          editor.add(2, Kind.MARKDOWN);
+          editor.remove(editor.cells().get(0));
+        });
+    assertEquals(2, editor.cells().size());
     onEdt(
         () -> {
           var undo = UndoManager.getInstance(getProject());
           while (undo.isUndoAvailable(editor)) undo.undo(editor);
+          editor.store();
         });
-    assertEquals(before, text());
-    until("the page follows Undo", () -> !page.contains("xy"));
-    onEdt(
-        () ->
-            WriteAction.run(
-                () -> document.setText(document.getText().replace("wave(2)", "wave(7)"))));
-    until("the page follows other changes", () -> page.contains("wave(7)"));
+    assertEquals(2, editor.cells().size());
+    assertEquals(
+        List.of("int a = 1;", "a++;"),
+        onEdt(() -> editor.cells().stream().map(CellView::source).toList()));
+    assertEquals(Notebook.read(before).cells().size(), Notebook.read(text()).cells().size());
   }
 
-  public void testShortcutsReachThePageFirst() throws Exception {
-    focusCode();
-    press(KeyEvent.VK_CONTROL, KeyEvent.VK_END);
-    press(KeyEvent.VK_CONTROL, KeyEvent.VK_SLASH);
-    until("Ctrl+/ comments", () -> text().contains("// printf"));
-    press(KeyEvent.VK_CONTROL, KeyEvent.VK_Z);
-    until("Ctrl+Z undoes in the page", () -> !text().contains("// printf"));
-    press(KeyEvent.VK_SHIFT, KeyEvent.VK_ENTER);
-    until("Shift+Enter runs", () -> text().contains("it is 4.0"));
+  public void testFollowsTheFile() throws Exception {
+    open("follow.ccnb", "code:int a = 1;");
+    // Such as another branch.
+    write("follow.ccnb", disk().replace("a = 1", "b = 2"));
+    LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder.resolve("follow.ccnb"));
+    onEdt(() -> file.refresh(false, false));
+    until("the change shows", () -> editor.cells().get(0).source().equals("int b = 2;"));
   }
 
-  public void testKeepsFilesOnlyInsideTheProject() throws Exception {
-    var message = message("write");
-    message.addProperty("path", "results/made.txt");
-    message.addProperty("base64", "aGVsbG8=");
-    message.addProperty("created", true);
-    message.addProperty("show", false);
-    fromPage(message);
-    var made = folder.resolve("results/made.txt");
-    until("it is kept", () -> Files.exists(made) && Files.readString(made).equals("hello"));
-    // Never over a file that the page didn't know.
-    fromPage(message);
-    until("a second one", () -> Files.exists(folder.resolve("results/made-2.txt")));
-
-    message.addProperty("path", "../outside.txt");
-    fromPage(message);
-    Thread.sleep(500);
-    assertFalse(Files.exists(folder.resolveSibling("outside.txt")));
-  }
-
-  public void testRenamesBetweenCAndCpp() throws Exception {
-    focusCode();
-    press(KeyEvent.VK_CONTROL, KeyEvent.VK_END);
-    press(KeyEvent.VK_X);
-    until("the page has the key", () -> page.contains("wave(2));x"));
-    click("C++");
-    until("the file has its new name", () -> file.getName().equals("a notebook.cppcnb"));
-    until("with the last words", () -> text().contains("wave(2));x"));
-    assertTrue(file.isValid());
-  }
-
-  public void testMakesNewNotebooks() throws Exception {
-    onEdt(
-        () -> {
-          var directory = PsiManager.getInstance(getProject()).findDirectory(file.getParent());
-          WriteCommandAction.runWriteCommandAction(
-              getProject(),
-              () -> {
-                new NewNotebookAction().createFile("first", "ccnb", directory);
-                new NewNotebookAction().createFile("second.cppcnb", "cppcnb", directory);
-              });
-        });
-    until("both are there", () -> Files.exists(folder.resolve("first.ccnb")));
-    assertTrue(Files.exists(folder.resolve("second.cppcnb")));
-  }
-
-  public void testRemembersSettings() throws Exception {
-    var message = message("settings");
-    var settings = new JsonObject();
-    settings.addProperty("theme", "dark");
-    message.add("settings", settings);
-    fromPage(message);
-    var memory = ApplicationManager.getApplication().getService(Memory.class);
-    until("they are kept", () -> settings.equals(memory.read("settings")));
+  public void testOpeningChangesNothing() throws Exception {
+    open("same.ccnb", "code:int a = 1;");
+    Thread.sleep(600);
+    assertFalse(FileDocumentManager.getInstance().isFileModified(file));
   }
 
   // --- Helpers ---
 
-  private String text() throws Exception {
-    var result = new String[1];
-    onEdt(() -> result[0] = document.getText());
-    return result[0];
+  private void runAll() throws Exception {
+    onEdt(() -> editor.session().runAll());
+    until("it ended", () -> !editor.session().isRunning());
+  }
+
+  private void run(int cell) throws Exception {
+    onEdt(() -> editor.session().run(editor.cells().get(cell), editor.isTopToBottom()));
+    until("it ended", () -> !editor.session().isRunning());
+  }
+
+  private String output(int cell) throws Exception {
+    var saved = onEdt(() -> editor.cells().get(cell).output.saved());
+    return saved == null ? "" : saved.get("text").getAsString();
+  }
+
+  private ActionButton button(String name) {
+    return UIUtil.findComponentsOfType(editor.getComponent(), ActionButton.class).stream()
+        .filter(one -> name.equals(one.getPresentation().getText()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private JTextField field() {
+    return UIUtil.findComponentOfType(editor.getComponent(), JTextField.class);
+  }
+
+  /** A picture of the window, to look at. */
+  private void picture(String name) throws Exception {
+    if (PICTURES == null) return;
+    Thread.sleep(1500);
+    var images =
+        new Robot().createMultiResolutionScreenCapture(window.getBounds()).getResolutionVariants();
+    ImageIO.write((RenderedImage) images.getLast(), "png", Path.of(PICTURES, name + ".png").toFile());
+  }
+
+  private String text() {
+    return ApplicationManager.getApplication()
+        .runReadAction((com.intellij.openapi.util.Computable<String>) document::getText);
   }
 
   private String disk() throws IOException {
     return Files.readString(file.toNioPath());
-  }
-
-  private void click(String button) {
-    editor.run(
-        "[...frame.contentDocument.querySelectorAll('button')].find((button) =>"
-            + " button.textContent.trim() === "
-            + new JsonPrimitive(button)
-            + ").click()");
-  }
-
-  private void focusCode() throws Exception {
-    onEdt(() -> editor.getPreferredFocusedComponent().requestFocusInWindow());
-    editor.run("frame.focus(); frame.contentDocument.querySelector('.cm-content').focus()");
-    Thread.sleep(500);
-  }
-
-  private void press(int... keys) throws Exception {
-    var robot = new Robot();
-    for (var key : keys) robot.keyPress(key);
-    for (var i = keys.length - 1; i >= 0; i--) robot.keyRelease(keys[i]);
-    robot.delay(30);
-  }
-
-  private void fromPage(JsonObject message) {
-    editor.run("send(JSON.stringify(" + message + "))");
-  }
-
-  private static JsonObject message(String type) {
-    var message = new JsonObject();
-    message.addProperty("type", type);
-    return message;
   }
 
   private void write(String name, String text) throws IOException {
@@ -264,15 +302,40 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
     return LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder.resolve(name));
   }
 
-  private static void onEdt(Runnable action) {
-    ApplicationManager.getApplication().invokeAndWait(action);
+  private interface Work {
+    void run() throws Exception;
   }
 
-  private static void until(String what, Callable<Boolean> done) throws Exception {
+  private static void onEdt(Work work) throws Exception {
+    onEdt(
+        () -> {
+          work.run();
+          return null;
+        });
+  }
+
+  private static <T> T onEdt(Callable<T> work) throws Exception {
+    var result = new Object[2];
+    ApplicationManager.getApplication()
+        .invokeAndWait(
+            () -> {
+              try {
+                result[0] = work.call();
+              } catch (Exception | AssertionError error) {
+                result[1] = error;
+              }
+            });
+    if (result[1] instanceof Throwable error) throw new Exception(error);
+    @SuppressWarnings("unchecked")
+    var value = (T) result[0];
+    return value;
+  }
+
+  private void until(String what, Callable<Boolean> isSo) throws Exception {
     var end = System.currentTimeMillis() + PATIENCE;
-    while (!done.call()) {
-      if (System.currentTimeMillis() > end) fail("Waited too long until " + what);
-      Thread.sleep(50);
+    while (!onEdt(isSo)) {
+      if (System.currentTimeMillis() > end) fail("Not yet: " + what);
+      Thread.sleep(100);
     }
   }
 }

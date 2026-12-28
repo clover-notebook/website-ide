@@ -3,33 +3,87 @@
   <name>Clover Notebook</name>
   <vendor url="https://clover-notebook.net">Clover Notebook</vendor>
   <description><![CDATA[
-<p>Notebooks for C and C++, right inside the editor. Write code in cells, run them in any order, and see the results, charts and pictures below each one.</p>
-<p><b>There is nothing to set up.</b> The compiler (Clang), every version of C from C90 to C23 and of C++ from C++98 to C++26, and popular libraries such as raylib, SQLite and cJSON come with the plugin. It also works without an internet connection.</p>
+<p>Notebooks for C and C++, right inside CLion. Write code in cells, run them in any order, and see the results, charts and pictures below each one.</p>
 <ul>
-  <li><b>The same notebook everywhere.</b> A <code>.ccnb</code> or <code>.cppcnb</code> file looks and runs the same here and in the <a href="https://ide.clover-notebook.net">online IDE</a>.</li>
+  <li><b>Your toolchains.</b> Cells are built with the GCC or Clang that CLion already knows. Choose one above the notebook, and set the standard, the warnings and other options in the settings.</li>
+  <li><b>Variables stay.</b> A cell goes on where the last one ended. Or choose to run all cells from the top each time.</li>
   <li><b>Your project’s files.</b> Cells can include the headers of your project and read its data files.</li>
-  <li><b>Help while you type:</b> completion, mistakes as you make them, and fixes with one click.</li>
-  <li><b>Tools to understand a program:</b> its variables, a step-by-step visualizer, coverage, a profiler, and checks for memory mistakes.</li>
+  <li><b>Charts, pictures and sounds.</b> Include <code>plot.h</code>, <code>picture.h</code> or <code>sound.h</code>, which come with the plugin.</li>
 </ul>
-<p>Programs run in a sandbox (WebAssembly). Your code never leaves your computer, and the plugin collects no data. Free and open source under the MIT license.</p>
+<p>It opens <code>.ccnb</code> and <code>.cppcnb</code> files. They are plain JSON and work well with Git. The plugin collects no data. Free and open source under the MIT license.</p>
   ]]></description>
-  <change-notes><![CDATA[<p>The first version: opens, runs and saves <code>.ccnb</code> and <code>.cppcnb</code> notebooks.</p>]]></change-notes>
+  <change-notes><![CDATA[<p>The first version.</p>]]></change-notes>
 
   <depends>com.intellij.modules.platform</depends>
-  <depends>com.intellij.modules.jcef</depends>
   <depends>com.intellij.modules.json</depends>
+  <depends>com.intellij.clion</depends>
 
   <extensions defaultExtensionNs="com.intellij">
     <fileType name="Clover Notebook" implementationClass="net.clovernotebook.ide.NotebookFileType"
               fieldName="INSTANCE" language="JSON" extensions="ccnb;cppcnb"/>
     <fileEditorProvider implementation="net.clovernotebook.ide.NotebookEditorProvider"/>
-    <notificationGroup id="Clover Notebook" displayType="BALLOON"/>
+    <projectConfigurable parentId="build" id="net.clover-notebook.settings" nonDefaultProject="true"
+                         displayName="C/C++ Notebooks"
+                         instance="net.clovernotebook.ide.NotebookSettingsPage"/>
   </extensions>
 
   <actions>
     <action id="CloverNotebook.New" class="net.clovernotebook.ide.NewNotebookAction"
             text="C/C++ Notebook" description="Create a notebook for C or C++" icon="/icons/notebook.svg">
       <add-to-group group-id="NewGroup" anchor="after" relative-to-action="NewFile"/>
+    </action>
+
+    <group id="CloverNotebook.Toolbar">
+      <action id="CloverNotebook.AddCode" class="net.clovernotebook.ide.NotebookActions$AddCode"
+              text="Add Code Cell" icon="AllIcons.General.Add"/>
+      <action id="CloverNotebook.AddMarkdown" class="net.clovernotebook.ide.NotebookActions$AddMarkdown"
+              text="Add Markdown Cell" icon="AllIcons.FileTypes.Text"/>
+      <separator/>
+      <action id="CloverNotebook.RunCell" class="net.clovernotebook.ide.NotebookActions$RunCell"
+              text="Run Cell" icon="AllIcons.Actions.Execute">
+        <keyboard-shortcut first-keystroke="control ENTER" keymap="$default"/>
+      </action>
+      <action id="CloverNotebook.RunAll" class="net.clovernotebook.ide.NotebookActions$RunAll"
+              text="Run All Cells" icon="AllIcons.Actions.RunAll"/>
+      <action id="CloverNotebook.Stop" class="net.clovernotebook.ide.NotebookActions$Stop"
+              text="Stop" icon="AllIcons.Actions.Suspend"/>
+      <action id="CloverNotebook.Restart" class="net.clovernotebook.ide.NotebookActions$Restart"
+              text="Restart" description="Forget all variables" icon="AllIcons.Actions.Restart"/>
+      <separator/>
+      <action id="CloverNotebook.TopToBottom" class="net.clovernotebook.ide.NotebookActions$TopToBottom"
+              text="Run From the Top" description="Each run starts fresh and runs all cells above first"
+              icon="AllIcons.Actions.MoveToBottomRight"/>
+      <action id="CloverNotebook.ClearOutputs" class="net.clovernotebook.ide.NotebookActions$ClearOutputs"
+              text="Clear Outputs" icon="AllIcons.Actions.GC"/>
+    </group>
+    <group id="CloverNotebook.ToolbarRight">
+      <action id="CloverNotebook.Toolchain" class="net.clovernotebook.ide.NotebookActions$Toolchain"
+              text="Toolchain"/>
+      <action id="CloverNotebook.Settings" class="net.clovernotebook.ide.NotebookActions$Settings"
+              text="Notebook Settings" icon="AllIcons.General.Settings"/>
+    </group>
+    <group id="CloverNotebook.Cell">
+      <action id="CloverNotebook.RunToHere" class="net.clovernotebook.ide.NotebookActions$RunToHere"
+              text="Run From the Top to This Cell" icon="AllIcons.Actions.RunToCursor"/>
+      <action id="CloverNotebook.MoveUp" class="net.clovernotebook.ide.NotebookActions$MoveUp"
+              text="Move Cell Up" icon="AllIcons.Actions.MoveUp"/>
+      <action id="CloverNotebook.MoveDown" class="net.clovernotebook.ide.NotebookActions$MoveDown"
+              text="Move Cell Down" icon="AllIcons.Actions.MoveDown"/>
+      <group id="CloverNotebook.Type" text="Cell Type" popup="true" icon="AllIcons.Actions.More">
+        <action id="CloverNotebook.ToCode" class="net.clovernotebook.ide.NotebookActions$ToCode"
+                text="Code" description="Statements that run inside main"/>
+        <action id="CloverNotebook.ToDeclarations"
+                class="net.clovernotebook.ide.NotebookActions$ToDeclarations"
+                text="Declarations" description="Functions, types and macros"/>
+        <action id="CloverNotebook.ToMarkdown" class="net.clovernotebook.ide.NotebookActions$ToMarkdown"
+                text="Markdown" description="Text"/>
+      </group>
+      <action id="CloverNotebook.Delete" class="net.clovernotebook.ide.NotebookActions$Delete"
+              text="Delete Cell" icon="AllIcons.Actions.GC"/>
+    </group>
+    <action id="CloverNotebook.RunAndGoOn" class="net.clovernotebook.ide.NotebookActions$RunAndGoOn"
+            text="Run Cell and Go to the Next One">
+      <keyboard-shortcut first-keystroke="shift ENTER" keymap="$default"/>
     </action>
   </actions>
 </idea-plugin>

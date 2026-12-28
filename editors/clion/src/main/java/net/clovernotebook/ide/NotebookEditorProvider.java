@@ -7,14 +7,13 @@ import com.intellij.openapi.fileEditor.FileEditorProvider;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.ui.jcef.JBCefApp;
 import org.jetbrains.annotations.NotNull;
 
-/** Opens notebooks with Clover Notebook, with their text in a second tab. */
+/** Opens notebooks as cells, with their text in a second tab. */
 public final class NotebookEditorProvider implements FileEditorProvider, DumbAware {
   @Override
   public boolean accept(@NotNull Project project, @NotNull VirtualFile file) {
-    return file.getFileType() == NotebookFileType.INSTANCE && JBCefApp.isSupported();
+    return file.getFileType() == NotebookFileType.INSTANCE;
   }
 
   @Override
