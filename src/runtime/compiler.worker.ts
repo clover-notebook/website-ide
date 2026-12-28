@@ -875,8 +875,9 @@ __attribute__((constructor)) static void __clover_stdio(void) {
       .compileArtifact(code, {
         language: languageOption(fileName),
         fileName,
-        // The compiler package only reads these to notice a change.
-        cVersion: s.standard,
+        // The compiler package only reads these to notice a change. Otherwise it
+        // gives back its last build, also one for another way to run.
+        cVersion: [s.standard, way?.object].join(" "),
         cppVersion: s.cppStandard,
         workspaceFiles,
         maxWasmMemoryBytes:
