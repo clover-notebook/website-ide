@@ -1,8 +1,16 @@
 import type { Grid } from "./grid.ts";
 import type { Random } from "./math.ts";
+import { aurora } from "./scenes/aurora.ts";
+import { blackHole } from "./scenes/blackHole.ts";
 import { clover3d } from "./scenes/clover3d.ts";
+import { cloverField } from "./scenes/cloverField.ts";
 import { falling } from "./scenes/falling.ts";
+import { glassClover } from "./scenes/glassClover.ts";
+import { lanterns } from "./scenes/lanterns.ts";
+import { livingCode } from "./scenes/livingCode.ts";
 import { meadow } from "./scenes/meadow.ts";
+import { peacock } from "./scenes/peacock.ts";
+import { snowGlobe } from "./scenes/snowGlobe.ts";
 import { vines } from "./scenes/vines.ts";
 
 export type SceneType = {
@@ -18,7 +26,20 @@ export type SceneType = {
 };
 
 /** To add a scene, write a module like these and list it here. */
-export const scenes = { vines, clover3d, falling, meadow };
+export const scenes = {
+  vines,
+  clover3d,
+  falling,
+  meadow,
+  aurora,
+  cloverField,
+  livingCode,
+  blackHole,
+  glassClover,
+  peacock,
+  snowGlobe,
+  lanterns,
+};
 export type SceneId = keyof typeof scenes;
 export const sceneIds = Object.keys(scenes) as SceneId[];
 
