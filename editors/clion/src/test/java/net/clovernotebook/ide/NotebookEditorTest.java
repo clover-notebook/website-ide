@@ -215,6 +215,8 @@ public class NotebookEditorTest extends HeavyPlatformTestCase {
   }
 
   public void testHelpsWhileTyping() throws Exception {
+    // With the plain look of the test framework, the list of suggestions closes as it opens.
+    onEdt(() -> Look.use(true));
     TestModeFlags.set(
         CompletionAutoPopupHandler.ourTestingAutopopup, true, getTestRootDisposable());
     open(

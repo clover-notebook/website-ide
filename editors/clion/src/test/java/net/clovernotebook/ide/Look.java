@@ -12,7 +12,10 @@ import javax.swing.UIManager;
 import kotlin.coroutines.EmptyCoroutineContext;
 import kotlinx.coroutines.BuildersKt;
 
-/** Gives the windows of tests the look that CLion has for people. Only for pictures of them. */
+/**
+ * Gives the windows of tests the look that CLion has for people. For pictures of them, and for what
+ * doesn't show without it.
+ */
 final class Look {
   private Look() {}
 
