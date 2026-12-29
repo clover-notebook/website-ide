@@ -108,6 +108,8 @@ export type Dialog =
   | { type: "remove-library"; library: UserLibrary }
   | { type: "code-map"; unit: string; offset?: number; edit?: boolean }
   | { type: "remove-repository"; workspace: Workspace }
+  // Takes this workspace over to the desktop app.
+  | { type: "desktop"; workspace: Workspace }
   // Starts with these files, or with all of the workspace.
   | { type: "print"; files: Doc[] }
   | { type: "switch-branch"; branch: string }

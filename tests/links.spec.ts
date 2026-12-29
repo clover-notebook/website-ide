@@ -302,3 +302,39 @@ test("the menus copy links that open the same place", async ({
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toMatch(/#repo=ada\/engine&branch=main$/);
 });
+
+test("work goes over to the desktop app", async ({ page }) => {
+  await start(page, await engine());
+  const inApp = page.getByRole("menuitem", {
+    name: "Open in the desktop app…",
+  });
+  const window = page.getByRole("dialog", { name: /in the desktop app$/ });
+  const file = page.locator(".menubar").getByText("File", { exact: true });
+
+  // Files that are only in this browser go as a ZIP file.
+  await openExamples(page);
+  await file.click();
+  await inApp.click();
+  await expect(window).toContainText("Open a ZIP file…");
+  await expect(
+    window.getByRole("link", { name: "Get the desktop app" }),
+  ).toHaveAttribute("href", "https://clover-notebook.net/get.html#desktop");
+  const download = page.waitForEvent("download");
+  await window.getByRole("button", { name: "Download workspace ZIP" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.zip$/);
+  await window
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
+
+  // A repository goes as a link, which the system gives to the app.
+  await page.goto("./#repo=ada/engine");
+  await question(page).getByRole("button", { name: "Read it first" }).click();
+  await file.click();
+  await inApp.click();
+  await expect(window).toContainText("ada/engine");
+  await expect(window).toContainText("branch main");
+  const opened = page.waitForRequest(/^clover-notebook:/);
+  await window.getByRole("button", { name: "Open the app" }).click();
+  await opened;
+});
