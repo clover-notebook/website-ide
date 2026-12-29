@@ -12,6 +12,7 @@ import {
   Info,
   Keyboard,
   Languages,
+  MonitorDown,
 } from "lucide-react";
 import type { Workspace } from "../model";
 import { basename, dirname } from "../paths";
@@ -19,7 +20,7 @@ import { BrandTitle } from "../ui/Brand";
 import { FileIcon } from "../ui/common";
 import { recentFiles } from "../workspace";
 import { guides } from "./guides";
-import { repository, sponsoring } from "./links";
+import { desktopApp, repository, sponsoring } from "./links";
 import { formatNewsDate } from "./news/files";
 import { updates } from "./news/updates";
 import type { Commands } from "./types";
@@ -182,6 +183,10 @@ export function StartPage({
           </section>
 
           <nav className="start-links" aria-label={t("About Clover Notebook")}>
+            <a href={desktopApp} target="_blank" rel="noreferrer">
+              <MonitorDown />
+              {t("Desktop app")}
+            </a>
             <a href={repository} target="_blank" rel="noreferrer">
               <CodeXml />
               {t("Source on GitHub")}

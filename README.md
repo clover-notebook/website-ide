@@ -9,6 +9,8 @@ CLOVER is a local-first C and C++ workspace for the browser. Edit a C or C++ pro
 
 [Open Clover](https://ide.clover-notebook.net/) · [Build and deployment](https://github.com/clover-notebook/website-ide/actions/workflows/pages.yml) · [Notebook format](docs/ccnb.md) · [Releases](https://github.com/clover-notebook/website-ide/releases)
 
+**There is a desktop app too**, for Windows, macOS and Linux, as a first preview: [download it](https://clover-notebook.net/get.html#desktop) or see [its code](https://github.com/clover-notebook/desktop-ide). It opens the same notebooks and projects, and runs programs directly on your computer.
+
 ## Try it
 
 - **Start page** — Clover opens here on a first visit, with a few example files in the Explorer. Close every tab to return to your recent files, short guides to Clover, the latest updates and links to the source and credits. **See more** opens an update as a short article with pictures.

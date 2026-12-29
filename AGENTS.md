@@ -23,7 +23,7 @@ Clover is a free, open source (MIT) IDE for C and C++ that runs entirely in the 
 | C and C++, to the same standard             | A feature for one is expected in the other. `cppLanguage` in the code is the parser of both. Ask `src/language.ts` which one a file is, never its extension.                |
 | C23 is a normal standard                    | It has a newer C library than C17 and older. What that library lacks comes from C23_compat.                                                                                 |
 | Everything is bundled                       | Nobody needs an account, and there is no CDN. An optional account is prepared but switched off. The only other sites are GitHub, once the user opens or syncs with it, the helper that signs them in, and our own website, to check an example from a link. Source code goes to GitHub at most. |
-| A desktop app in Rust comes later           | Do not start it. Keep logic separate from React and browser APIs where that is natural, so it can be reused.                                                                |
+| The desktop app is a project of its own     | It is in [desktop-ide](https://github.com/clover-notebook/desktop-ide), written in Rust. Both share file formats, themes and behavior, so when you change one of these, say what the app needs too. |
 
 ## Set up and check your work
 
