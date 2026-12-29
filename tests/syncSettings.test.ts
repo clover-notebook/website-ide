@@ -140,13 +140,38 @@ test("every shared setting goes to the file and back", () => {
     {},
     settled(changed, changed, repository),
   );
-  assert.deepEqual(back, defaults);
+  // Except where the app has another default, so that a missing value says nothing.
+  assert.deepEqual(back, {
+    ...defaults,
+    glassTransparency: changed.glassTransparency,
+  });
   // The same here.
   const known = settled(changed, changed, repository);
   assert.deepEqual(
     putIn({ ...defaults, settingsSync: known.settingsSync }, inTheApp, 7),
-    {},
+    { appearance: { glass_transparency: defaults.glassTransparency } },
   );
+});
+
+test("the glass keeps its value when the desktop app has its own default", () => {
+  const glass = (value: number) => ({
+    appearance: { glass_transparency: value },
+  });
+  // Nobody chose anything: nothing arrives, and nothing is sent.
+  const fresh = take({});
+  assert.equal(fresh.glassTransparency, defaults.glassTransparency);
+  assert.deepEqual(putIn(fresh, {}, repository), {});
+  // The app removes a value that is its default, here 45.
+  const chosen = { ...fresh, glassTransparency: 45 };
+  assert.deepEqual(putIn(chosen, {}, repository), glass(45));
+  const sent = settled(chosen, chosen, repository);
+  assert.equal(take({}, sent), sent);
+  assert.deepEqual(putIn(sent, {}, repository), {});
+  // The default of this side is a choice once someone goes back to it.
+  const back = { ...sent, glassTransparency: defaults.glassTransparency };
+  assert.deepEqual(putIn(back, glass(45), repository), glass(35));
+  // A choice in the app arrives.
+  assert.equal(take(glass(60), sent).glassTransparency, 60);
 });
 
 test("the defaults are those of the desktop app", () => {
