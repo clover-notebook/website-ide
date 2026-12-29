@@ -21,6 +21,7 @@ import {
   FolderInput,
   FileInput,
   FolderOpen,
+  MonitorDown,
   FolderPlus,
   Folders,
   GitCommitHorizontal,
@@ -180,6 +181,10 @@ export function applicationMenus(
       {
         label: t("Export workspace ZIP"),
         do: c.exportWorkspace,
+        disabled: !w.files.length && !w.folders?.length,
+      },
+      {
+        ...openInApp(c, w),
         disabled: !w.files.length && !w.folders?.length,
       },
       {
@@ -599,6 +604,10 @@ export function workspaceActions(
       disabled: !w.files.length && !w.folders?.length,
     },
     {
+      ...openInApp(c, w),
+      disabled: !w.files.length && !w.folders?.length,
+    },
+    {
       label: t("Rename workspace"),
       icon: <Pencil />,
       do: () => c.create("Rename workspace"),
@@ -726,6 +735,12 @@ export const accountActions = (
     : []),
 ];
 
+const openInApp = (c: Commands, workspace: Workspace): Action => ({
+  label: t("Open in the desktop app…"),
+  icon: <MonitorDown />,
+  do: () => c.showDialog({ type: "desktop", workspace }),
+});
+
 const copyLink = (copy?: () => void): Action[] =>
   copy ? [{ label: t("Copy link"), icon: <Link />, do: copy }] : [];
 
@@ -770,6 +785,7 @@ export function repositoryActions(
         ),
     },
     ...copyLink(c.copyLink(w)),
+    openInApp(c, w),
     {
       label: t("Remove from Clover…"),
       icon: <Trash2 />,

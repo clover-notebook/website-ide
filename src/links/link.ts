@@ -57,6 +57,9 @@ function decode(code: string) {
   }
 }
 
+/** Links that start with this open the desktop app, which reads the same ones. */
+export const appLink = (hash: string) => "clover-notebook://open#" + hash;
+
 /** The part of a link after the "#". */
 export function repositoryHash({
   path,

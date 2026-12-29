@@ -131,6 +131,7 @@ import { NewRepositoryDialog } from "./workbench/NewRepositoryDialog";
 import { RemoveRepositoryDialog } from "./workbench/RemoveRepositoryDialog";
 import { Palette } from "./workbench/Palette";
 import { isPrintable } from "./print/sections";
+import { DesktopDialog } from "./workbench/DesktopDialog";
 import { OpenLinkDialog } from "./workbench/OpenLinkDialog";
 import { TrustBar, TrustDialog } from "./workbench/Trust";
 import { NewsDialog } from "./workbench/news/NewsDialog";
@@ -2049,6 +2050,13 @@ function Workbench({
           save={save}
           exportWorkspace={commands.exportWorkspace}
           sync={() => showDialog({ type: "sync" })}
+          close={close}
+        />
+      )}
+      {dialog?.type === "desktop" && (
+        <DesktopDialog
+          workspace={dialog.workspace}
+          exportWorkspace={commands.exportWorkspace}
           close={close}
         />
       )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readCodeLink, repositoryHash } from "../src/links/link.ts";
+import { appLink, readCodeLink, repositoryHash } from "../src/links/link.ts";
 import {
   exampleHash,
   isOfficialExample,
@@ -210,5 +210,12 @@ test("other people's code never joins other code", () => {
     assert.throws(() => addSnippet(empty, { ...snippet, name }), name);
   assert.throws(() =>
     addSnippet(empty, { ...snippet, name: "a.ccnb", code: "{" }),
+  );
+});
+
+test("the desktop app gets the same words after the #", () => {
+  assert.equal(
+    appLink(repositoryHash({ path: "ada/engine", branch: "fix/#2" })),
+    "clover-notebook://open#repo=ada/engine&branch=fix/%232",
   );
 });
