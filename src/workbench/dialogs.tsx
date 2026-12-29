@@ -14,7 +14,7 @@ import type { PathUpdate } from "../references/update";
 import { PathUpdates } from "./PathUpdates";
 import { LanguageSwitch } from "../ui/LanguageSwitch";
 import type { Location } from "../ui/Sidebar";
-import { repository, website } from "./links";
+import { repository, sponsoring, website } from "./links";
 import { shortcuts } from "./shortcuts";
 import type { Entry, NamePurpose } from "./types";
 import { rich } from "../i18n/rich";
@@ -481,6 +481,16 @@ export function AboutDialog({ close }: Close) {
           >
             Simon Céleste VANDAMME (S-L-A-K-E-R)
           </a>
+        </dd>
+        <dt>{t("Sponsors")}</dt>
+        <dd>
+          {rich("None yet. <link>Become the first sponsor</link>", {
+            link: (text) => (
+              <a href={sponsoring} target="_blank" rel="noreferrer">
+                {text}
+              </a>
+            ),
+          })}
         </dd>
         <dt>{t("Built with")}</dt>
         <dd>
