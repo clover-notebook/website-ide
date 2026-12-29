@@ -211,7 +211,7 @@ The **Notebook tutorial** there opens a notebook made from `src/tutorial/getting
 
 The **Source file tutorial** beside it opens `src/tutorial/getting-started.c`, a program whose comments show how to run it. `translations/program/` has only the texts of its comments, with an `@` between them.
 
-The **setup window** in `src/workbench/setup/` opens after the first new program or notebook. The warnings in its example are Clang’s own words, and `tests/strictness.test.ts` compiles it at every level, so change `sample.ts` with it. In a browser test that creates a program, call `skipSetup(page)` from `tests/examples.ts`.
+The **setup window** in `src/workbench/setup/` opens after the first new program or notebook. The warnings in its example are Clang’s own words, and `tests/strictness.test.ts` compiles it at every level, so change `sample.ts` with it. The version marked **Recommended** is the default in `model.ts`. In a browser test that creates a program, call `skipSetup(page)` from `tests/examples.ts`.
 
 The **guided tour** in `src/workbench/tour/` lights up parts of the window, and `TourInvite.tsx` offers it once on a first visit (`Settings.welcomed`). Its stops are in `steps.tsx`, with the CSS selectors of what they show. When you move or rename such a part, or add one that everyone needs, change its stop too. `tests/tour.spec.ts` fails if a stop shows nothing.
 
@@ -313,6 +313,7 @@ Decide small, reversible things yourself and mention them. Ask when the request 
 - For a logo, use `src/ui/Brand.tsx`, and never redraw or recolor it. It keeps the brand colors in every theme: mint `#0ae2a2` on dark, jade `#00835d` on light. Dark and Light are built on the same colors. Icons for browsers and installed apps are in `public/icons/`. The kit reserves the mark with open pages under the C for very large displays.
 - The terminal can be in a browser window of its own (`src/ui/childWindow.ts`). Inside it, use the element's own window and document (`viewOf`, `node.ownerDocument`) for the clipboard, observers, timers, selection and pixel sizes, not the global ones.
 - **Clover must stay light with big projects.** Try a visible change with a thousand files and a 200-cell notebook. A list that can get long and whose rows are equally high uses `src/ui/VisibleRows.tsx`, which only creates the rows near the visible part. Work that every key press repeats must not read all files again.
+- To explain a word that not everyone knows, put a `HelpTip` (`src/ui/HelpTip.tsx`) beside it: a small question mark that opens on hover or a click.
 - For width breakpoints, use `@container page (max-width: …)` instead of `@media`, so they follow the zoom.
 - Check every theme (at least Light, Dark and Gray), compact view, narrow screens (800 px and below) and keyboard use.
 - Cover the empty, loading, error and success states.
