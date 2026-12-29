@@ -11,6 +11,8 @@ export type Titles = {
   title: string;
   subtitle: string;
   date: string;
+  // Which program made the pages, in small at the bottom of the title page.
+  origin: string;
   // The brand's logos as SVG.
   mark: string;
   logo: string;
@@ -171,9 +173,11 @@ export function pageHtml(plan: Plan, index: number, titles: Titles) {
         )}</span></header>`
       : "";
   const footer =
-    options.pageNumbers && page.kind !== "title"
-      ? `<footer><b>${index + 1}</b> / ${plan.pages.length}</footer>`
-      : "";
+    page.kind === "title"
+      ? `<footer><span>${escapeHtml(titles.origin)}</span></footer>`
+      : options.pageNumbers
+        ? `<footer><b>${index + 1}</b> / ${plan.pages.length}</footer>`
+        : "";
   const classes = [
     "sheet",
     page.kind + "-page",

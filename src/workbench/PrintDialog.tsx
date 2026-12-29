@@ -37,6 +37,7 @@ import { isPrintable, readSection } from "../print/sections";
 import { err } from "../runtime/protocol";
 import { BrandMark, BrandTitle } from "../ui/Brand";
 import { download, Modal } from "../ui/common";
+import { version } from "../../package.json";
 import { printPage } from "../ui/printPage";
 import { isCSource } from "../workspace";
 import { PagePreview } from "./PagePreview";
@@ -180,6 +181,9 @@ export default function PrintDialog({
           title,
           subtitle: subtitle.trim(),
           date: new Date().toLocaleDateString(locale(), { dateStyle: "long" }),
+          origin: t("Printed from Clover Notebook, web version {version}", {
+            version,
+          }),
           mark,
           logo,
         },

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const source =
   '#include "list.h"\n\nint main(void)\n{\n\treturn add(1, 2);\n}\n';
 async function openProject(page: Page) {
@@ -76,6 +77,9 @@ test("print a C file with the chosen look", async ({ page }) => {
   await dialog(page).getByRole("textbox", { name: "Author" }).fill("Ada");
   await expect(sheet.first()).toContainText("My list");
   await expect(sheet.first()).toContainText("Ada");
+  await expect(sheet.first().locator("footer")).toHaveText(
+    `Printed from Clover Notebook, web version ${version}`,
+  );
 
   // The button stays in view, whatever the options need.
   const button = dialog(page).getByRole("button", {
