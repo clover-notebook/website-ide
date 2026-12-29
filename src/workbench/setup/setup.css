@@ -94,13 +94,41 @@ dialog:has(> div > .modal-body > .setup) {
     fill: var(--accent);
   }
 }
+/* A hint, so it stays quieter than the choice itself. */
+.setup-cards .recommended {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+
+  & em {
+    position: absolute;
+    top: -8px;
+    inset-inline-end: 9px;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius: 8px;
+    background: var(--pop);
+    color: var(--accent);
+    font-size: 10px;
+    font-style: normal;
+    line-height: 14px;
+    pointer-events: none;
+  }
+  &:has(:checked) em {
+    border-color: var(--accent);
+  }
+}
 .setup-gnu {
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: fit-content;
+  gap: 5px;
   margin-top: 11px;
-  cursor: pointer;
+
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    cursor: pointer;
+  }
 }
 .setup-sample {
   margin: 0;

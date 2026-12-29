@@ -41,7 +41,8 @@
     }
 
     /* Solid for the same reason as in glass.css. */
-    [data-glass="liquid"] .popover.dock-menu {
+    [data-glass="liquid"] .popover.dock-menu,
+    [data-glass="liquid"] .popover.help-tip {
       --liquid-tint: var(--pop);
     }
 

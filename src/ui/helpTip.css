@@ -1,0 +1,61 @@
+.help-button {
+  flex: none;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 50%;
+  color: var(--muted);
+
+  &:hover {
+    color: var(--accent);
+  }
+  & svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+.popover.help-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 12px));
+  padding: 13px 15px;
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  & h4 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  & p {
+    margin: 0;
+  }
+  & > div + div {
+    margin-top: 11px;
+  }
+  & dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 10px;
+    margin: 10px 0;
+  }
+  & dt {
+    font-weight: 600;
+  }
+  & dd {
+    margin: 0;
+  }
+  /* Code reads from left to right in every language. */
+  & pre {
+    direction: ltr;
+    margin: 0 0 5px;
+    padding: 5px 10px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: left;
+  }
+}

@@ -135,20 +135,23 @@ dialog.leaving {
     transition: width var(--motion) var(--motion-ease);
   }
 
-  /* The execution mode picker is a native popover, which CSS can follow. */
-  .mode-picker {
+  /* Native popovers, which CSS can follow. */
+  .mode-picker,
+  .help-tip {
     transition:
       opacity var(--motion-quick) var(--motion-ease),
       translate var(--motion-quick) var(--motion-ease),
       display var(--motion-quick) allow-discrete,
       overlay var(--motion-quick) allow-discrete;
   }
-  .mode-picker:not(:popover-open) {
+  .mode-picker:not(:popover-open),
+  .help-tip:not(:popover-open) {
     opacity: 0;
     translate: 0 -4px;
   }
   @starting-style {
-    .mode-picker:popover-open {
+    .mode-picker:popover-open,
+    .help-tip:popover-open {
       opacity: 0;
       translate: 0 -4px;
     }
