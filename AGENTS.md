@@ -201,7 +201,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 Keep `src/App.tsx` for shared state and connections. Do not add new features inside it: put them in their own module and connect them there. For a new menu item, shortcut or toolbar button, add the action to `Commands` in `src/workbench/types.ts`, then offer it from `menus.tsx` or `useShortcuts.ts`.
 
-User-facing behavior is described in [README.md](README.md) and the notebook format in [docs/ccnb.md](docs/ccnb.md).
+User-facing behavior is described in [the guide](docs/README.md), one page for each subject, and the notebook format in [docs/ccnb.md](docs/ccnb.md). [README.md](README.md) is the shop window: short and visual, for people who have never heard of Clover Notebook. Put every detail in the guide, and change the README only for something that everyone should know. Its clips are in website-homepage, at a fixed commit.
 
 **How the loading screen works:** `scripts/loading-screen.ts` builds `src/loading/start.ts` on its own and writes it into `index.html`, so it runs before the app is downloaded. Keep it small and never import app code there. After one second it draws a random scene from `src/loading/scenes/`, and it leaves when `#root` gets its first content. Open `?loading` to see it on purpose, or `?loading=meadow` for one scene. To add a scene, write a module there and list it in `scenes.ts`. The pictures of a download (`src/downloads/designs/`, shown by `src/ui/DownloadBar.tsx`) are drawn with the same grid and painter, and are added the same way in `designs.ts`. So are the plants of the empty terminal (`src/terminalLife/scenes/`, shown by `src/ui/TerminalLife.tsx`): keep their main part near the right edge, the only side left once there is output.
 
@@ -317,7 +317,7 @@ Decide small, reversible things yourself and mention them. Ask when the request 
 - Cover the empty, loading, error and success states.
 - Animate what opens, closes or moves with the shared helpers: `src/ui/motion.ts` and `motion.css`, `Fold` for sections and `Rearrange` for lists. State changes at once and only the picture follows, so never delay an action until an animation ends. Keep it under 200 ms at normal speed and still with reduced motion. Users choose the speed in Settings, so never write a fixed duration: use `var(--motion)` or `var(--motion-quick)` in CSS, `motionTime()` in TypeScript and `reveal()` instead of the browser's smooth scrolling. Large artwork beside a sliding panel may move but not change size, because drawing it again is slow. See `.start-waves` in `start.css`.
 - Something new that floats over the page, such as a menu, joins the list in `src/ui/glass.css` for the slight glass look. The liquid glass of menus, on by default and optional, lives in `src/ui/liquidGlass/`. Dialogs and docked panels stay solid.
-- For a new shortcut, check for conflicts with the browser and the editor, then add it to the in-app list (`src/workbench/shortcuts.ts`) and the README table.
+- For a new shortcut, check for conflicts with the browser and the editor, then add it to the in-app list (`src/workbench/shortcuts.ts`) and the table in `docs/shortcuts.md`.
 
 ### Tests
 
@@ -340,7 +340,7 @@ Decide small, reversible things yourself and mention them. Ask when the request 
 3. Add an example in C to `src/libraries.ts` and one in C++ to `src/cppExamples.ts`, then its entry to `extras` in `src/catalog.ts` and its documentation to `src/documentation.ts`. Add the same links to `docs/README.md` in web-ide-libraries. A library written for Clover Notebook has its page beside it, in clover-libraries.
 4. For third-party code, add its license notice in `scripts/prepare.mjs`.
 5. Add a check for each feature in `src/checks/c/`, named after the header (`src/checks/plan.ts` lists what a check can expect, such as output or charts), and list its public names in `tests/library-names.ts`. Then run `npm run build` and `npm run check:libraries`, which tries every feature in C and in C++. A C header needs `extern "C"` for C++. If it has none, add it with `cLinkage()` in `scripts/native-libraries.mjs`. List what cannot work in `src/webLimits.ts`.
-6. Add tests and update the library table in the README.
+6. Add tests and update the library table in `docs/included-libraries.md`.
 
 ### Make a release
 
