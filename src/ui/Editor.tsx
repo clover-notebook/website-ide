@@ -50,7 +50,6 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   snippetCompletion,
-  completeFromList,
   acceptCompletion,
   type CompletionContext,
   type Completion,
@@ -70,6 +69,8 @@ import { showChanges, type ChangeCounts } from "../editor/changes";
 import { commentMarks } from "../editor/commentMarks";
 import { conflictActions } from "../editor/conflictActions";
 import { clangOptions, cppOptions, type Suggest } from "../editor/completion";
+import { groupClass, ownFirst, selectCompleteWord } from "../editor/ownFirst";
+import { ownNames, withoutWord } from "../editor/ownNames";
 import { hoverScope, informationOnHover } from "../editor/hover";
 import { headerNames } from "../editor/headerNames";
 import type { UserLibrary } from "../userLibraries/library";
@@ -234,7 +235,12 @@ async function cppCompletions(
         ),
       );
   }
-  return options.length ? { from, options, validFor: /^\w*$/ } : null;
+  if (!options.length) return null;
+  // After "." or "::", everything comes from one place.
+  if (member || scope) return { from, options, validFor: /^\w*$/ };
+  const written = withoutWord(source, from);
+  const own = ownNames(file, files, identity, written);
+  return ownFirst(from, options, own, before.text);
 }
 async function completions(context: CompletionContext) {
   const [getProps] = context.state.facet(semanticSource);
@@ -276,7 +282,14 @@ async function completions(context: CompletionContext) {
       return options.length ? { from, options, validFor: /^\w*$/ } : null;
   }
   const semantic = new Set(options.map((o) => o.label));
-  const words = standardWords(settings.standard, file, files, identity, source);
+  const written = withoutWord(source, from);
+  const words = standardWords(
+    settings.standard,
+    file,
+    files,
+    identity,
+    written,
+  );
   for (const word of words)
     if (!semantic.has(word.label)) options.push(withHeader(word));
   for (const snippet of snippets) {
@@ -288,7 +301,8 @@ async function completions(context: CompletionContext) {
       continue;
     options.push(snippet);
   }
-  return completeFromList(options)(context);
+  const own = ownNames(file, files, identity, written);
+  return ownFirst(from, options, own, before.text);
 }
 function configure(s: Settings, mini = false) {
   return [
@@ -311,7 +325,9 @@ function configure(s: Settings, mini = false) {
       icons: true,
       defaultKeymap: false,
       tooltipClass: () => "clover-suggest",
+      optionClass: groupClass,
     }),
+    selectCompleteWord,
   ];
 }
 export function jump(v: EditorView, line: number, col = 1, len = 0) {

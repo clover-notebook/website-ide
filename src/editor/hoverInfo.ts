@@ -81,15 +81,16 @@ export function declare(type: string, name: string) {
 }
 
 type Part = { id: string; source: string; doc: Doc };
-const partsOf = (doc: Doc): Part[] =>
+/** The code of a file, or of each cell of a notebook. */
+export const partsOf = (doc: Doc): Part[] =>
   doc.cells
     ? doc.cells
         .filter((cell) => cell.kind !== "markdown")
         .map(({ id, source }) => ({ id, source, doc }))
     : [{ id: doc.id, source: doc.source, doc }];
 
-// The file and the headers of the workspace that it reaches.
-function reached(file: Doc, files: Doc[]) {
+/** The file and the headers of the workspace that it reaches. */
+export function reached(file: Doc, files: Doc[]) {
   const headers = new Map(
     files.filter((f) => isHeader(f.name)).map((f) => [f.name, f]),
   );

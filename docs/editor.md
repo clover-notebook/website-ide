@@ -12,6 +12,12 @@ For common printf and scanf format warnings, Clover explains the type or argumen
 
 - **One-click fixes** — Problems offer their fix: insert the missing `;`, add the right `#include`, correct a `printf` format, and what else Clang suggests. Click it under **Problems** or in the message at the code, or press **Ctrl+.** in the line. Headers of your own project are found too.
 
+## Suggestions
+
+The names of your own project come first: variables, functions, types and macros of the open file, of the notebook cells before, and of your headers that it includes. A thin line separates them from what libraries and the language offer. **Tab** or **Enter** takes the highlighted one, and **Ctrl+Space** opens the list at any time.
+
+A name of yours is above the line when one of its words begins with what you typed, such as `list_count` for `co`. A word that is already complete, such as `else`, stays highlighted below the line.
+
 ## Look things up
 
 - **Information on hover** — Rest the pointer on a name to see its type or declaration, the comment written above it and the file it comes from. It knows the types that `auto` leaves out, and while the debugger is stopped it shows the value too. Turn it off in **Settings → Editor**.
