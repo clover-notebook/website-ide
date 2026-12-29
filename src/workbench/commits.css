@@ -1,0 +1,108 @@
+.commits {
+  display: grid;
+  grid-template-columns: minmax(200px, 30%) minmax(0, 1fr);
+  gap: 16px;
+  height: 66vh;
+}
+.commits-list,
+.commits-details {
+  min-height: 0;
+  overflow: auto;
+}
+.commits-list {
+  padding-right: 10px;
+  border-right: 1px solid var(--edge);
+}
+.commits-list [role="listitem"] button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+}
+.commits-list button :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commits-list b {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 560;
+}
+.commits-list small,
+.commits .commits-title p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.commits [aria-current] {
+  background: var(--hover);
+}
+.commits-list > button {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+}
+.commits-details {
+  display: flex;
+  flex-direction: column;
+}
+.commits-details h3 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.commits-title p {
+  margin: 4px 0 12px;
+}
+.commits-title svg {
+  width: 11px;
+  height: 11px;
+}
+.commits-details pre {
+  max-height: 20vh;
+  margin: 0 0 12px;
+  overflow: auto;
+  font: inherit;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.commits-details .commit-files {
+  flex: none;
+  max-height: 24%;
+  margin-bottom: 10px;
+  overflow: auto;
+}
+.commits-version {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.commits-version b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commits-text {
+  display: flex;
+  flex: 1;
+  height: auto;
+  min-height: 180px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+}
+@container page (max-width: 800px) {
+  .commits {
+    grid-template-rows: 30% minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .commits-list {
+    padding: 0 0 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+}

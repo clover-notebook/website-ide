@@ -9,7 +9,7 @@ import {
   StepBack,
   StepForward,
 } from "lucide-react";
-import { allCells, type Site } from "../runtime/instrument";
+import { allCells, byException, type Site } from "../runtime/instrument";
 import type { Playback, Snapshot } from "../runtime/recording";
 import { viewOf } from "./childWindow";
 import { IconButton, TextOnly } from "./common";
@@ -135,10 +135,14 @@ export function Visualizer({
             {step.cell >= 0 &&
               " · " + t("Cell {number}", { number: step.cell + 1 })}
             {step.line && " · L" + step.line}
+            {view.threads > 1 &&
+              " · " + t("Thread {number}", { number: step.thread })}
           </span>
           <b>{t(kinds[step.kind])}</b>
           <code>
-            {step.snippet === allCells ? t(step.snippet) : step.snippet}
+            {step.snippet === allCells || step.snippet === byException
+              ? t(step.snippet)
+              : step.snippet}
           </code>
           {step.result !== undefined && (
             <code className="viz-result">→ {step.result}</code>

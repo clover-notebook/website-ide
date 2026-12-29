@@ -10,14 +10,15 @@ import {
   showChanges,
   type ChangeCounts,
 } from "../editor/changes";
+import { isCodeFile, isNotebook } from "../language";
 import { codeHighlight } from "../editor/codeColors";
 
 const languageOf = (name: string) =>
-  name.endsWith(".ccnb") || name.endsWith(".md")
+  isNotebook(name) || name.endsWith(".md")
     ? markdown({
         codeLanguages: (info) => (/^c\b/.test(info) ? cppLanguage : null),
       })
-    : /\.[ch]$/.test(name)
+    : isCodeFile(name)
       ? cpp()
       : buildFileExtension(name);
 
@@ -38,7 +39,7 @@ export function ReadOnlyChanges({
 }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const isNotebook = name.endsWith(".ccnb");
+    const asNotebook = isNotebook(name);
     const view = new EditorView({
       parent: root.current!,
       state: EditorState.create({
@@ -53,7 +54,7 @@ export function ReadOnlyChanges({
             tabindex: "0",
           }),
           // The lines of a notebook written as one text have no number.
-          isNotebook ? [] : lineNumbers(),
+          asNotebook ? [] : lineNumbers(),
           languageOf(name),
           syntaxHighlighting(codeHighlight),
           before === undefined
@@ -61,7 +62,7 @@ export function ReadOnlyChanges({
             : showChanges(before, () => {}, {
                 collapse: true,
                 // Without its cell, a removed line would get wrong colors.
-                colorRemoved: !isNotebook,
+                colorRemoved: !asNotebook,
               }),
         ],
       }),

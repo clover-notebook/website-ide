@@ -22,7 +22,7 @@ function draw(worker: Worker, request: DiagramRequest) {
   return new Promise<Drawing>((resolve) => {
     const fail = (error: string) => resolve({ error, mistake: false });
     timer = setTimeout(
-      () => fail(t("It took too long, so Clover stopped.")),
+      () => fail(t("Drawing the diagram took too long.")),
       patience,
     );
     worker.onmessage = ({ data }: MessageEvent<Drawing>) => resolve(data);

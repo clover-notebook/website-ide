@@ -103,7 +103,7 @@ test("open a repository, edit it and commit", async ({ page }) => {
   await write(page, "// edited\n" + main);
   await page.getByTitle("Changes to commit").click();
   const changed = page.getByRole("list", { name: "Changed files" });
-  await expect(changed.getByRole("button")).toHaveCount(1);
+  await expect(changed.getByRole("listitem")).toHaveCount(1);
   await expect(changed).toContainText("main.c");
   const commit = page.getByRole("button", { name: "Commit 1 file to main" });
   await expect(commit).toBeDisabled();

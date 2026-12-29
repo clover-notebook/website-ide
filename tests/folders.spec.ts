@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { strToU8, unzipSync, zipSync } from "fflate";
+import { skipSetup } from "./examples";
 
 const item = (page: Page, name: string) =>
   page.getByRole("menuitem", { name, exact: true });
@@ -73,6 +74,7 @@ test("create folders and files from right-click menus, then run with relative pa
   await page.getByLabel("Location").selectOption("");
   await name.fill("src/app/main.c");
   await name.press("Enter");
+  await skipSetup(page);
   await expect(folder(page, "src/app")).toBeVisible();
   await replaceSource(
     page,
@@ -118,7 +120,9 @@ int main(void) {
 }`,
     "src/math/total.c":
       '#include "../../include/total.h"\nint total(int a, int b) { return a + b; }\n',
-    "include/total.h": "#pragma once\nint total(int a, int b);\n",
+    "include/total.h":
+      '#pragma once\n#include "./parts/type.h"\ntype total(type a, type b);\n',
+    "include/parts/type.h": "#pragma once\ntypedef int type;\n",
     "data/input.txt": "19 23",
     "lab/helper.h": "#define FROM_LAB 7\n",
     "lab/try.ccnb": JSON.stringify({
@@ -140,7 +144,7 @@ int main(void) {
   await expect(page.locator(".terminal")).toContainText("src/math/total.c");
   await page.locator(".menubar").getByText("Run").click();
   await item(page, "Compiler settings").click();
-  await page.getByLabel(/Link all C files/).check();
+  await page.getByLabel(/Link all source files/).check();
   await page.keyboard.press("Escape");
   await page.keyboard.press("F8");
   await expect(output(page)).toContainText("total=42");
@@ -167,6 +171,7 @@ int main(void) {
   const files = unzipSync(await readFile(await (await pending).path()));
   expect(Object.keys(files).sort()).toEqual([
     "data/input.txt",
+    "include/parts/type.h",
     "include/total.h",
     "lab/helper.h",
     "lab/try.ccnb",
@@ -255,7 +260,7 @@ test("folders collapse, keep a selection and reveal the open file", async ({
 
   await file(page, "two/util.h").locator(".file-name").click();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a filename or command…").fill("one/util.h");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("one/util.h");
   await page.keyboard.press("Enter");
   await expect(file(page, "one/util.h")).toBeVisible();
   // Tabs with the same file name say which folder they come from.
@@ -311,8 +316,29 @@ test("folders start closed, and all collapse and expand at once", async ({
   // Opening a file still reveals it.
   await collapse.click();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Type a filename or command…").fill("b.h");
+  await page.getByPlaceholder("Type a filename, function or command…").fill("b.h");
   await page.keyboard.press("Enter");
   await expect(file(page, "src/lib/b.h")).toBeVisible();
   await expect(file(page, "docs/c.md")).toHaveCount(0);
+});
+
+test("mistakes in headers of the include folder are shown, in C and in C++", async ({
+  page,
+}) => {
+  const header = "static inline int bad(void) { int *p = 3; return !p; }\n";
+  const main = '#include "bad.h"\nint main(void) { return bad(); }\n';
+  await openProject(page, {
+    "include/bad.h": header,
+    "src/main.c": main,
+    "src/main.cpp": main,
+  });
+  await expandAll(page);
+  for (const name of ["src/main.c", "src/main.cpp"]) {
+    await file(page, name).click();
+    await page.keyboard.press("F8");
+    const problem = page.locator(".problems").getByText("include/bad.h:1");
+    await expect(problem).toBeVisible();
+    await problem.click();
+    await expect(page.locator(".tab.current")).toContainText("bad.h");
+  }
 });

@@ -18,6 +18,8 @@
   "include": [
     "src",
     "tests",
+    "editors/cells",
+    "editors/vscode/src",
     "helper",
     "vite.config.ts",
     "scripts/*.ts",

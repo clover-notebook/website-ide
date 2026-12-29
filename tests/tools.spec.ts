@@ -57,7 +57,7 @@ test("inline warnings can be hidden without losing compiler diagnostics", async 
   await load(
     page,
     "warning.c",
-    "int main(void) { int unused = 42; return 0; }",
+    "int main(void) { int value = 42; value + 1; return 0; }",
   );
   await page.locator(".run button").first().click();
   await expect(page.locator(".cm-inline-message.warning")).toHaveAttribute(
@@ -648,7 +648,7 @@ test("watch arithmetic is distinct from unsigned C and skipped captures stay vis
   const watch = panel.locator(".watch-row").filter({ hasText: "u - 1" });
   const variable = panel.locator(".watch-row").filter({ hasText: "value" });
   await expect(variable.locator(".current")).toHaveText("4294967295");
-  await expect(variable).toContainText("C variable");
+  await expect(variable).toContainText("Variable");
   await expect(watch).toContainText("Simplified arithmetic");
   await expect(watch.locator(".current")).toHaveText("-1");
   await expect(panel).toContainText("unsigned wraparound");

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import {
+  Blocks,
   BookOpen,
   Boxes,
   FolderTree,
+  Keyboard,
   Play,
   ShieldCheck,
   Workflow,
@@ -29,18 +31,19 @@ export type Guide = {
 };
 
 // Reads the key from the list of shortcuts, so a changed key changes here too.
-const Key = ({ of }: { of: ShortcutName }) => keyHint(t(shortcutKey(of)));
+export const Key = ({ of }: { of: ShortcutName }) =>
+  keyHint(t(shortcutKey(of)));
 
 export const guides: Guide[] = [
   {
     id: "run",
-    title: msg("Run a C program"),
-    summary: msg("Build, run and answer input"),
+    title: msg("Run a program"),
+    summary: msg("Build, run and enter data"),
     icon: Play,
     steps: () => [
       <>
-        {t(
-          "Create a C file. It opens with a small program that is ready to run.",
+        {rich(
+          "Create a C or C++ file. It opens with a small program that is ready to run. Its name decides the language: <code>.c</code> is C and <code>.cpp</code> is C++.",
         )}
       </>,
       <>
@@ -66,12 +69,12 @@ export const guides: Guide[] = [
   {
     id: "notebook",
     title: msg("Work in a notebook"),
-    summary: msg("Mix C code, notes and plots"),
+    summary: msg("Mix code, notes and plots"),
     icon: BookOpen,
     steps: () => [
       <>
         {rich(
-          "Create a notebook and write C statements directly in a cell. You don’t need a <code>main</code> function.",
+          "Create a notebook, choose C or C++ in its toolbar and write statements directly in a cell. You don’t need a <code>main</code> function.",
         )}
       </>,
       <>
@@ -99,7 +102,7 @@ export const guides: Guide[] = [
   {
     id: "project",
     title: msg("Build a larger project"),
-    summary: msg("Folders, headers and several C files"),
+    summary: msg("Folders, headers and several source files"),
     icon: FolderTree,
     steps: () => [
       <>
@@ -114,7 +117,12 @@ export const guides: Guide[] = [
       </>,
       <>
         {rich(
-          "Run the file that contains <code>main</code>. Clover finds the other C files it needs and names them in the terminal. <b>Choose C files</b> there lets you decide yourself.",
+          "Run the file that contains <code>main</code>. Clover finds the other source files it needs and names them in the terminal. <b>Choose source files</b> there lets you decide yourself.",
+        )}
+      </>,
+      <>
+        {rich(
+          "List several programs, such as your app and its tests, in <b>Project settings</b> in the Run menu. Then choose beside Run which one starts.",
         )}
       </>,
       <>
@@ -126,15 +134,50 @@ export const guides: Guide[] = [
     action: { label: msg("Compiler settings"), do: (c) => c.showSettings(1) },
   },
   {
+    id: "visual-editor",
+    title: msg("Work with blocks"),
+    summary: msg("Go from source to a diagram and back"),
+    icon: Blocks,
+    steps: () => [
+      rich(
+        "Choose <b>Code map</b> beside the tabs. Select a function to see its callers, the values they pass and the steps in its body.",
+      ),
+      rich(
+        "Choose <b>Edit visually</b> to work on that function. For a blank board, check <b>Start with blocks in an empty file</b> when creating a file, then add <b>Main</b>.",
+      ),
+      t(
+        "Drag blocks onto the board or click to add them. Connect dots to supply values and arrows to change the order. Drag a title to move a block.",
+      ),
+      rich(
+        "Choose <b>Review code</b> to compare the sources. <b>Apply to code</b> updates the file or cell and records the change in History.",
+      ),
+    ],
+    action: { label: msg("New file"), do: (c) => c.create() },
+  },
+  {
     id: "visualize",
     title: msg("See how your code runs"),
-    summary: msg("Visualizer, coverage and profiler"),
+    summary: msg("Debugger, visualizer and profiler"),
     icon: Workflow,
     steps: () => [
-      <>{rich("Open a C file or notebook, then open the <b>Run</b> menu.")}</>,
+      <>
+        {rich(
+          "Open a C or C++ file, or a notebook, then open the <b>Run</b> menu.",
+        )}
+      </>,
       <>
         {rich(
           "<b>Visualize execution</b> records the program. Step forward and back to watch variables, arrays and function calls change.",
+        )}
+      </>,
+      <>
+        {rich(
+          "<b>Debug program</b>, also the bug beside Run, stops where you click beside a line number. Then go on line by line and look at every variable.",
+        )}
+      </>,
+      <>
+        {rich(
+          "Turn on <b>Run with checks</b> using the shield next to Run. The program stops at the first memory or arithmetic error and shows the line where it occurred.",
         )}
       </>,
       <>
@@ -175,6 +218,33 @@ export const guides: Guide[] = [
       label: msg("Open Libraries"),
       do: (c) => c.showSide("Libraries"),
     },
+  },
+  {
+    id: "vim",
+    title: msg("Vim controls"),
+    summary: msg("Edit with the keys and modes of Vim"),
+    icon: Keyboard,
+    steps: () => [
+      rich(
+        "Turn on <b>Vim controls</b> in Settings. Every editor then starts in normal mode, where keys are commands. <kbd>i</kbd> lets you type and <kbd>Esc</kbd> goes back. The status bar shows the mode.",
+      ),
+      rich(
+        "<code>:q</code> closes the tab, and even <code>:q!</code> keeps your changes. <code>:w</code> is never needed, because Clover saves as you type.",
+      ),
+      rich(
+        "<code>:e list.c</code> opens a file, <code>:vs</code> shows two side by side and <kbd>gt</kbd> goes to the next tab. <code>:make</code> runs the program.",
+      ),
+      rich(
+        "<kbd>gd</kbd> goes to a definition, <kbd>gr</kbd> lists references, <kbd>gf</kbd> opens an included file and <kbd>]d</kbd> goes to the next problem. <kbd>Ctrl+O</kbd> goes back.",
+      ),
+      rich(
+        "In a notebook, <kbd>j</kbd> on the last line of a cell goes to the next cell, and <kbd>k</kbd> on the first line to the one before.",
+      ),
+      rich(
+        'Browsers keep <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> and <kbd>Ctrl+T</kbd> for themselves. To copy to other programs, use <kbd>"+y</kbd>.',
+      ),
+    ],
+    action: { label: msg("Editor settings"), do: (c) => c.showSettings(0) },
   },
   {
     id: "save",

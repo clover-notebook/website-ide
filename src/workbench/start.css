@@ -82,6 +82,9 @@
   justify-content: center;
   gap: 8px;
 }
+.start-actions .line-break {
+  flex-basis: 100%;
+}
 .start-actions button {
   padding: 9px 16px;
   border: 1px solid transparent;
@@ -282,7 +285,7 @@
   margin-top: 11px;
 }
 .guide-steps li::marker {
-  color: var(--muted);
+  color: var(--accent);
 }
 .guide-steps code {
   padding: 1px 4px;

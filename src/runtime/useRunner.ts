@@ -17,6 +17,8 @@ import {
   type NeededFile,
 } from "../editor/linker";
 import { explainFormats } from "../editor/format";
+import { liveCheck, type LiveCheck } from "../editor/liveCheck";
+import type { Look } from "../editor/clangSymbols";
 import { completionSource } from "../editor/completion";
 import { instrument } from "./instrument";
 import { playback, type Playback } from "./recording";
@@ -42,15 +44,34 @@ import {
 import type { Chart } from "../charts";
 import type { Picture, Sound } from "../media";
 import { fileBytes } from "../contents";
+import {
+  isHeader,
+  isSource,
+  languageNames,
+  languageOf,
+  type Language,
+} from "../language";
 import { basename } from "../paths";
-import { isRunnable, programPath } from "../workspace";
+import { isRunnable, programPath, inLanguage } from "../workspace";
 import type { NoticeKind, Notify } from "../notice";
-import { planNotebook, prefixEnd, type Problem, type Step } from "../notebook";
+import {
+  cellIndex,
+  explainCells,
+  planNotebook,
+  prefixEnd,
+  type Problem,
+  type Step,
+} from "../notebook";
 import { download } from "../ui/common";
+import { chosenProgram } from "../project/programs";
+import { projectOptions } from "../project/projectOptions";
 import type { UserLibrary } from "../userLibraries/library";
-import { librariesFor, trialProgram } from "../userLibraries/use";
+import { librariesFor, trialName, trialProgram } from "../userLibraries/use";
+import { withFixes } from "../fixes/fixes";
+import { loadHeaderNames } from "../fixes/headerFor";
 import { explainMissingHeaders } from "../userLibraries/missing";
 import type { Paste } from "./paste";
+import type { DebugCommand, DebugStart, Stopped } from "./debugger/protocol";
 import {
   err,
   type Build,
@@ -62,6 +83,9 @@ import {
   type Frame,
   type Trace,
   type TrialBuild,
+  type Looked,
+  type CheckQuery,
+  type LookQuery,
 } from "./protocol";
 import { msg, plural, t, translateMessage } from "../i18n/translate.ts";
 
@@ -80,15 +104,31 @@ export type Entry = {
   kind: "cmd" | "info" | "error" | "out" | "ok" | "in";
   text: string;
 };
-type Phase = "Idle" | "Loading" | "Compiling" | "Running" | "Waiting for input";
+export type WantedRun = [file: Doc, selected?: number, action?: Action];
+type Phase =
+  "Idle" | "Loading" | "Compiling" | "Running" | "Paused" | "Waiting for input";
+/** A program in the debugger. */
+export type Debugging = {
+  // The text of each file when it was built, by path.
+  sources: Map<string, string>;
+  // Missing while the program runs.
+  stopped?: Stopped;
+};
 type Update = Dispatch<SetStateAction<Workspace>>;
-type Session = { steps: Step[]; traces: Trace[] };
+type Session = { steps: Step[]; traces: Trace[]; language: Language };
 const phases: Record<Exclude<Phase, "Loading">, string> = {
   Idle: msg("Idle"),
   Compiling: msg("Compiling"),
   Running: msg("Running"),
+  Paused: msg("Paused"),
   "Waiting for input": msg("Waiting for input"),
 };
+
+const inUserLanguage = (problems: Problem[]) =>
+  problems.map((problem) => ({
+    ...problem,
+    message: translateMessage(problem.message),
+  }));
 
 export function useRunner(
   workspace: Workspace,
@@ -97,6 +137,10 @@ export function useRunner(
   notify: Notify,
   // Those that the user added.
   libraries: UserLibrary[],
+  // Asked before untrusted code would run, with what the user wanted to run.
+  askTrust: (wanted: WantedRun) => void,
+  // What the debugger starts with.
+  debugStart: () => DebugStart,
 ) {
   // Object spread preserves this runner's marker across stale edits.
   // Structured clones, exports and a fresh runner all start a new session.
@@ -123,6 +167,7 @@ export function useRunner(
   const [coverage, setCoverage] = useState<Coverage>();
   const [visualization, setVisualization] = useState<Playback>();
   const [ready, setReady] = useState(false);
+  const [debugging, setDebugging] = useState<Debugging>();
   const [linkReport, setLinkReport] = useState<LinkReport>();
   const [selection, selectSources] = useState<{
     target: string;
@@ -143,9 +188,13 @@ export function useRunner(
   // Sessions outlive editor tab switches, but never enter autosave or exports.
   const [sessions, setSessions] = useState(new Map<string, Session>());
   useEffect(() => {
-    const ids = new Set(workspace.files.map((file) => file.id));
-    if ([...sessions.keys()].some((id) => !ids.has(id)))
-      setSessions(new Map([...sessions].filter(([id]) => ids.has(id))));
+    // A notebook that got the other language with its name starts over.
+    const kept = [...sessions].filter(([id, { language }]) =>
+      workspace.files.some(
+        (file) => file.id === id && languageOf(file) === language,
+      ),
+    );
+    if (kept.length < sessions.size) setSessions(new Map(kept));
   }, [workspace.files, sessions]);
   const revision = useRef(0);
   const pendingLimit = useRef(s.limit);
@@ -164,39 +213,47 @@ export function useRunner(
   const show = (p: Panel) => setPanel(p);
   const busy = phase !== "Idle";
   function getCompiler() {
+    // Before the first mistakes arrive.
+    void loadHeaderNames();
     return (compiler.current ??= new Worker(
       new URL("./compiler.worker.ts", import.meta.url),
       { type: "module" },
     ));
   }
   const base = () => new URL("./toolchain/", document.baseURI).href;
-  // Adds the libraries that the program includes.
-  const withLibraries = (build: Build): Build => ({
-    ...build,
-    libraries: librariesFor(
-      libraries,
-      [...build.files, { path: build.fileName, content: build.code }],
-      [
-        build.fileName,
-        ...build.files.map((f) => f.path).filter((path) => path.endsWith(".c")),
-      ],
-    ),
-  });
+  // Adds what the project sets, and the libraries that the program includes.
+  const inProject = (build: Build): Build => {
+    const { include, defines } = projectOptions(
+      workspace.files,
+      build.fileName,
+    );
+    return {
+      ...build,
+      include,
+      defines,
+      libraries: librariesFor(
+        libraries,
+        [...build.files, { path: build.fileName, content: build.code }],
+        [build.fileName, ...build.files.map((f) => f.path).filter(isSource)],
+        include,
+      ),
+    };
+  };
   // Compiles a library without running anything. Returns the errors, or nothing if
   // the compiler was stopped meanwhile.
   function tryLibrary(library: UserLibrary) {
     const { port1, port2 } = new MessageChannel();
     const query: TrialBuild = {
       base: base(),
-      settings: { ...s, warnings: false },
+      settings: { ...s, strictness: "relaxed" },
       code: trialProgram(library),
-      fileName: "main.c",
+      fileName: trialName(library),
       files: [],
       libraries: librariesFor(
         // This one first, whatever headers the others have.
         [library, ...libraries.filter((other) => other !== library)],
-        [{ path: "main.c", content: trialProgram(library) }],
-        ["main.c"],
+        [{ path: trialName(library), content: trialProgram(library) }],
+        [trialName(library)],
       ),
       trial: { reply: port2 },
     };
@@ -220,6 +277,7 @@ export function useRunner(
     index: number,
     source: string,
     offset: number,
+    kind: CompletionQuery["completion"]["kind"] = "names",
   ): Promise<string> {
     if (running.current) return "";
     try {
@@ -232,18 +290,24 @@ export function useRunner(
       );
       const worker = getCompiler();
       const { port1, port2 } = new MessageChannel();
-      const program = withLibraries({
+      const program = inProject({
         base: base(),
         settings: s,
         code,
         fileName: programPath(file),
         files: workspace.files
-          .filter((f) => f.id !== file.id && f.name.endsWith(".h"))
+          .filter((f) => f.id !== file.id && isHeader(f.name))
           .map((f) => ({ path: f.name, content: f.source })),
       });
       const query: CompletionQuery = {
         ...program,
-        completion: { line, column, reply: port2 },
+        completion: {
+          line,
+          column,
+          language: languageOf(file, workspace.files),
+          kind,
+          reply: port2,
+        },
       };
       return await new Promise<string>((resolve) => {
         const timer = window.setTimeout(() => finish(""), 15000);
@@ -258,6 +322,79 @@ export function useRunner(
     } catch {
       return "";
     }
+  }
+  // The mistakes in a file, or in the program that a header belongs to. Returns
+  // nothing if something more important came first.
+  async function check(file: Doc): Promise<Problem[] | undefined> {
+    if (running.current) return;
+    let program: LiveCheck | undefined;
+    try {
+      program = liveCheck(file, workspace.files, sessions.get(file.id)?.steps);
+    } catch {
+      return;
+    }
+    if (!program) return [];
+    const { root, code, fileName, language, alone, place } = program;
+    const { port1, port2 } = new MessageChannel();
+    const query: CheckQuery = {
+      ...inProject({
+        base: base(),
+        settings: s,
+        code,
+        fileName,
+        notebook: !!root.cells,
+        files: workspace.files
+          .filter(
+            (f) =>
+              f.id !== root.id &&
+              (isHeader(f.name) || (s.project && isSource(f.name))),
+          )
+          .map((f) => ({ path: f.name, content: f.source })),
+      }),
+      check: { language, header: alone, reply: port2 },
+    };
+    getCompiler().postMessage(query, [port2]);
+    const found = await new Promise<Problem[] | undefined>((resolve) => {
+      const timer = window.setTimeout(() => finish(), 120_000);
+      function finish(problems?: Problem[]) {
+        clearTimeout(timer);
+        port1.close();
+        resolve(problems);
+      }
+      port1.onmessage = ({ data }) => finish(data || undefined);
+    });
+    return found && explained(place(found), root);
+  }
+  const explained = (problems: Problem[], root: Doc) =>
+    withFixes(
+      explainMissingHeaders(
+        explainCells(explainFormats(problems, root, workspace.files)),
+        workspace,
+      ),
+      root,
+      workspace.files,
+    );
+  async function understand({ language, only, ...program }: Look) {
+    if (running.current) throw Error(t("Wait for the current run to finish."));
+    const { port1, port2 } = new MessageChannel();
+    const query: LookQuery = {
+      ...inProject({ base: base(), settings: s, ...program }),
+      look: { language, only, reply: port2 },
+    };
+    getCompiler().postMessage(query, [port2]);
+    return new Promise<string>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => finish({ error: t("The compiler did not answer. Try again.") }),
+        60_000,
+      );
+      function finish(answer: Looked) {
+        clearTimeout(timer);
+        port1.close();
+        if ("text" in answer) resolve(answer.text);
+        else reject(Error(translateMessage(answer.error)));
+      }
+      port1.onmessage = ({ data }: MessageEvent<Looked>) => finish(data);
+    });
   }
   function append(text: string, kind: Entry["kind"] = "out") {
     setLog((prev) => {
@@ -281,6 +418,7 @@ export function useRunner(
     running.current = false;
     setPhase("Idle");
     setFocus("");
+    setDebugging(undefined);
     ticket.current = undefined;
   }
   function stop(reason = t("Stopped"), kind: NoticeKind = "hint") {
@@ -317,6 +455,19 @@ export function useRunner(
         answer: value,
       });
     else executor.current?.postMessage(value);
+  }
+  /** Tells the program in the debugger what to do or to show. */
+  function debug(command: DebugCommand) {
+    if (!debugging) return;
+    if (command.go) {
+      setDebugging({ ...debugging, stopped: undefined });
+      setPhase("Running");
+      arm(pendingLimit.current);
+    }
+    // While the program runs, the ticket belongs to a question of its own.
+    if (!debugging.stopped) return answer({ debug: command });
+    answer({ debug: command }, ticket.current);
+    ticket.current = undefined;
   }
   function sendLine(line: string | null, id?: string) {
     append(line === null ? "^D\n" : line + "\n", "in");
@@ -355,7 +506,7 @@ export function useRunner(
       return next;
     });
   }
-  function restart(file: Doc, mode?: ExecutionMode) {
+  function restart(file: Doc, mode?: ExecutionMode, language?: Language) {
     if (!file.cells || running.current) return;
     forget(file.id);
     watches.clear(file.id);
@@ -364,7 +515,7 @@ export function useRunner(
       files: w.files.map((f) =>
         f.id === file.id && f.cells
           ? {
-              ...f,
+              ...(language ? inLanguage(w, f, language) : f),
               executionMode: mode ?? f.executionMode,
               cells: f.cells.map(staleCell),
             }
@@ -373,9 +524,13 @@ export function useRunner(
     }));
     if (owner === file.id) setProblems([]);
     notify(
-      mode
-        ? t("Execution mode changed. Started a fresh session.")
-        : t("Notebook session restarted"),
+      language
+        ? t("This notebook is in {language} now. Started a fresh session.", {
+            language: languageNames[language],
+          })
+        : mode
+          ? t("Execution mode changed. Started a fresh session.")
+          : t("Notebook session restarted"),
     );
   }
   function run(file: Doc, selected?: number, action: Action = "run") {
@@ -383,8 +538,15 @@ export function useRunner(
     const builtRevision = revision.current;
     const notebook = file.cells;
     if (!isRunnable(file))
-      return notify(t("Open a .c file or a notebook to run."), "hint");
+      return notify(t("Open a C or C++ file, or a notebook, to run."), "hint");
+    // Every way to run something passes here. Building alone runs nothing.
+    if (workspace.untrusted && action !== "check" && action !== "wasm")
+      return askTrust([file, selected, action]);
     const ordered = file.executionMode === "top-to-bottom";
+    // "Run through this cell" is ordered, but Free mode continues from there.
+    const livesOn =
+      workspace.files.find((f) => f.id === file.id)?.executionMode !==
+      "top-to-bottom";
     const chosen = selection?.target === file.id ? selection : undefined;
     if (
       chosen &&
@@ -398,19 +560,41 @@ export function useRunner(
         "error",
       );
     }
+    if (action === "debug" && notebook)
+      return notify(
+        t("The debugger works with C and C++ files. A notebook has none yet."),
+        "hint",
+      );
+    const { problem } = projectOptions(workspace.files, file.name);
+    if (problem) return notify(problem, "error");
+    // The program that the user chose, or only this file.
+    const chosenOne = chosenProgram(workspace);
+    const program = chosenOne?.doc.id === file.id ? chosenOne : undefined;
+    const inputFile =
+      program?.input &&
+      workspace.files.find((doc) => doc.name === program.input);
+    if (program?.input && !inputFile)
+      return notify(
+        t(
+          "{file} is missing. {name} reads its input from it. Choose another file in Project settings.",
+          { file: program.input, name: program.name },
+        ),
+        "error",
+      );
     const session = sessions.get(file.id);
     const visualize = action === "visualize";
     const analyze = visualize || action === "coverage" || action === "profile";
     const fileName = programPath(file);
     let args, planned, instrumented, measured, profiled;
     try {
-      args = argv(s.args);
+      args = argv(program?.args ?? s.args);
       if (notebook)
         planned = planNotebook(
           notebook,
           selected,
           session?.steps,
           file.executionMode,
+          { language: languageOf(file), livesOn },
         );
       if (action === "profile")
         profiled = profileSource(
@@ -464,7 +648,7 @@ export function useRunner(
     setLinkReport(undefined);
     setPercent(0);
     if (s.clear) setLog([]);
-    if (action === "run" || analyze) {
+    if (action === "run" || action === "debug" || analyze) {
       setProfile(undefined);
       setCoverage(undefined);
       setVisualization(undefined);
@@ -478,12 +662,17 @@ export function useRunner(
     }
     append(
       [
-        t(actions[action]) + " " + file.name,
+        t(actions[action]) + " " + (program?.name ?? file.name),
+        ...(program?.args ? [program.args] : []),
+        ...(inputFile ? ["< " + inputFile.name] : []),
         ...(selected == null ? [] : [cellLabel(selected, ordered)]),
       ].join(" · "),
       "cmd",
     );
-    if ((!notebook && s.reveal === "On run") || action !== "run")
+    if (
+      (!notebook && s.reveal === "On run") ||
+      (action !== "run" && action !== "debug")
+    )
       show("Terminal");
     const siblings = workspace.files.filter(
       (f) => f.id !== file.id && !f.cells,
@@ -512,10 +701,11 @@ export function useRunner(
         "info",
       );
     const buildFiles = () =>
-      [...siblings.filter((f) => f.name.endsWith(".h")), ...linked].map(
-        (f) => ({ path: f.name, content: f.source }),
-      );
-    let build = withLibraries({
+      [...siblings.filter((f) => isHeader(f.name)), ...linked].map((f) => ({
+        path: f.name,
+        content: f.source,
+      }));
+    let build = inProject({
       base: base(),
       settings: s,
       code:
@@ -528,6 +718,8 @@ export function useRunner(
       notebook: !!plan,
       fileName,
       files: buildFiles(),
+      checked: action === "run" && s.runChecks,
+      debug: action === "debug",
     });
     setPhase(ready ? "Compiling" : "Loading");
     arm(120);
@@ -569,13 +761,22 @@ export function useRunner(
     };
     const fail = (message: string) => {
       append(message, "error");
-      notify(message.slice(0, 130), "error");
+      notify(message.split("\n")[0].slice(0, 130), "error");
       if (s.reveal !== "Manual") show("Terminal");
       finish();
     };
     const launch = (bytes: Uint8Array<ArrayBuffer>) => {
       setPhase("Running");
       arm(pendingLimit.current);
+      if (build.debug)
+        setDebugging({
+          sources: new Map([
+            [fileName, build.code],
+            ...build.files.map(
+              ({ path, content }) => [path, content] as [string, string],
+            ),
+          ]),
+        });
       const outputs = new Map<number, Output>();
       let index = -1,
         hasFrame = false;
@@ -675,6 +876,12 @@ export function useRunner(
             update(outputs);
             if (analyze || s.reveal !== "Manual") show("Terminal");
             break;
+          case "stopped":
+            clearTimeout(timeout.current);
+            ticket.current = e.ticket;
+            setPhase("Paused");
+            setDebugging((now) => now && { ...now, stopped: e.stopped });
+            break;
           case "frame":
             setFrame(e);
             if (!hasFrame) {
@@ -709,6 +916,7 @@ export function useRunner(
               notify(t("Exited with code {code}", { code: e.code }), "error");
             } else if (!analyze && plan && e.traces) {
               const next = {
+                language: languageOf(file),
                 steps: plan.steps,
                 traces: [...previous, ...e.traces],
               };
@@ -721,6 +929,23 @@ export function useRunner(
                       "Notebook exited early. The previous session is unchanged.",
                     ),
                 "error",
+              );
+            }
+            if (e.leaks?.length) {
+              const lost = inUserLanguage(e.leaks);
+              append(
+                lost
+                  .map(
+                    ({ file, line, message }) => `${file}:${line}: ${message}`,
+                  )
+                  .join("\n"),
+                "info",
+              );
+              if (builtRevision === revision.current)
+                setProblems((found) => [...found, ...lost]);
+              notify(
+                t("Some memory was never freed. Problems shows where."),
+                "hint",
               );
             }
             if (e.files.length)
@@ -739,7 +964,20 @@ export function useRunner(
               out.text += "\n" + translateMessage(e.message);
             }
             update(outputs);
-            fail(translateMessage(e.message));
+            if (e.problems?.length) {
+              const found = inUserLanguage(e.problems);
+              fail(
+                found
+                  .map(
+                    ({ file, line, message }) => `${file}:${line}: ${message}`,
+                  )
+                  .join("\n"),
+              );
+              if (builtRevision === revision.current) {
+                setProblems(explained(found, file));
+                if (s.reveal !== "Manual") show("Problems");
+              }
+            } else fail(translateMessage(e.message));
             break;
         }
       };
@@ -751,19 +989,20 @@ export function useRunner(
           bytes,
           visualize,
           watches: watched?.variables.length,
+          checked: build.checked,
+          debug: build.debug ? debugStart() : undefined,
           profile: timing?.sites.length,
           coverage: measurement?.sites.length,
           fileName,
           args: runArgs,
+          input: inputFile ? fileBytes(inputFile) : undefined,
           notebook: plan && {
             count: plan.steps.length,
             previous,
             // Run-through is a one-off prefix plan. In Free mode record its
             // input and clock observations so the next cell can replay it.
-            ordered:
-              analyze ||
-              workspace.files.find((f) => f.id === file.id)?.executionMode ===
-                "top-to-bottom",
+            ordered: analyze || !livesOn,
+            livesOn: livesOn && languageOf(file) === "c++",
           },
           files: siblings.map((f) => ({ path: f.name, data: fileBytes(f) })),
           folders: allFolders(workspace),
@@ -783,6 +1022,8 @@ export function useRunner(
       if (c !== compiler.current || !running.current) return;
       if (e.type === "loading") {
         setPercent(e.percent);
+        // The first C++ program downloads its library after Clang is there.
+        setPhase("Loading");
         return;
       }
       if (e.type === "compiling") {
@@ -810,7 +1051,7 @@ export function useRunner(
           needed = more.length ? [...needed, ...more] : [];
           if (!more.length) remembered = false;
           linked = linkedFiles();
-          build = withLibraries({ ...build, files: buildFiles() });
+          build = inProject({ ...build, files: buildFiles() });
           c.postMessage(build);
           return;
         }
@@ -827,17 +1068,13 @@ export function useRunner(
         return;
       }
       const current = revision.current === builtRevision;
-      const explained =
+      const linkable =
         current && !notebook && !e.bytes
           ? explainLinks(e.problems, e.text, [file, ...linked], sources)
           : { problems: e.problems, report: undefined };
       if (current) {
-        setLinkReport(explained.report);
-        setProblems(
-          explainMissingHeaders(
-            explainFormats(explained.problems, file, workspace.files),
-          ),
-        );
+        setLinkReport(linkable.report);
+        setProblems(explained(linkable.problems, file));
       }
       if (e.bytes && automatic) {
         neededFiles.current.set(file.id, needed);
@@ -854,9 +1091,9 @@ export function useRunner(
       }
       if (e.text) append(e.text, e.bytes ? "info" : "error");
       if (!e.bytes) {
-        const issue = explained.problems.find((p) => p.severity === "error");
+        const issue = linkable.problems.find((p) => p.severity === "error");
         if (notebook && issue) {
-          const origin = Number(issue.file.match(/^cell-(\d+)\.c$/)?.[1]) - 1;
+          const origin = cellIndex(issue.file) ?? -1;
           const i = ordered && notebook[origin] ? origin : (selected ?? origin);
           if (notebook[i])
             update(
@@ -867,7 +1104,7 @@ export function useRunner(
           show(current && e.problems.length ? "Problems" : "Terminal");
         notify(issue?.message || t("Build failed. See terminal."), "error");
         finish();
-      } else if (action !== "run" && !analyze) {
+      } else if (action === "check" || action === "wasm") {
         if (action === "wasm")
           download(basename(file.name).replace(/\.[^.]+$/, ".wasm"), e.bytes);
         append(t("Build succeeded"), "ok");
@@ -898,6 +1135,8 @@ export function useRunner(
     watches,
     profile,
     coverage,
+    debugging,
+    debug,
     visualization,
     stepIndex,
     setStepIndex,
@@ -943,6 +1182,8 @@ export function useRunner(
       run({ ...doc, executionMode: "top-to-bottom" }, index),
     stop,
     complete,
+    check,
+    understand,
     tryLibrary,
     clear: () => setLog([]),
     clearProblems: () => {

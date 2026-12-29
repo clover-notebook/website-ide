@@ -1,37 +1,29 @@
 import { msg } from "./i18n/translate.ts";
-// What a browser cannot offer to C programs. The Libraries panel warns about
+import { cHeader } from "./cppHeaders.ts";
+import type { Language } from "./language.ts";
+
+// What a browser cannot offer to programs. The Libraries panel warns about
 // these, and the library check confirms that each one is still missing.
 // Keep the wording here, so a pointer to a desktop app only needs one edit.
 export type WebLimit = {
   // The affected names. Without names, the whole header is unavailable.
   names?: string[];
   reason: string;
+  // Programs in C23 or C++ use a newer C library, which has it.
+  onlyBeforeC23?: boolean;
 };
 
-const comingSoon = msg("Coming soon with C23.");
+const needsC23 = {
+  reason: msg(
+    "Needs C23 or C++. Choose C23 at the top, or in Settings under Compiler.",
+  ),
+  onlyBeforeC23: true,
+};
 
 export const webLimits: Record<string, WebLimit[]> = {
-  "setjmp.h": [
-    {
-      reason: msg(
-        "Not available on the web. This build lacks WebAssembly non-local jump support.",
-      ),
-    },
-  ],
-  "signal.h": [
-    {
-      reason: msg(
-        "Not available on the web. This build does not link WASI signal emulation.",
-      ),
-    },
-  ],
-  "threads.h": [
-    {
-      reason: msg(
-        "Not available on the web. The header declares thread APIs, but this runtime is single-threaded.",
-      ),
-    },
-  ],
+  "setjmp.h": [needsC23],
+  "signal.h": [needsC23],
+  "threads.h": [needsC23],
   "fenv.h": [
     {
       names: ["FE_DOWNWARD", "FE_TOWARDZERO", "FE_UPWARD"],
@@ -55,16 +47,9 @@ export const webLimits: Record<string, WebLimit[]> = {
   "stdio.h": [
     {
       names: ["tmpfile", "tmpnam", "L_tmpnam", "TMP_MAX"],
-      reason: msg(
-        "Not available on the web. There is no folder for temporary files. Use fopen with a name of your own.",
-      ),
+      ...needsC23,
     },
-    {
-      names: ["printf: %Lf", "scanf: %Lf"],
-      reason: msg(
-        "Not available on the web. The program stops at this conversion. Convert the long double to double and use %f.",
-      ),
-    },
+    { names: ["printf: %Lf", "scanf: %Lf"], ...needsC23 },
   ],
   "stdlib.h": [
     {
@@ -73,29 +58,10 @@ export const webLimits: Record<string, WebLimit[]> = {
         "Not available on the web. A browser cannot start other programs.",
       ),
     },
-    {
-      names: ["strtold"],
-      reason: msg(
-        "Not available on the web. The program stops at this call. Use strtod instead.",
-      ),
-    },
+    { names: ["strtold"], ...needsC23 },
   ],
-  "wchar.h": [
-    {
-      names: ["wcstold"],
-      reason: msg(
-        "Not available on the web. The program stops at this call. Use wcstod instead.",
-      ),
-    },
-  ],
-  "time.h": [
-    {
-      names: ["clock"],
-      reason: msg(
-        "Not available on the web. There is no processor clock. Use timespec_get to measure time.",
-      ),
-    },
-  ],
+  "wchar.h": [{ names: ["wcstold"], ...needsC23 }],
+  "time.h": [{ names: ["clock"], ...needsC23 }],
   "kann.h": [
     {
       names: ["kann_copy_mt"],
@@ -136,18 +102,57 @@ export const webLimits: Record<string, WebLimit[]> = {
       ),
     },
   ],
-  "stdbit.h": [{ reason: comingSoon }],
-  "stdckdint.h": [{ reason: comingSoon }],
+  filesystem: [
+    {
+      names: [
+        "create_symlink",
+        "create_directory_symlink",
+        "read_symlink",
+        "copy_symlink",
+      ],
+      reason: msg("Not available on the web. There are no symbolic links."),
+    },
+    {
+      names: ["permissions", "perms", "perm_options"],
+      reason: msg("Not available on the web. Files have no permissions."),
+    },
+    {
+      names: ["space", "space_info"],
+      reason: msg(
+        "Not available on the web. Files are in memory, not on a disk.",
+      ),
+    },
+  ],
+  "stdbit.h": [needsC23],
+  "stdckdint.h": [needsC23],
 };
 
-export function headerLimit(header: string) {
-  return webLimits[header]?.find((limit) => !limit.names)?.reason;
+const limitsIn = (header: string, language: Language, c23: boolean) =>
+  (webLimits[cHeader(header) ?? header] ?? []).filter(
+    (limit) => !limit.onlyBeforeC23 || (language === "c" && !c23),
+  );
+
+export function headerLimit(
+  header: string,
+  language: Language = "c",
+  c23 = false,
+) {
+  return limitsIn(header, language, c23).find((limit) => !limit.names)?.reason;
 }
-export function partialLimits(header: string) {
-  return (webLimits[header] ?? []).filter((limit) => limit.names);
+export function partialLimits(
+  header: string,
+  language: Language = "c",
+  c23 = false,
+) {
+  return limitsIn(header, language, c23).filter((limit) => limit.names);
 }
-export function limitOf(header: string, names: string[]) {
-  return webLimits[header]?.find(
+export function limitOf(
+  header: string,
+  names: string[],
+  language: Language = "c",
+  c23 = false,
+) {
+  return limitsIn(header, language, c23).find(
     (limit) => !limit.names || names.every((n) => limit.names!.includes(n)),
   )?.reason;
 }

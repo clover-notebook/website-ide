@@ -7,10 +7,10 @@ import {
   type MouseEvent,
 } from "react";
 import type { EditorView } from "@codemirror/view";
-import { comingSoon } from "../model";
 import { popGlass } from "../ui/liquidGlass/liquidGlass";
 import { isReversed } from "../ui/direction";
 import { interfaceScale } from "../ui/scale";
+import type { View } from "../ui/childWindow";
 import type { ZoomChange } from "../zoom";
 import { ZoomControl } from "./ZoomControl";
 import type { Action } from "./types";
@@ -28,6 +28,8 @@ type OpenMenu = {
   // The zoom and compact view when it opened.
   zoom: number;
   compact: boolean;
+  // The window it is in. The terminal can be in one of its own.
+  page: View;
   // Set for the code menu, which returns focus to its editor.
   view?: EditorView;
 };
@@ -43,14 +45,15 @@ export function useMenu(zoom: number, compact: boolean) {
     {
       view,
       side = isReversed() ? "left" : "right",
-    }: { view?: EditorView; side?: "left" | "right" } = {},
+      page = window,
+    }: { view?: EditorView; side?: "left" | "right"; page?: View } = {},
   ) {
     const scale = interfaceScale(),
       // Own content is about as tall as three buttons.
       rows = items.reduce((sum, { content }) => sum + (content ? 3 : 1), 0),
       height = (48 + rows * 35) * scale;
-    const top = Math.max(6, Math.min(innerHeight - height, y));
-    setMenu({ id, items, x, side, top, zoom, compact, view });
+    const top = Math.max(6, Math.min(page.innerHeight - height, y));
+    setMenu({ id, items, x, side, top, zoom, compact, page, view });
   }
   // At the side of `box` that faces the middle of the window.
   function menuBeside(id: string, items: Action[], box: DOMRect, y = box.top) {
@@ -97,7 +100,8 @@ export function Menu({
   useLayoutEffect(() => {
     const node = ref.current!;
     const left = menu.side === "left" ? menu.x - node.offsetWidth : menu.x;
-    const last = innerWidth - node.offsetWidth - 12 * interfaceScale();
+    const last =
+      menu.page.innerWidth - node.offsetWidth - 12 * interfaceScale();
     node.style.left = `${Math.max(6, Math.min(last, left))}px`;
   }, [menu]);
   useLayoutEffect(() => popGlass(ref.current), []);
@@ -179,15 +183,8 @@ export function Menu({
               }
               aria-checked={item.checked}
               disabled={item.disabled}
-              className={
-                item.comingSoon
-                  ? "pending-standard"
-                  : item.divider
-                    ? "menu-divider"
-                    : undefined
-              }
+              className={item.divider ? "menu-divider" : undefined}
               aria-label={item.year ? item.label : undefined}
-              aria-describedby={item.comingSoon ? "standard-hint" : undefined}
               aria-description={
                 item.year
                   ? t("Published in {year}", { year: item.year })
@@ -204,9 +201,6 @@ export function Menu({
             >
               {item.icon}
               {item.label}
-              {item.comingSoon && (
-                <span className="standard-status">{t("Coming soon")}</span>
-              )}
               <span className="fill" />
               {item.year && (
                 <span
@@ -224,11 +218,6 @@ export function Menu({
               {item.key && keyHint(item.key)}
             </button>
           ),
-        )}
-        {items.some((item) => item.comingSoon) && (
-          <span id="standard-hint" role="tooltip">
-            {t(comingSoon)}
-          </span>
         )}
       </div>
     </>

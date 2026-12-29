@@ -8,6 +8,8 @@ export class FakeGitHub {
   token = "github_pat_test";
   id = 7;
   path = "ada/clover-workspaces";
+  // GitHub's number for the owner.
+  owner = 1;
   // Whether the key may save, as opposed to only read.
   canWrite = true;
   // Whether a user who signed in lets Clover use the repository.
@@ -32,7 +34,10 @@ export class FakeGitHub {
   head?: string;
   // The latest commit of every other branch.
   branches = new Map<string, string>();
-  commits = new Map<string, { tree: string; parents: string[] }>();
+  commits = new Map<
+    string,
+    { tree: string; parents: string[]; message: string; author: string }
+  >();
   trees = new Map<string, Map<string, string>>();
   blobs = new Map<string, Uint8Array>();
   #count = 0;
@@ -51,9 +56,14 @@ export class FakeGitHub {
     this.trees.set(sha, files);
     return sha;
   }
-  #commit(tree: string, parents: string[]) {
+  #commit(
+    tree: string,
+    parents: string[],
+    message = "Update",
+    author = "Ada Lovelace",
+  ) {
     const sha = this.#id();
-    this.commits.set(sha, { tree, parents });
+    this.commits.set(sha, { tree, parents, message, author });
     return sha;
   }
   #headOf = (branch: string) =>
@@ -70,13 +80,85 @@ export class FakeGitHub {
   async edit(
     changes: Record<string, string | Uint8Array | null>,
     branch = "main",
+    { message, author }: { message?: string; author?: string } = {},
   ) {
     const head = this.#headOf(branch) ?? this.head;
     const files = new Map(head ? this.#files(head) : []);
     for (const [path, content] of Object.entries(changes))
       if (content === null) files.delete(path);
       else files.set(path, await this.#blob(content));
-    this.#move(branch, this.#commit(this.#tree(files), head ? [head] : []));
+    const parents = head ? [head] : [];
+    this.#move(
+      branch,
+      this.#commit(this.#tree(files), parents, message, author),
+    );
+  }
+  // From this commit back to the first one.
+  #line(from: string) {
+    const line: string[] = [];
+    for (let sha = from; sha; sha = this.commits.get(sha)!.parents[0])
+      line.push(sha);
+    return line;
+  }
+  // One day after the other, by the order they were made in.
+  #date = (sha: string) =>
+    new Date(
+      Date.UTC(2026, 0, 1 + [...this.commits.keys()].indexOf(sha), 12),
+    ).toISOString();
+  #describe(sha: string) {
+    const { message, author, parents } = this.commits.get(sha)!;
+    return {
+      sha,
+      commit: { message, author: { name: author, date: this.#date(sha) } },
+      author: null,
+      parents: parents.map((sha) => ({ sha })),
+    };
+  }
+  #changedIn(sha: string) {
+    const [parent] = this.commits.get(sha)!.parents;
+    const before = parent ? this.#files(parent) : new Map<string, string>();
+    const after = this.#files(sha);
+    const names = [...new Set([...before.keys(), ...after.keys()])].sort();
+    return names
+      .filter((name) => before.get(name) !== after.get(name))
+      .map((filename) => ({
+        filename,
+        status: !before.has(filename)
+          ? "added"
+          : after.has(filename)
+            ? "modified"
+            : "removed",
+      }));
+  }
+  // Enough for tests: a line belongs to the oldest commit since which the file
+  // always had it.
+  #blame(path: string, from: string) {
+    const text = (sha: string) => {
+      const blob = this.#files(sha).get(path);
+      return blob
+        ? new TextDecoder().decode(this.blobs.get(blob)!).split("\n")
+        : [];
+    };
+    const line = this.#line(from);
+    const lines = text(from);
+    if (lines.at(-1) === "") lines.pop();
+    return lines.map((content, i) => {
+      let owner = from;
+      for (const sha of line)
+        if (text(sha).includes(content)) owner = sha;
+        else break;
+      const { message, author } = this.commits.get(owner)!;
+      return {
+        startingLine: i + 1,
+        endingLine: i + 1,
+        commit: {
+          oid: owner,
+          message,
+          committedDate: this.#date(owner),
+          author: { name: author, avatarUrl: "" },
+        },
+      };
+    });
   }
   list(branch = "main") {
     const head = this.#headOf(branch);
@@ -135,12 +217,23 @@ export class FakeGitHub {
         { key: "mit", name: "MIT License" },
         { key: "unlicense", name: "The Unlicense" },
       ]);
+    if (method === "POST" && path === "/graphql") {
+      const { owner, name, path, commit } = body.variables;
+      if (`${owner}/${name}` !== this.path)
+        return Response.json({
+          data: { repository: null },
+          errors: [{ message: "Could not resolve to a Repository" }],
+        });
+      const blame = { ranges: this.#blame(path, commit) };
+      return Response.json({ data: { repository: { object: { blame } } } });
+    }
     const root = "/repos/" + this.path;
     const info = {
       id: this.id,
       full_name: this.path,
       private: this.isPrivate,
       default_branch: "main",
+      owner: { id: this.owner },
     };
     if (path.startsWith("/user/repos?")) return Response.json([info]);
     if (path.startsWith("/user/installations?"))
@@ -205,6 +298,37 @@ export class FakeGitHub {
           : [],
       );
     if (!this.head) return fail(409, "Git Repository is empty.");
+    if (method === "GET" && route.startsWith("commits?")) {
+      const search = new URL(url).searchParams;
+      const path = search.get("path");
+      const size = Number(search.get("per_page"));
+      const from = (Number(search.get("page")) - 1) * size;
+      return Response.json(
+        this.#line(search.get("sha")!)
+          .filter(
+            (sha) =>
+              !path ||
+              this.#changedIn(sha).some(({ filename }) => filename === path),
+          )
+          .slice(from, from + size)
+          .map((sha) => this.#describe(sha)),
+      );
+    }
+    const single = route.match(/^commits\/(\w+)$/)?.[1];
+    if (method === "GET" && single)
+      return this.commits.has(single)
+        ? Response.json({
+            ...this.#describe(single),
+            files: this.#changedIn(single),
+          })
+        : fail(422, "No commit found for SHA");
+    const content = route.match(/^contents\/(.+)\?ref=(\w+)$/);
+    if (method === "GET" && content) {
+      const sha = this.#files(content[2]).get(content[1]);
+      return sha
+        ? new Response(Uint8Array.from(this.blobs.get(sha)!))
+        : fail(404, "Not Found");
+    }
     const branch = route.match(/^git\/refs?\/heads\/(.+)/)?.[1] ?? "";
     if (method === "GET" && branch) {
       const head = this.#headOf(branch);
@@ -268,7 +392,7 @@ export class FakeGitHub {
     if (method === "POST" && route === "git/commits") {
       this.messages.push(body.message);
       return Response.json(
-        { sha: this.#commit(body.tree, body.parents) },
+        { sha: this.#commit(body.tree, body.parents, body.message) },
         { status: 201 },
       );
     }

@@ -52,7 +52,7 @@ export function locale() {
 export const formatNumber = (value: number) => value.toLocaleString(locale());
 
 // Keeps a file name or number whole inside a sentence that runs the other way.
-const isolate = (value: string | number) =>
+export const isolate = (value: string | number) =>
   isRightToLeft(language) ? `\u2068${value}\u2069` : String(value);
 
 export const fill = (text: string, values?: Values) =>

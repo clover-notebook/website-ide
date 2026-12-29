@@ -1,10 +1,14 @@
 import { cppLanguage } from "@codemirror/lang-cpp";
+import { cppExamples } from "./cppExamples.ts";
+import { cHeader, cppFromC, cppHeaders } from "./cppHeaders.ts";
+import type { Language } from "./language.ts";
 import { libraries } from "./libraries.ts";
 import type { Doc } from "./model.ts";
 import { headerLimit, partialLimits, type WebLimit } from "./webLimits.ts";
 import { msg } from "./i18n/translate.ts";
 
 export const groups = [
+  msg("Standard C++"),
   msg("Standard C"),
   msg("Data & formats"),
   msg("Data science"),
@@ -25,10 +29,10 @@ export type Entry = {
   blocked?: string;
   limits?: WebLimit[];
   note?: string;
-  sample?: (typeof libraries)[number];
+  sample?: { file: string; example: string };
 };
 
-// Include every ISO header through C23, including those absent on wasm32-wasi.
+// Every ISO header through C23, including those that a standard lacks here.
 const standard: [string, string, string, string][] = [
   ["assert", "C90", msg("Diagnostics and runtime assertions"), "assert NDEBUG"],
   [
@@ -266,7 +270,18 @@ const extras: [string, Group, string, string?][] = [
     "TEST_ASSERT_EQUAL RUN_TEST unit test assert framework",
   ],
 ];
-export const catalog: Entry[] = [
+// What C++ has under another name: <complex>, <thread>, and words of the language.
+const notForCpp = [
+  "complex.h",
+  "tgmath.h",
+  "threads.h",
+  "iso646.h",
+  "stdalign.h",
+  "stdbool.h",
+  "stdnoreturn.h",
+];
+
+const cCatalog = (c23: boolean): Entry[] => [
   ...extras.map(([header, group, keywords, note]) => {
     const sample = libraries.find((s) => s.header === header)!;
     return {
@@ -276,7 +291,7 @@ export const catalog: Entry[] = [
       description: sample.description,
       keywords,
       note,
-      limits: partialLimits(header),
+      limits: partialLimits(header, "c", c23),
       sample,
     };
   }),
@@ -289,15 +304,52 @@ export const catalog: Entry[] = [
       description,
       keywords,
       edition,
-      blocked: headerLimit(header),
-      limits: partialLimits(header),
+      blocked: headerLimit(header, "c", c23),
+      limits: partialLimits(header, "c", c23),
       sample: libraries.find((s) => s.header === header),
     };
   }),
 ];
+export const catalog = cCatalog(false);
+const c23Catalog = cCatalog(true);
+
+const cppNames = new Map(
+  cppFromC.map(([stem, edition]) => [
+    stem + ".h",
+    { header: "c" + stem, edition },
+  ]),
+);
+const cppCatalog = [
+  ...catalog
+    .filter(({ header }) => !notForCpp.includes(header))
+    .map((entry): Entry => {
+      const known = cppNames.get(entry.header);
+      return known ? { ...entry, ...known, name: known.header } : entry;
+    }),
+  ...cppHeaders
+    .map(([header, edition, description, keywords]): Entry => ({
+      header,
+      name: header,
+      group: "Standard C++",
+      description,
+      keywords,
+      edition,
+    }))
+    .sort((a, b) => (a.header < b.header ? -1 : 1)),
+].map((entry): Entry => ({
+  ...entry,
+  blocked: headerLimit(entry.header, "c++"),
+  limits: partialLimits(entry.header, "c++"),
+  sample: cppExamples[cHeader(entry.header) ?? entry.header],
+}));
+
+/** What programs in a language can include. C23 has more than older C. */
+export const catalogOf = (language: Language, c23 = false) =>
+  language === "c++" ? cppCatalog : c23 ? c23Catalog : catalog;
 
 export function includeLine(header: string) {
   return header === "SDL3/SDL.h" ||
+    !header.endsWith(".h") ||
     catalog.some((e) => e.header === header && e.edition)
     ? `#include <${header}>`
     : `#include "${header}"`;

@@ -24,7 +24,10 @@ const maxBytes = 128 * 1024 * 1024;
 // that need no download, by hash.
 export async function openRepository(
   repository: Repository,
-  { isPrivate }: Pick<RepositoryInfo, "isPrivate">,
+  {
+    isPrivate,
+    branch: defaultBranch,
+  }: Pick<RepositoryInfo, "isPrivate" | "branch">,
   takenNames: string[],
   onProgress: (done: number, total: number) => void = () => {},
   known: Map<string, Uint8Array> = new Map(),
@@ -74,6 +77,7 @@ export async function openRepository(
       id,
       path,
       branch,
+      defaultBranch,
       isPrivate,
       commit: head.commit,
       files: Object.fromEntries(files),

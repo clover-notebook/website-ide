@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_plugin_manifest_file>
+    <SdkVersion major="2" minor="25" release="0" />
+    <Plugin name="Notebooks">
+        <Value title="C and C++ notebooks" />
+        <Value version="@PROJECT_VERSION@" />
+        <Value description="Opens, edits and runs notebooks (.ccnb and .cppcnb) in Code::Blocks, with the compiler and options that are set up there." />
+        <Value author="Clover Notebook" />
+        <Value authorEmail="" />
+        <Value authorWebsite="https://clover-notebook.net" />
+        <Value thanksTo="" />
+        <Value license="MIT" />
+    </Plugin>
+</CodeBlocks_plugin_manifest_file>

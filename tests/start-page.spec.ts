@@ -60,9 +60,9 @@ test("the start page creates files and opens guides, news and credits", async ({
   ).toBeVisible();
 
   await section(page, "Get started")
-    .getByRole("button", { name: /Run a C program/ })
+    .getByRole("button", { name: /Run a program/ })
     .click();
-  const guide = page.getByRole("dialog", { name: "Run a C program" });
+  const guide = page.getByRole("dialog", { name: "Run a program" });
   await expect(guide.getByRole("listitem")).toHaveCount(4);
   await guide.getByRole("button", { name: /^Next: / }).click();
   const next = page.getByRole("dialog", { name: "Work in a notebook" });
@@ -162,15 +162,61 @@ test("the start page buttons share one shape and the new ones share a color", as
     );
   expect(looks.map((look) => look.name)).toEqual([
     "New C file",
+    "New C++ file",
     "New notebook",
     "Open files",
+    "Open folder",
     "Open repository",
   ]);
   expect(new Set(looks.map((look) => look.shape)).size).toBe(1);
-  const [file, notebook, files, repository] = looks.map((look) => look.color);
+  const [file, , notebook, files, folder, repository] = looks.map(
+    (look) => look.color,
+  );
   expect(notebook).toBe(file);
+  expect(folder).toBe(files);
   expect(repository).toBe(files);
   expect(files).not.toBe(file);
+});
+
+test("the two tutorials are blue, and guides keep the accent", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await expect(start(page)).toBeVisible();
+  const root = (name: string) =>
+    page.evaluate((name) => {
+      const sample = document.body.appendChild(document.createElement("i"));
+      sample.style.color = `var(${name})`;
+      const { color } = getComputedStyle(sample);
+      sample.remove();
+      return color;
+    }, name);
+  const blue = await root("--tutorial");
+  const accent = await root("--accent");
+  expect(blue).not.toBe(accent);
+
+  const entries = section(page, "Get started").getByRole("listitem");
+  await expect(entries).toHaveCount(11);
+  await expect(entries.filter({ hasText: "Work with blocks" })).toHaveCount(1);
+  for (const entry of await entries.all()) {
+    const isTutorial = (await entry.innerText()).includes("tutorial");
+    await expect(entry.locator("svg")).toHaveCSS(
+      "color",
+      isTutorial ? blue : accent,
+    );
+  }
+  const tutorials = entries.filter({ hasText: "tutorial" });
+  await expect(tutorials.locator("span")).toHaveText([
+    "Source file tutorial",
+    "Notebook tutorial",
+  ]);
+  for (const name of await tutorials.locator("span").all())
+    await expect(name).toHaveCSS("color", blue);
+
+  await entries.filter({ hasText: "Run a program" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "New C file" }),
+  ).toHaveCSS("background-color", await root("--solid"));
 });
 
 test("the start page fits small windows and scrolls to both ends", async ({

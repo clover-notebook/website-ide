@@ -1,7 +1,7 @@
 import { cppLanguage } from "@codemirror/lang-cpp";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { Doc } from "../model.ts";
-import type { Problem } from "../notebook.ts";
+import { cellIndex, type Problem } from "../notebook.ts";
 import { t } from "../i18n/translate.ts";
 
 const output = new Set(["printf", "fprintf", "sprintf", "snprintf"]);
@@ -24,6 +24,11 @@ const conversions = new Map(
     char: "%c",
   }),
 );
+
+// Keep the formats suggested by diagnostics and new visual blocks in sync.
+export function formatSpecifier(type: string, read: boolean) {
+  return read && type === "double" ? "%lf" : conversions.get(type);
+}
 
 function explain(fn: string, message: string) {
   const read = input.has(fn);
@@ -63,7 +68,7 @@ function explain(fn: string, message: string) {
     return t(
       "Use %c for one character. For a string, pass a writable buffer and limit the width to leave room for the terminator.",
     );
-  const spec = read && type === "double" ? "%lf" : conversions.get(type);
+  const spec = formatSpecifier(type, read);
   if (spec)
     return [
       t("For {type} in {name}, consider {conversion}.", {
@@ -92,10 +97,11 @@ export function explainFormats(problems: Problem[], file: Doc, files: Doc[]) {
   >();
   return problems.map((p) => {
     if (!p.message.includes("-Wformat")) return p;
-    const cell = file.cells && /^cell-(\d+)\.c$/.exec(p.file);
-    const source = cell
-      ? file.cells?.[+cell[1] - 1]?.source
-      : files.find((f) => f.name === p.file)?.source;
+    const cell = file.cells && cellIndex(p.file);
+    const source =
+      cell === undefined
+        ? files.find((f) => f.name === p.file)?.source
+        : file.cells?.[cell]?.source;
     if (!source || source.length > 512 * 1024) return p;
     let data = parsed.get(p.file);
     if (!data) {

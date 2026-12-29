@@ -1,0 +1,8 @@
+{
+  "format": "clover-c-notebook",
+  "version": 1,
+  "cells": [
+    { "kind": "code", "source": "int n = 21;" },
+    { "kind": "code", "source": "printf(\"%d\\n\", 2 * n);" }
+  ]
+}

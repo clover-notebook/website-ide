@@ -19,25 +19,26 @@ export function ImportPreview({
   apply: (destination: Destination) => void;
 }) {
   const [destination, choose] = useState<Destination>("separate");
-  const { files, conflicts, repeated, blocking } = importPlan(
+  const { files, originals, conflicts, repeated, blocking } = importPlan(
     workspace,
     batch,
     destination,
   );
+  const skipped = [...batch.skipped, ...(batch.made ?? [])];
   const replacing = destination === "replace" && conflicts.length > 0;
-  const renamed = files.some((f, i) => f.name !== batch.files[i].name);
+  const renamed = files.some((f, i) => f.name !== originals[i].name);
   return (
     <Modal title={t("Review import")} close={close}>
       <p>
         {t("{files} to open · {conflicts} conflicting · {skipped} skipped", {
           files: files.length,
           conflicts: conflicts.length,
-          skipped: batch.skipped.length,
+          skipped: skipped.length,
         })}
       </p>
       <ul className="import-list">
         {files.map((f, i) => {
-          const original = batch.files[i].name;
+          const original = originals[i].name;
           const conflict = conflicts.find(
             (d) => d.name.toLowerCase() === original.toLowerCase(),
           );
@@ -55,7 +56,7 @@ export function ImportPreview({
             </li>
           );
         })}
-        {batch.skipped.map(({ path, reason }, i) => (
+        {skipped.map(({ path, reason }, i) => (
           <li key={i}>
             <code>{path}</code>
             <span>{t("Skipped · {reason}", { reason })}</span>

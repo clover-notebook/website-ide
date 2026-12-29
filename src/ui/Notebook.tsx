@@ -1,3 +1,5 @@
+import { languageNames, languageOf } from "../language";
+import { LanguageSwitch } from "./LanguageSwitch";
 import {
   Fragment,
   memo,
@@ -130,7 +132,7 @@ const modes = {
     icon: ListOrdered,
     summary: msg("Run from the first cell to the one you select."),
     detail: msg(
-      "Start fresh and run every C cell through the selected cell. Earlier input prompts appear again.",
+      "Start fresh and run every code cell through the selected cell. Earlier input prompts appear again.",
     ),
   },
 };
@@ -415,7 +417,7 @@ type Props = {
   runner: Runner;
   addRef: React.MutableRefObject<(kind: Kind) => void>;
   revealRef: React.MutableRefObject<(id: string) => void>;
-  focusCell: (id: string) => void;
+  focusCell: (id: string, edge?: "first" | "last") => void;
   notify: Notify;
   minimap: boolean;
 };
@@ -436,6 +438,7 @@ export function Notebook({
   const cells = file.cells!;
   const textOnly = useContext(TextOnly);
   const ordered = file.executionMode === "top-to-bottom";
+  const language = languageOf(file);
   const end = ordered ? prefixEnd(cells, r.history ?? []) : cells.length;
   const [above, flip] = useState(false);
   const [editing, edit] = useState(""),
@@ -484,6 +487,15 @@ export function Notebook({
     focusCell(c.id);
   }
   addRef.current = add;
+  // To the nearest cell in that direction whose code is on show.
+  function leaveCell(from: number, step: 1 | -1) {
+    for (let i = from + step; cells[i]; i += step) {
+      const { id, kind } = cells[i];
+      const isCode = kind !== "markdown" || editing === id;
+      if (isCode && !parents.has(id) && !inputs.has(id))
+        return focusCell(id, step > 0 ? "first" : "last");
+    }
+  }
   function move(i: number, to: number) {
     const next = cells.slice();
     next.splice(to, 0, ...next.splice(i, 1));
@@ -565,7 +577,9 @@ export function Notebook({
         <button
           className="add-cell"
           onClick={() => add("code")}
-          title={t("Add a C code cell")}
+          title={t("Add a {language} code cell", {
+            language: languageNames[language],
+          })}
         >
           <Plus />
           {t("Code")}
@@ -631,6 +645,11 @@ export function Notebook({
         <span className="nb-meta">
           {plural(count, "{count} code cell", "{count} code cells")}
         </span>
+        <LanguageSwitch
+          value={language}
+          disabled={r.busy}
+          change={(next) => r.restart(file, undefined, next)}
+        />
         <ModePicker file={file} runner={r} chooseMode={chooseMode} />
       </div>
       <div className="notebook-scroll">
@@ -851,6 +870,12 @@ export function Notebook({
                         {...properties}
                         mini
                         md={md}
+                        vim={
+                          properties.vim && {
+                            ...properties.vim,
+                            leaveCell: (step) => leaveCell(i, step),
+                          }
+                        }
                         onRun={(next) => {
                           if (md) {
                             edit("");

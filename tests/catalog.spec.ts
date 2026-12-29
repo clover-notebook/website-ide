@@ -79,7 +79,7 @@ test("filter libraries, insert a header once and explain unavailable entries", a
   await search.fill("<signal.h>");
   await page.getByText("signal.h", { exact: true }).click();
   await expect(page.locator(".catalog-detail")).toContainText(
-    "signal emulation",
+    "Needs C23 or C++",
   );
   await expect(page.getByRole("button", { name: "Add include" })).toHaveCount(
     0,
@@ -138,7 +138,7 @@ test("libraries link to their documentation, also when unavailable", async ({
   const search = page.getByLabel("Search libraries");
   const link = (name: string) => page.getByRole("link", { name });
   for (const [header, entry, label, address] of [
-    ["plot.h", "Clover Plot", "All functions", /docs\/clover\/plot\.md$/],
+    ["plot.h", "Clover Plot", "All functions", /\/plot\/README\.md#all-f/],
     ["raylib.h", "Raylib 2D", "Supported functions", /clover\/raylib\.md$/],
     ["signal.h", "signal.h", "All functions", /cppreference.*\/signal$/],
   ] as const) {
@@ -149,5 +149,43 @@ test("libraries link to their documentation, also when unavailable", async ({
       .click();
     await expect(link(label)).toHaveAttribute("href", address);
     await expect(link(label)).toHaveAttribute("target", "_blank");
+    // Only what is made for Clover Notebook says how to use it elsewhere.
+    await expect(link("Use it in other programs")).toHaveCount(
+      header === "plot.h" ? 1 : 0,
+    );
   }
+});
+test("the libraries follow the language of the open file", async ({ page }) => {
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "tool.cpp",
+    mimeType: "text/plain",
+    buffer: Buffer.from("int main() {}\n"),
+  });
+  await expect(page.locator(".tab.current")).toContainText("tool.cpp");
+  const language = (name: string) =>
+    page
+      .getByRole("group", { name: "Language of the examples and checks" })
+      .getByRole("button", { name, exact: true });
+  await expect(language("C++")).toHaveAttribute("aria-pressed", "true");
+  const search = page.getByLabel("Search libraries");
+  const entry = (name: string) =>
+    page
+      .locator(".catalog-name")
+      .filter({ has: page.getByText(name, { exact: true }) });
+
+  // C++ programs can use what C lacks on the web.
+  await search.fill("setjmp.h");
+  await expect(entry("setjmp.h").locator(".unavailable")).toHaveCount(0);
+  await search.fill("cJSON");
+  await entry("cJSON").click();
+  await page.getByRole("button", { name: "Open example" }).click();
+  await expect(page.locator(".tab.current")).toContainText("data.cpp");
+  await page.keyboard.press("F8");
+  await expect(page.locator(".console")).toContainText("Ada: 3 4 5\nSum: 12");
+
+  await language("C").click();
+  await page.getByRole("button", { name: "Open example" }).click();
+  await expect(page.locator(".tab.current")).toContainText("data.c");
+  await search.fill("setjmp.h");
+  await expect(entry("setjmp.h").locator(".unavailable")).toBeVisible();
 });

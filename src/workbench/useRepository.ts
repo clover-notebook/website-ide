@@ -19,6 +19,8 @@ import {
 import { filesWithConflicts } from "../repositories/conflicts";
 import { forReading, withKeys } from "../repositories/keys";
 import { openRepository } from "../repositories/open";
+import type { RepositoryLink } from "../links/link";
+import { isOfficialRepository } from "../links/official";
 import { pullChanges, type Pull, type PullReport } from "../repositories/pull";
 import { err } from "../runtime/protocol";
 import type { Project } from "../storage";
@@ -27,12 +29,18 @@ import { readContents } from "../sync/content";
 import {
   findRepository,
   GitHubError,
+  noKey,
   Repository,
   type Connection,
   type Fetch,
 } from "../sync/github";
-import { freeWorkspaceName } from "../workspace";
+import { freeWorkspaceName, openTabs } from "../workspace";
 import { useBranches } from "./useBranches";
+import {
+  useUncommitted,
+  type ChangeFiles,
+  type Uncommitted,
+} from "./useUncommitted";
 import type { RepositoryKeys } from "./useRepositoryKeys";
 import type { Notify } from "../notice";
 import { plural, t } from "../i18n/translate.ts";
@@ -47,6 +55,7 @@ export function useRepository({
   others,
   busy: running,
   setWorkspace,
+  changeFiles,
   addOther,
   switchTo,
   onReceive,
@@ -59,9 +68,15 @@ export function useRepository({
   // Whether a program runs. The workspace can't be switched then.
   busy: boolean;
   setWorkspace: Dispatch<SetStateAction<Workspace>>;
+  // The same, for changes that History calls something else.
+  changeFiles: ChangeFiles;
   // Keeps a workspace without showing it.
   addOther: (project: Project) => void;
-  switchTo: (project: Project, side?: "Commit") => void;
+  // `workspace` replaces the one of the project.
+  switchTo: (
+    project: Project,
+    options?: { side?: "Commit"; workspace?: Workspace },
+  ) => void;
   // Files changed under the editor.
   onReceive: () => void;
   notify: Notify;
@@ -69,7 +84,7 @@ export function useRepository({
   const [changes, setChanges] = useState<Change[]>([]);
   const [text, setText] = useState(noText);
   const [busy, setBusy] = useState<
-    "committing" | "getting" | "switching" | "creating"
+    "committing" | "getting" | "switching" | "creating" | Uncommitted
   >();
   // Whether the last commit was refused because GitHub has newer changes.
   const [behind, setBehind] = useState(false);
@@ -116,39 +131,64 @@ export function useRepository({
       ),
     [workspace, others],
   );
-  function show(w: Workspace, side?: "Commit") {
+  function show(w: Workspace, side?: "Commit", file?: string) {
+    if (w === workspace) return setWorkspace((old) => showFile(old, file));
     const project = others.find((project) => project.workspace === w);
-    if (project) switchTo(project, side);
+    if (project) switchTo(project, { side, workspace: showFile(w, file) });
   }
 
   // Goes to the workspace that already holds the repository, unless the user
-  // asks for another copy. With a branch, it opens that one beside the current
-  // workspace, which is of the same repository.
-  async function open(path: string, copy = false, branch?: string) {
-    if (download.current) return;
+  // asks for another copy. `beside` opens that branch next to the current
+  // workspace, which is of the same repository. `link` is set if a link asked
+  // for the repository, and not the user. Answers whether it is there now.
+  async function open(
+    path: string,
+    {
+      copy = false,
+      beside,
+      link,
+    }: { copy?: boolean; beside?: string; link?: RepositoryLink } = {},
+  ): Promise<boolean> {
+    if (download.current) return false;
     setOpenError("");
-    const held = workspaces.find(
+    const same = workspaces.filter(
       (w) => w.repository!.path.toLowerCase() === path.toLowerCase(),
     );
-    if (held && !copy && !branch) return show(held);
+    const held = same.find(
+      (w) => !link?.branch || w.repository!.branch === link.branch,
+    );
+    if (held && !copy && !beside) {
+      show(held, undefined, link?.file);
+      return true;
+    }
     const abort = new AbortController();
     const { signal } = abort;
     download.current = abort;
     setOpening({ path, done: 0, total: 0 });
     try {
-      const next = await withKeys(forReading(keys.all), async (token) => {
+      // The user's own keys may not cover a public repository from a link.
+      const usable = link ? [...keys.all, noKey] : forReading(keys.all);
+      const next = await withKeys(usable, async (token) => {
         const info = await findRepository(token, path, fetcher, signal);
-        const connection = { token, ...info, branch: branch ?? info.branch };
+        const branch = beside ?? link?.branch ?? info.branch;
+        const connection = { token, ...info, branch };
         const session = new Repository(connection, fetcher, "open");
-        return openRepository(
+        const opened = await openRepository(
           session.withSignal(signal),
           info,
           [],
           // Files can still arrive after a cancelled or failed download.
           (done, total) =>
             download.current === abort && setOpening({ path, done, total }),
-          branch ? await contentsByHash(live.current.workspace) : undefined,
+          beside ? await contentsByHash(live.current.workspace) : undefined,
         );
+        // Another copy or branch of untrusted code is no safer.
+        const untrusted = link
+          ? !isOfficialRepository(info, branch)
+          : same.some((w) => w.untrusted);
+        return untrusted
+          ? { ...opened, untrusted: { repository: info.path } }
+          : opened;
       });
       signal.throwIfAborted();
       // The user can keep working during the download. Look at the names now.
@@ -157,7 +197,10 @@ export function useRepository({
         (w) => w.name,
       );
       const opened: Project = {
-        workspace: { ...next, name: freeWorkspaceName(next.name, names) },
+        workspace: showFile(
+          { ...next, name: freeWorkspaceName(next.name, names) },
+          link?.file,
+        ),
         versions: [],
       };
       if (running) {
@@ -165,9 +208,20 @@ export function useRepository({
         notify(
           t("{name} is ready under GitHub", { name: opened.workspace.name }),
         );
-      } else switchTo(opened, branch ? "Commit" : undefined);
+      } else switchTo(opened, { side: beside ? "Commit" : undefined });
+      return true;
     } catch (problem) {
-      if (!signal.aborted) (branch ? setError : setOpenError)(err(problem));
+      if (signal.aborted) return false;
+      if (beside) setError(err(problem));
+      else if (problem instanceof GitHubError && problem.failure === "branch")
+        setOpenError(
+          t("{path} has no branch named {branch}.", {
+            path,
+            branch: link?.branch ?? "",
+          }),
+        );
+      else setOpenError(err(problem));
+      return false;
     } finally {
       if (download.current === abort) {
         download.current = undefined;
@@ -278,23 +332,40 @@ export function useRepository({
     }
   }
 
+  // Asks GitHub something. Not with the session of the commits, which may be
+  // saving one right now.
+  const ask = <T>(question: (repository: Repository) => Promise<T>) =>
+    withKeys(forReading(keys.all), (token) =>
+      question(
+        new Repository(connectionTo(token, repository!), fetcher, "open"),
+      ),
+    );
+
   // A file as it was in the commit that this workspace is based on.
-  async function readCommitted(path: string): Promise<Doc> {
+  async function readCommittedBytes(path: string) {
     const { files, commit } = repository!;
     const sha = files[path];
     let bytes = committed.current.get(sha);
     if (!bytes) {
-      bytes = await withKeys(forReading(keys.all), (token) =>
-        // Not the session of the commits, which may be saving one right now.
-        new Repository(connectionTo(token, repository!), fetcher, "open").read(
-          sha,
-          { path, commit },
-        ),
-      );
+      bytes = await ask((session) => session.read(sha, { path, commit }));
       committed.current.set(sha, bytes);
     }
-    return docFromBytes(path, bytes);
+    return bytes;
   }
+  const readCommitted = async (path: string): Promise<Doc> =>
+    docFromBytes(path, await readCommittedBytes(path));
+
+  const uncommitted = useUncommitted({
+    opened: repository,
+    current: () => live.current.workspace,
+    read: readCommittedBytes,
+    changeFiles,
+    blocked: !!busy,
+    setBusy,
+    setError,
+    onReceive,
+    notify,
+  });
 
   const branches = useBranches({
     opened: repository,
@@ -303,7 +374,7 @@ export function useRepository({
     current: () => live.current.workspace,
     sessionFor,
     show: (w) => show(w, "Commit"),
-    openBeside: (branch) => open(repository!.path, true, branch),
+    openBeside: (branch) => open(repository!.path, { beside: branch }),
     receive,
     setWorkspace,
     blocked: running || !!busy || !!opening,
@@ -337,11 +408,18 @@ export function useRepository({
     commit,
     getChanges,
     readCommitted,
+    ask,
+    uncommitted,
     current: workspace,
     // Every workspace that holds a repository.
     workspaces,
     show,
   };
+}
+// Opens the file with this path, if there is one.
+function showFile(w: Workspace, path?: string) {
+  const file = path && w.files.find((f) => f.name === path);
+  return file ? openTabs(w, file) : w;
 }
 // The files of a workspace as GitHub would store them.
 async function contentsByHash(w: Workspace) {

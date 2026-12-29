@@ -1,8 +1,12 @@
+import { breakpointGutter, showBreakpoints } from "../editor/breakpoints";
+import type { Mark } from "../workbench/useDebugger";
 import { lineChanges } from "../editor/lineChanges";
 import { coverageMarks, displayCoverage } from "../editor/coverage";
 import type { CoverageLine } from "../runtime/coverage";
-import { parameterHints } from "../editor/hints";
+import { askClang, parameterHints } from "../editor/hints";
 import { inlineMessages } from "../editor/inline";
+import { fixActions, fixHere } from "../editor/quickFixes";
+import type { Fix } from "../fixes/fixes";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Compartment,
@@ -10,6 +14,7 @@ import {
   EditorSelection,
   EditorState,
   Prec,
+  type Extension,
 } from "@codemirror/state";
 import {
   EditorView,
@@ -49,6 +54,7 @@ import {
   acceptCompletion,
   type CompletionContext,
   type Completion,
+  type CompletionResult,
   closeCompletion,
   pickedCompletion,
 } from "@codemirror/autocomplete";
@@ -58,21 +64,28 @@ import { markdown } from "@codemirror/lang-markdown";
 import { buildFileExtension } from "../editor/buildFiles";
 import { codeHighlight } from "../editor/codeColors";
 import { tabKey } from "../editor/tabKey";
+import { lineAuthors } from "../editor/authors";
+import type { Commit } from "../repositories/log";
 import { showChanges, type ChangeCounts } from "../editor/changes";
 import { commentMarks } from "../editor/commentMarks";
 import { conflictActions } from "../editor/conflictActions";
-import { clangOptions, type Suggest } from "../editor/completion";
+import { clangOptions, cppOptions, type Suggest } from "../editor/completion";
+import { hoverScope, informationOnHover } from "../editor/hover";
 import { headerNames } from "../editor/headerNames";
 import type { UserLibrary } from "../userLibraries/library";
 import type { Problem } from "../notebook";
 import type { Doc, Settings } from "../model";
 import { resolveTheme } from "../theme";
+import { cppYear } from "../cppHeaders";
+import { cppWords, loadCppNames } from "../editor/cppWords";
+import { isCodeFile, languageOf } from "../language";
 import { standardWords, edition } from "../editor/standardWords";
 import { whenNear } from "./nearView";
 import { SleepingCode } from "./SleepingCode";
 import { announceChanges, editorMinimap } from "./Minimap";
 import { currentLanguage } from "../i18n/translate";
 import { editorPhrases } from "../editor/phrases";
+import { loadVim, vimHost, type VimHost } from "../editor/vim/host";
 
 const snippets = [
   snippetCompletion("for (int ${i} = 0; ${i} < ${n}; ${i}++) {\n\t${}\n}", {
@@ -90,6 +103,27 @@ const snippets = [
     detail: "print line",
     type: "snippet",
   }),
+];
+const cppSnippets = [
+  snippets[0],
+  snippetCompletion("for (const auto &${item} : ${items}) {\n\t${}\n}", {
+    label: "for each",
+    detail: "loop",
+    type: "snippet",
+  }),
+  snippetCompletion("int main() {\n\t${}\n}", {
+    label: "main",
+    detail: "entry point",
+    type: "snippet",
+  }),
+  snippetCompletion(
+    "try {\n\t${}\n} catch (const std::exception &${error}) {\n\t${}\n}",
+    {
+      label: "try",
+      detail: "catch",
+      type: "snippet",
+    },
+  ),
 ];
 const semanticSource = Facet.define<() => EditorProps>();
 function withHeader(word: {
@@ -124,6 +158,7 @@ function headerCompletions(
   const [getProps] = context.state.facet(semanticSource);
   const { settings, completionScope } = getProps();
   const { file, files, libraries } = completionScope;
+  const cpp = languageOf(file, files) === "c++";
   const mark = opened.text.search(/[<"]/);
   const quoted = opened.text[mark] === '"';
   const close = quoted ? '"' : ">";
@@ -131,8 +166,9 @@ function headerCompletions(
     file,
     files,
     quoted,
-    edition(settings.standard),
+    cpp ? cppYear(settings.cppStandard) : edition(settings.standard),
     libraries,
+    cpp,
   ).map(({ name, detail, likely }): Completion => ({
     label: name,
     detail,
@@ -149,6 +185,56 @@ function headerCompletions(
     },
   }));
   return { from: opened.from + mark + 1, options, validFor: /^[^<>"\n]*$/ };
+}
+async function cppCompletions(
+  context: CompletionContext,
+): Promise<CompletionResult | null> {
+  const [getProps] = context.state.facet(semanticSource);
+  const { complete, settings, identity, completionScope } = getProps();
+  const { file, files } = completionScope;
+  const before = context.matchBefore(/\w*$/)!;
+  const { from } = before;
+  const member = context.matchBefore(/(?:\.|->)\s*\w*$/);
+  const scope =
+    context.matchBefore(/(?:\w+::)+\w*$/)?.text.replace(/\w*$/, "") ?? "";
+  if (!member && !scope && !context.explicit && before.text.length < 2)
+    return null;
+  const source = context.state.doc.toString();
+  const options: Completion[] = [];
+  await loadCppNames().catch(() => {});
+  if (member || scope || context.explicit) {
+    const place = member ? "member" : scope ? "scope" : "anywhere";
+    const output = await complete(source, from);
+    if (
+      context.aborted ||
+      getProps().settings.cppStandard !== settings.cppStandard
+    )
+      return null;
+    options.push(...cppOptions(output, place));
+  }
+  if (!member) {
+    const known = new Set(options.map((option) => option.label));
+    const words = cppWords(
+      settings.cppStandard,
+      file,
+      files,
+      identity,
+      source,
+      from,
+      scope,
+    );
+    for (const word of words)
+      if (!known.has(word.label)) options.push(withHeader(word));
+    if (!scope)
+      options.push(
+        ...cppSnippets.filter(
+          ({ label }) =>
+            (label !== "for each" || cppYear(settings.cppStandard) >= 2011) &&
+            (label !== "main" || !file.cells),
+        ),
+      );
+  }
+  return options.length ? { from, options, validFor: /^\w*$/ } : null;
 }
 async function completions(context: CompletionContext) {
   const [getProps] = context.state.facet(semanticSource);
@@ -174,6 +260,7 @@ async function completions(context: CompletionContext) {
     ].includes(node.name)
   )
     return null;
+  if (languageOf(file, files) === "c++") return cppCompletions(context);
   const before = context.matchBefore(/\w*$/);
   if (!before || (!member && !context.explicit && before.text.length < 2))
     return null;
@@ -210,6 +297,7 @@ function configure(s: Settings, mini = false) {
     indentUnit.of(" ".repeat(s.indent)),
     EditorView.theme({}, { dark: resolveTheme(s).scheme === "dark" }),
     s.inlineErrors ? inlineMessages : [],
+    s.hoverInfo ? informationOnHover : [],
     s.wrap ? EditorView.lineWrapping : [],
     s.minimap && !mini ? editorMinimap : [],
     // Here, because it only places the cursor again for a new configuration.
@@ -229,8 +317,11 @@ function configure(s: Settings, mini = false) {
 export function jump(v: EditorView, line: number, col = 1, len = 0) {
   const row = v.state.doc.line(Math.min(v.state.doc.lines, Math.max(1, line)));
   const from = Math.min(row.to, row.from + Math.max(0, col - 1));
+  // A selection would turn on Vim's visual mode.
+  const usesVim = !!v.state.facet(vimHost)[0]?.();
+  const to = usesVim ? from : Math.min(row.to, from + len);
   v.dispatch({
-    selection: EditorSelection.single(from, Math.min(row.to, from + len)),
+    selection: EditorSelection.single(from, to),
     effects: EditorView.scrollIntoView(from, { y: "center" }),
   });
   v.focus();
@@ -251,15 +342,27 @@ export type EditorProps = {
   mini?: boolean;
   coverage?: CoverageLine[];
   playbackLine?: number;
+  // The value of a variable while the debugger is stopped in this file.
+  valueOf?: (name: string) => string | undefined;
+  // Where the debugger stops. Missing where it can't.
+  breakpoints?: Mark[];
+  onBreakpoint?: (line: number) => void;
+  onMoveBreakpoints?: (marks: Mark[]) => void;
+  onBreakpointMenu?: (line: number, x: number, y: number) => void;
   // An earlier version, to mark what changed since. Undefined marks nothing,
   // and null is for a file that is new as a whole.
   before?: string | null;
   onChangeCounts?: (counts: ChangeCounts) => void;
+  // Who last changed each line of the text in the last commit.
+  authors?: { committed: string; authors: Commit[] };
+  // Shows a commit that the user chose there.
+  onCommit?: (sha: string) => void;
   md?: boolean;
   settings: Settings;
   problems: Problem[];
   onDefinition: (offset: number) => void;
   onReferences: (offset: number) => void;
+  onFix: (fix: Fix) => void;
   onCodeMenu: (view: EditorView, offset: number, x: number, y: number) => void;
   onChange: (s: string) => void;
   onRun: (advance: boolean) => void;
@@ -269,6 +372,9 @@ export type EditorProps = {
   onReady: (v: EditorView | null) => void;
   onFocus: (v: EditorView) => void;
   onPosition: (line: number, col: number) => void;
+  // Only while the user edits with the keys of Vim.
+  vim?: VimHost;
+  onVimFailed: () => void;
 };
 export function Editor(p: EditorProps) {
   const root = useRef<HTMLDivElement>(null),
@@ -277,6 +383,8 @@ export function Editor(p: EditorProps) {
   const playback = useRef(new Compartment());
   const conf = useRef(new Compartment());
   const changes = useRef(new Compartment());
+  const authors = useRef(new Compartment());
+  const vimKeys = useRef(new Compartment());
   const sleeping = useRef<SleepingCode>(null);
   // Changes when the editor is created, so that everything below reaches it.
   const [created, setCreated] = useState(0);
@@ -290,7 +398,24 @@ export function Editor(p: EditorProps) {
       return true;
     }
     const parts = [
+      // First, because in normal mode no other key may do anything.
+      vimKeys.current.of([]),
+      vimHost.of(() => props.current.vim),
       semanticSource.of(() => props.current),
+      hoverScope.of(() => ({
+        ...props.current.completionScope,
+        id: props.current.identity,
+        valueOf: props.current.valueOf,
+      })),
+      askClang.of((...query) => props.current.complete(...query)),
+      authors.current.of([]),
+      p.breakpoints
+        ? breakpointGutter({
+            toggle: (line) => props.current.onBreakpoint?.(line),
+            move: (marks) => props.current.onMoveBreakpoints?.(marks),
+            menu: (line, x, y) => props.current.onBreakpointMenu?.(line, x, y),
+          })
+        : [],
       lineNumbers(),
       coverageMarks,
       conflictActions,
@@ -303,7 +428,7 @@ export function Editor(p: EditorProps) {
         : [foldGutter(), highlightActiveLineGutter(), highlightActiveLine()],
       p.md
         ? markdown()
-        : /\.[ch]$/.test(p.name)
+        : isCodeFile(p.name)
           ? [
               cpp(),
               parameterHints,
@@ -350,6 +475,7 @@ export function Editor(p: EditorProps) {
                 keymap.of([
                   { key: "Shift-F10", run: keyboardMenu },
                   { key: "ContextMenu", run: keyboardMenu },
+                  { key: "Mod-.", run: fixHere },
                   {
                     key: "Shift-F12",
                     run: (view) => {
@@ -485,7 +611,7 @@ export function Editor(p: EditorProps) {
   }, [p.text]);
   useEffect(() => {
     if (view.current) closeCompletion(view.current);
-  }, [p.settings.standard]);
+  }, [p.settings.standard, p.settings.cppStandard]);
   // A font can arrive after the editor has measured its text in another one.
   useEffect(() => {
     const measureAgain = () => {
@@ -504,9 +630,34 @@ export function Editor(p: EditorProps) {
       effects: conf.current.reconfigure(configure(p.settings, p.mini)),
     });
   }, [p.settings, p.mini, currentLanguage()]);
+  // A layout effect, so that Vim has the first key too once it was downloaded.
+  const usesVim = !!p.vim;
+  useLayoutEffect(() => {
+    const v = view.current;
+    if (!v || !usesVim) return;
+    let stopped = false;
+    const turnOn = (keys: Extension) => {
+      if (!stopped) v.dispatch({ effects: vimKeys.current.reconfigure(keys) });
+    };
+    const loaded = loadVim();
+    if (loaded instanceof Promise)
+      loaded.then(turnOn, () => {
+        if (!stopped) props.current.onVimFailed();
+      });
+    else turnOn(loaded);
+    return () => {
+      stopped = true;
+      if (view.current === v)
+        v.dispatch({ effects: vimKeys.current.reconfigure([]) });
+    };
+  }, [usesVim, p.identity, p.name, created]);
   useEffect(() => {
     view.current?.dispatch({ effects: displayCoverage.of(p.coverage ?? []) });
   }, [p.coverage, p.identity, p.name, created]);
+  useEffect(() => {
+    if (view.current && p.breakpoints)
+      showBreakpoints(view.current, p.breakpoints);
+  }, [p.breakpoints, p.identity, p.name, created]);
   useEffect(() => {
     const v = view.current;
     if (!v || p.before === undefined) return;
@@ -519,6 +670,18 @@ export function Editor(p: EditorProps) {
         v.dispatch({ effects: changes.current.reconfigure([]) });
     };
   }, [p.before, p.identity, p.name, created]);
+  useEffect(() => {
+    const v = view.current;
+    if (!v || !p.authors) return;
+    const marks = lineAuthors(p.authors, (sha) =>
+      props.current.onCommit?.(sha),
+    );
+    v.dispatch({ effects: authors.current.reconfigure(marks) });
+    return () => {
+      if (view.current === v)
+        v.dispatch({ effects: authors.current.reconfigure([]) });
+    };
+  }, [p.authors, p.identity, p.name, created]);
   useEffect(() => {
     const v = view.current;
     const line = p.playbackLine;
@@ -560,6 +723,7 @@ export function Editor(p: EditorProps) {
           ),
           severity: d.severity === "note" ? "info" : d.severity,
           message: d.hint ? d.hint + "\n" + d.message : d.message,
+          actions: fixActions(d, (fix) => props.current.onFix(fix)),
         };
       });
     v.dispatch(setDiagnostics(v.state, marks));

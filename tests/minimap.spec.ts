@@ -158,7 +158,7 @@ test("the minimap gives its room to the code on a narrow screen and follows the 
   const dark = await drawn();
   await page.keyboard.press("Control+k");
   await page
-    .getByPlaceholder("Type a filename or command…")
+    .getByPlaceholder("Type a filename, function or command…")
     .fill("Toggle theme");
   await page.keyboard.press("Enter");
   await expect.poll(drawn).not.toBe(dark);

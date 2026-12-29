@@ -2,10 +2,15 @@
 // into programs that include them. They live in a folder of their own, so none of
 // their files can meet one of the workspace.
 import type { BrowserClangRuntime } from "@wasm-idle/llvm-core/clang";
+import { isCppSource } from "../language.ts";
 import { join } from "../paths.ts";
 import { foldersOf } from "../userLibraries/library.ts";
 import type { LibraryBuild } from "../userLibraries/use.ts";
 import type { Source } from "./protocol.ts";
+
+// Tells plot.h and the other headers of clover-libraries, and programs that
+// want to know, that this program shows its output here.
+export const inCloverNotebook = "-DCLOVER_NOTEBOOK";
 
 const home = "clover_libraries";
 
@@ -108,6 +113,8 @@ export async function compileUserLibraries(
   compiler: BrowserClangRuntime,
   libraries: LibraryBuild[],
   bundled: Source[],
+  // Whether the program is built with the newer C library, as for C++ and C23.
+  modern = false,
 ) {
   const objects: string[] = [];
   if (!libraries.length) return objects;
@@ -119,8 +126,7 @@ export async function compileUserLibraries(
     const root = folderOf(library);
     const args = [
       "-fgnuc-version=4.2.1",
-      // What Clang and GCC use when a project does not choose.
-      "-std=gnu17",
+      inCloverNotebook,
       "-O2",
       // Unused functions can then be left out of the finished program.
       "-fvisibility=hidden",
@@ -137,8 +143,15 @@ export async function compileUserLibraries(
       ...definesOf(library),
     ];
     // Another library that it uses can change, and then the folders differ.
-    const settings = args.join("\n");
     for (const { path, content } of library.units) {
+      // Without a choice, what Clang and GCC use when a project has none.
+      const standard = isCppSource(path)
+        ? (library.cppStandard ?? "gnu++17")
+        : (library.cStandard ?? "gnu17");
+      const compileArgs = ["-std=" + standard, ...args];
+      // The number changes with the settings in modernToolchain.ts, because
+      // what was compiled before does not fit then.
+      const settings = (modern ? "modern 2\n" : "") + compileArgs.join("\n");
       const input = join(root, path);
       const object = `${root}/${path.replace(/\W/g, "_")}.o`;
       if (compiled.get(object) !== settings) {
@@ -155,8 +168,8 @@ export async function compileUserLibraries(
             input,
             code,
             obj: object,
-            language: "C",
-            compileArgs: args,
+            language: isCppSource(path) ? "CPP" : "C",
+            compileArgs,
             sourceAlreadyMounted: true,
           });
           await saveObject(

@@ -7,9 +7,26 @@ import {
   type Cell,
   type Doc,
   type Workspace,
+  staleCell,
+  unique,
 } from "./model.ts";
 import { editedCells } from "./notebook.ts";
-import { basename, dirname, isInside, join, parents } from "./paths.ts";
+import {
+  isCodeFile,
+  isSource,
+  isNotebook,
+  languageOf,
+  notebookName,
+  type Language,
+} from "./language.ts";
+import {
+  basename,
+  dirname,
+  isInside,
+  join,
+  parents,
+  splitExtension,
+} from "./paths.ts";
 import { t } from "./i18n/translate.ts";
 
 // Pure workspace updates. Keep React and the DOM out of this module so that
@@ -63,10 +80,19 @@ export function patchDoc(
   };
 }
 
-export function openTabs(w: Workspace, active: Doc, docs = [active]) {
+export function openTabs(
+  w: Workspace,
+  active: Doc,
+  docs = [active],
+): Workspace {
   return {
     ...w,
     active: active.id,
+    // Going to the file on the other side changes no side.
+    ...(w.beside?.file === active.id &&
+      w.active !== active.id && {
+        beside: { file: w.active, first: !w.beside.first },
+      }),
     tabs: [...new Set([...w.tabs, ...docs.map((f) => f.id)])],
     recent: recentIds(w, [
       active.id,
@@ -80,8 +106,11 @@ export function openTabs(w: Workspace, active: Doc, docs = [active]) {
 export function closeTabs(w: Workspace, docs: Doc[]): Workspace {
   const ids = new Set(docs.map((f) => f.id));
   const tabs = w.tabs.filter((id) => !ids.has(id));
+  // Of two files side by side, the other one stays.
+  const other = w.beside && tabs.find((id) => id === w.beside!.file);
   const active = ids.has(w.active)
-    ? (w.tabs
+    ? (other ??
+      w.tabs
         .slice(0, w.tabs.indexOf(w.active))
         .findLast((id) => !ids.has(id)) ??
       tabs[0] ??
@@ -93,7 +122,9 @@ export function closeTabs(w: Workspace, docs: Doc[]): Workspace {
     ...(w.recent ?? []),
     ...[w.active, ...w.tabs].filter((id) => ids.has(id)),
   ]);
-  return { ...w, tabs, active, recent };
+  const closed = { ...w, tabs, active, recent };
+  if (!other || other === active) delete closed.beside;
+  return closed;
 }
 
 // Places tabs before the tab with the id `before`, or last when it is null. They
@@ -178,10 +209,37 @@ export function renameFolder(
   };
 }
 
+// The extension of a notebook decides its language, so its results may be those
+// of another one.
+export function renameDoc(doc: Doc, name: string): Doc {
+  if (!doc.cells || splitExtension(name)[1] === splitExtension(doc.name)[1])
+    return { ...doc, name };
+  const renamed = { ...doc, name, language: undefined };
+  return languageOf(renamed) === languageOf(doc)
+    ? renamed
+    : { ...renamed, cells: doc.cells.map(staleCell) };
+}
+
+/** The free name that makes a .c file C++. */
+export const cppName = (w: Workspace, doc: Doc) =>
+  unique(doc.name.replace(/\.c$/, ".cpp"), w.files, w.folders);
+
+/** A notebook with the name that puts it in this language. */
+export function inLanguage(w: Workspace, doc: Doc, language: Language): Doc {
+  const name = notebookName(doc.name, language);
+  return {
+    ...renameDoc(
+      doc,
+      name === doc.name ? name : unique(name, w.files, w.folders),
+    ),
+    language: undefined,
+  };
+}
+
 export function renameFile(w: Workspace, id: string, name: string) {
   return keepFolders(
     w,
-    patchDoc(w, id, (doc) => ({ ...doc, name })),
+    patchDoc(w, id, (doc) => renameDoc(doc, name)),
   );
 }
 
@@ -319,42 +377,50 @@ export function fileNameProblem(name: string, w: Workspace, target?: Doc) {
     return t("{name} is a file, so it can't hold others.", {
       name: blocking.name,
     });
-  if (target?.cells && !name.endsWith(".ccnb"))
-    return t("Notebook files must keep their .ccnb extension.");
-  if (target && !target.name.endsWith(".ccnb") && name.endsWith(".ccnb"))
-    return t("Only a notebook can use the .ccnb extension.");
+  if (target?.cells && !isNotebook(name))
+    return t("The name of a notebook ends in .ccnb for C or .cppcnb for C++.");
+  if (target && !isNotebook(target.name) && isNotebook(name))
+    return t("Only a notebook can use the extensions .ccnb and .cppcnb.");
 }
 
+// In C or C++. See languageOf for which of them.
 export const isCSource = (file: Doc) =>
-  !!file.cells || (!file.bytes && /\.[ch]$/.test(file.name));
+  !!file.cells || (!file.bytes && isCodeFile(file.name));
 
 // `id` names the editor: a notebook cell, or the file itself.
 export const isCEditor = (file: Doc, id: string) =>
   isCSource(file) && file.cells?.find((c) => c.id === id)?.kind !== "markdown";
 
 export const isRunnable = (file?: Doc) =>
-  !!file?.cells || (!!file?.name.endsWith(".c") && !file.bytes);
+  !!file?.cells || (!!file && isSource(file.name) && !file.bytes);
 
 export const isMarkdown = (file: Doc) =>
   !file.bytes && /\.(md|markdown)$/i.test(file.name);
 
+const isMain = (name: string) => /^main\.(c|cpp|cc|cxx)$/.test(name);
 // The file to show when a whole project opens: its program, if it has one.
 export const startFile = (files: Doc[]) =>
-  files.find((f) => f.name === "main.c") ??
-  files.find((f) => basename(f.name) === "main.c") ??
+  files.find((f) => isMain(f.name)) ??
+  files.find((f) => isMain(basename(f.name))) ??
   files.findLast(isRunnable) ??
   files.at(-1);
 
 // The path a program is compiled as. A notebook builds next to itself, so its
-// includes are relative to its own folder like those of a .c file.
+// includes are relative to its own folder like those of a source file.
 export const programPath = (file: Doc) =>
-  file.cells ? join(dirname(file.name), "notebook.c") : file.name;
+  file.cells
+    ? join(
+        dirname(file.name),
+        languageOf(file) === "c++" ? "notebook.cpp" : "notebook.c",
+      )
+    : file.name;
 
 // Whether a recording of `recorded` still describes the current source.
 export function sameSource(recorded: Doc, file: Doc) {
   return (
     recorded.id === file.id &&
     recorded.source === file.source &&
+    languageOf(recorded) === languageOf(file) &&
     recorded.cells?.length === file.cells?.length &&
     !recorded.cells?.some(
       (c, i) =>

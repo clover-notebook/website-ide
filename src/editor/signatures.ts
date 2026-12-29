@@ -1,7 +1,12 @@
 import { cppLanguage } from "@codemirror/lang-cpp";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { isHeader } from "../language.ts";
 import type { Doc } from "../model.ts";
 import { basename, resolveInclude } from "../paths.ts";
+import { includeFolders } from "../project/projectOptions.ts";
+import { declaredName } from "./declarator.ts";
+
+export { declaredName };
 
 export function declaratorId(node: SyntaxNode | null): SyntaxNode | null {
   while (node?.name.endsWith("Declarator")) node = node.firstChild;
@@ -14,11 +19,16 @@ export type Signature = [result: string, parameters: Slot[]];
 // The functions of the C library. They are a third of Clover's own code, so
 // they load after it started. main.tsx asks for them then.
 let standard: Map<string, Signature> | undefined;
+// What only C23 has. Older programs can use these names for their own functions.
+let addedInC23: Map<string, Signature> | undefined;
 export async function loadLibraryFunctions() {
-  const { default: functions } = await import("./parameters.generated.json", {
+  const { default: lists } = await import("./parameters.generated.json", {
     with: { type: "json" },
   });
-  standard ??= new Map(Object.entries(functions) as [string, Signature][]);
+  const read = (list: object) =>
+    new Map(Object.entries(list) as [string, Signature][]);
+  standard ??= read(lists.functions);
+  addedInC23 ??= read(lists.c23);
 }
 // Until they are here, any name could be one of them, so refuse to rename it.
 export const isLibraryFunction = (name: string) =>
@@ -27,18 +37,18 @@ type Source = { source: string };
 type Index = { includes: string[]; functions: Map<string, Signature> };
 const cached = new WeakMap<Source, Index>();
 
-export function declaredName(
-  n: SyntaxNode,
-  kind: "Identifier" | "TypeIdentifier" = "Identifier",
-): SyntaxNode | null {
-  if (n.name === kind) return n;
-  for (let child = n.firstChild; child; child = child.nextSibling) {
-    if (child.name === kind || child.name.endsWith("Declarator")) {
-      const name = declaredName(child, kind);
-      if (name) return name;
-    }
-  }
-  return null;
+export function librarySignature(name: string) {
+  const signature = standard?.get(name) ?? addedInC23?.get(name);
+  if (!signature) return;
+  const [result, parameters] = signature;
+  return (
+    result +
+    " " +
+    name +
+    "(" +
+    parameters.map(([display]) => display).join(", ") +
+    ")"
+  );
 }
 
 // Some headers put the result in a macro: CJSON_PUBLIC(char *) cJSON_Print(...).
@@ -126,11 +136,12 @@ export function signatures(
     header: string,
   ) => Iterable<ReadonlyMap<string, Signature>> = () => [],
 ) {
-  const result = new Map(standard);
+  const result = new Map([...(standard ?? []), ...(addedInC23 ?? [])]);
   const own = new Map<string, Signature>();
+  const folders = includeFolders(files, file.name);
   const visited = new Set<Source>();
   const headers = new Map(
-    files.filter((f) => f.name.endsWith(".h")).map((f) => [f.name, f]),
+    files.filter((f) => isHeader(f.name)).map((f) => [f.name, f]),
   );
   // Projects often keep headers in a folder that only their build file names.
   let byName: Map<string, Doc[]> | undefined;
@@ -156,7 +167,8 @@ export function signatures(
     for (const name of entry.includes) {
       for (const functions of library(name))
         for (const [fn, signature] of functions) result.set(fn, signature);
-      const header = resolveInclude(headers, path, name) ?? elsewhere(name);
+      const header =
+        resolveInclude(headers, path, name, folders) ?? elsewhere(name);
       if (header) visit(header, header.name);
     }
     for (const [name, signature] of entry.functions) own.set(name, signature);
@@ -240,4 +252,7 @@ export function callAt(
     n = n.parent;
   }
 }
-export type Call = NonNullable<ReturnType<typeof callAt>>;
+export type Call = NonNullable<ReturnType<typeof callAt>> & {
+  // More functions of that name that fit, in C++
+  others?: { name: string; result: string; parameters: Slot[] }[];
+};

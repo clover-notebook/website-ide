@@ -296,7 +296,22 @@
   padding: 5px 9px;
   font-size: 12px;
 }
-.commit-repository > div > button:last-child {
+.commit-repository .commit-more a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.commit-repository .commit-more a svg {
+  width: 14px;
+  height: 14px;
+}
+.commit-repository .commit-more a svg:last-child {
+  width: 11px;
+  color: var(--muted);
+}
+.commit-repository > div:not(.commit-more) > button:last-child {
   margin-left: auto;
 }
 .commit-repository .branch-button {
@@ -393,8 +408,74 @@
   margin: 0 0 14px;
   padding: 0;
 }
-.commit-files button {
-  width: 100%;
+.commit-files [role="listitem"] {
+  display: flex;
+  align-items: center;
+}
+.commit-files .icon,
+.commit-aside .icon {
+  flex: none;
+}
+.commit-files .icon {
+  opacity: 0;
+}
+.commit-files :is(:hover, :focus-within) > .icon {
+  opacity: 1;
+}
+@media (hover: none) {
+  .commit-files .icon {
+    opacity: 1;
+  }
+}
+.commit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.commit-heading h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.commit-heading button {
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.commit-heading svg {
+  width: 14px;
+  height: 14px;
+}
+.commit-aside {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.commit-aside span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.commit-aside :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.commit-aside b {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+}
+.commit-aside small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.commit-files button:not(.icon) {
+  flex: 1;
+  min-width: 0;
   justify-content: flex-start;
   text-align: left;
 }

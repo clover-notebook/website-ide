@@ -14,9 +14,11 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { buildFile } from "../editor/buildFiles";
+import { languageNames, type Language } from "../language";
 import type { Doc, Settings } from "../model";
 import { basename } from "../paths";
 import type { Runner } from "../runtime/useRunner";
+import type { Problem } from "../notebook";
 import { encodingName } from "../textFormat";
 import { IconButton, TextOnly } from "../ui/common";
 import { isRunnable } from "../workspace";
@@ -53,19 +55,26 @@ function typeLabel(file: Doc) {
 
 export function StatusBar({
   file,
+  language,
   editing,
   settings: s,
   runner: r,
+  problems,
   position,
+  vimMode,
   sync,
   repository,
   commands: c,
 }: {
   file?: Doc;
+  language: Language;
   editing: boolean;
   settings: Settings;
   runner: Runner;
+  problems: Problem[];
   position: number[];
+  /** Only while Vim controls are on and loaded. */
+  vimMode?: string;
   sync: SyncStatus;
   repository: RepositoryState;
   commands: Commands;
@@ -82,15 +91,19 @@ export function StatusBar({
       </button>
       <button title={t("Problems")} onClick={() => c.togglePanel("Problems")}>
         {textOnly ? <span>{t("Errors")}</span> : <CircleX />}
-        {r.problems.filter((d) => d.severity === "error").length}
+        {problems.filter((d) => d.severity === "error").length}
         {textOnly ? <span>{t("Warnings")}</span> : <TriangleAlert />}
-        {r.problems.filter((d) => d.severity === "warning").length}
+        {problems.filter((d) => d.severity === "warning").length}
       </button>
       <button
         className={r.busy ? "busy" : ""}
         onClick={() => (r.busy ? c.togglePanel("Terminal") : c.showSettings(1))}
       >
-        {r.busy ? <LoaderCircle className="spin" /> : <i className="dot" />}
+        {r.busy && !r.debugging?.stopped ? (
+          <LoaderCircle className="spin" />
+        ) : (
+          <i className="dot" />
+        )}
         {r.busy ? r.status : "Clang 22"}
         <span className="platform">{!r.busy && "· WebAssembly"}</span>
       </button>
@@ -119,6 +132,16 @@ export function StatusBar({
       <span className="fill" />
       {editing && (
         <>
+          {vimMode && (
+            <button
+              className="vim-mode"
+              title={t("Vim controls")}
+              onClick={() => c.showDialog({ type: "guide", id: "vim" })}
+            >
+              {/* Vim's own words, which people know in English. */}
+              {vimMode.toUpperCase()}
+            </button>
+          )}
           <button className="location" onClick={c.editAction(gotoLine)}>
             {t("Ln {line}, Col {column}", {
               line: position[0],
@@ -139,11 +162,12 @@ export function StatusBar({
         {file?.cells ? (
           <>
             <BookOpen />
-            {t("C Notebook")}
+            {language === "c++" ? t("C++ Notebook") : t("C Notebook")}
           </>
         ) : isRunnable(file) ? (
           <>
-            <Hash />C
+            <Hash />
+            {languageNames[language]}
           </>
         ) : (
           file && typeLabel(file)

@@ -1,11 +1,15 @@
+import type { Go } from "../runtime/debugger/protocol";
 import type { ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { RenamePlan, Target } from "../editor/symbols";
 import type { ImportBatch } from "../imports";
-import type { Doc, Settings, Workspace } from "../model";
+import type { Language } from "../language";
+import type { RepositoryLink } from "../links/link";
+import type { Doc, SetAside, Settings, Workspace } from "../model";
+import type { TutorialKind } from "../tutorial/tutorial";
 import type { Location, Side } from "../ui/Sidebar";
 import type { UserLibrary } from "../userLibraries/library";
-import type { Panel } from "../runtime/useRunner";
+import type { Panel, WantedRun } from "../runtime/useRunner";
 import type { ZoomChange } from "../zoom";
 import { msg } from "../i18n/translate.ts";
 
@@ -19,7 +23,6 @@ export type Action = {
   // Leaves the menu open, so it can be switched back with another click.
   keepOpen?: boolean;
   divider?: boolean;
-  comingSoon?: boolean;
   year?: number;
   // Drawn as the zoom row instead of a button.
   zoomRow?: boolean;
@@ -44,6 +47,7 @@ export const menuButtons: Record<string, MenuName> = {
 
 export type NamePurpose =
   | "New file"
+  | "New C++ file"
   | "New notebook"
   | "New folder"
   | "New workspace"
@@ -66,13 +70,22 @@ export type Dialog =
         | "new-repository"
         | "palette"
         | "pin-terminal"
+        | "project"
+        | "storage"
         | "sync"
+        | "tour"
         | "workspaces";
     }
   | { type: "guide"; id: string }
+  // While a repository from a link downloads.
+  | { type: "open-link"; link: RepositoryLink }
+  // About code from a link. `run` is what the user wanted to run, if anything.
+  | { type: "trust"; run?: WantedRun }
   // Starts at the update with this id, or at the newest one.
   | { type: "news"; id?: string }
   | { type: "settings"; tab: number }
+  // The choice of C or C++ and its strictness, for the first file someone makes.
+  | { type: "setup"; language: Language; visualFile?: string }
   | {
       type: "name";
       purpose: NamePurpose;
@@ -81,14 +94,19 @@ export type Dialog =
       // Where a new item goes, or the folder being renamed.
       folder?: string;
     }
-  | { type: "move"; entry: Entry }
+  // With the folder to start from, if the user chose one already.
+  | { type: "move"; entry: Entry; to?: string }
   | { type: "delete"; files: Doc[]; folder?: string }
   | { type: "import"; batch: ImportBatch }
-  | { type: "library-check"; header?: string }
+  | { type: "library-check"; language: Language; header?: string }
   | { type: "deleted-file"; file: Doc }
+  // With a path: only those of this file. `start` is the one to show first.
+  | { type: "commits"; path?: string; start?: string }
+  | { type: "forget-aside"; aside: SetAside }
   // With a library: gets its latest version.
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
+  | { type: "code-map"; unit: string; offset?: number; edit?: boolean }
   | { type: "remove-repository"; workspace: Workspace }
   // Starts with these files, or with all of the workspace.
   | { type: "print"; files: Doc[] }
@@ -99,11 +117,20 @@ export type Dialog =
 // What menus, shortcuts and toolbar buttons can ask the workbench to do.
 export type Commands = {
   create: (purpose?: NamePurpose, target?: Doc, folder?: string) => void;
-  // Opens the notebook tutorial, or returns to the one in the workspace.
-  openTutorial: () => void;
+  // Opens a tutorial as a file, or returns to the one in the workspace.
+  openTutorial: (kind: TutorialKind) => void;
+  // Shows where everything is.
+  startTour: () => void;
   pickFiles: () => void;
+  pickFolder: () => void;
   open: (location: Location, docs?: Doc[]) => void;
   closeTabs: (files: Doc[]) => void;
+  // Shows it next to the active file. Missing where there is no room for two.
+  openBeside?: (file: Doc) => void;
+  // Shows it in the place of one of two files side by side.
+  openOnSide: (file: Doc, side: Doc) => void;
+  // Shows a second file next to the active one, or only the active one again.
+  toggleSides?: () => void;
   // Before the tab with this id, or last when it is null.
   moveTabs: (files: Doc[], before: string | null) => void;
   duplicate: (files: Doc[]) => void;
@@ -116,6 +143,9 @@ export type Commands = {
   downloadFolder: (folder: string) => void;
   requestDeleteFolder: (folder: string) => void;
   copyPath: (path: string) => void;
+  // Copies a link that opens this file, or the repository, in Clover. Missing
+  // where others could not open it.
+  copyLink: (workspace?: Workspace, file?: Doc) => (() => void) | undefined;
   // Opens or closes every folder in the Explorer.
   setAllFolders: (expand: boolean) => void;
   snapshot: (files: Doc[]) => void;
@@ -132,11 +162,23 @@ export type Commands = {
   searchEditor: (view: EditorView) => boolean;
   renameSymbol: () => void;
   goToDefinition: () => void;
+  // From a source file to its header, or the other way. Missing for a file that
+  // is neither.
+  switchToCounterpart?: () => void;
+  // To where the caret was before the last jump, and forward again.
+  goBack: () => void;
+  goForward: () => void;
   findReferences: () => void;
+  codeMap: (unit?: string, offset?: number, edit?: boolean) => void;
   format: () => void;
 
   run: () => void;
   runCurrent: () => void;
+  // Starts the debugger, or does nothing while a program runs.
+  debug: () => void;
+  // Missing unless a program is in it.
+  step?: (go: Go) => void;
+  toggleBreakpoint: () => void;
   stop: () => void;
 
   showDialog: (dialog: Dialog) => void;
@@ -157,4 +199,8 @@ export type Commands = {
   toggleFocus: () => void;
   changeSettings: (patch: Partial<Settings>) => void;
   zoom: (change: ZoomChange) => void;
+  // Both are missing for a file that is not in the last commit of a repository.
+  earlierCommits: (file: Doc) => (() => void) | undefined;
+  // Shows or hides who last changed each line.
+  toggleAuthors: (file: Doc) => (() => void) | undefined;
 };

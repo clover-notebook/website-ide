@@ -7,14 +7,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:c23": "node scripts/prepare.mjs --c23 && tsc --noEmit && vite build --mode c23-preview",
-    "e2e:c23": "playwright test --config playwright.c23.config.ts",
     "pretest": "node scripts/parameters.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "e2e": "playwright test",
     "preview": "vite preview",
     "predev": "node scripts/prepare.mjs",
     "prebuild": "node scripts/prepare.mjs",
+    "editors": "node --experimental-strip-types scripts/editors.ts",
     "checks": "playwright test --config playwright.checks.config.ts",
     "translations": "node --experimental-strip-types scripts/translations.ts",
     "check:libraries": "npm run checks -- libraries",
@@ -47,10 +46,13 @@
     "@fontsource/source-code-pro": "5.3.2",
     "@fontsource/victor-mono": "5.3.1",
     "@lezer/common": "1.5.7",
+    "@lezer/cpp": "1.1.6",
     "@lezer/highlight": "1.2.5",
     "@live-codes/clang-wasm": "0.3.0",
+    "@replit/codemirror-vim": "6.4.0",
     "@wasm-fmt/clang-format": "23.1.7",
     "@wasm-idle/llvm-core": "1.6.0",
+    "c23-compat": "https://github.com/S-L-A-K-E-R/C23_compat/releases/download/v1.2.0/c23-compat-1.2.0.tgz",
     "dompurify": "3.5.1",
     "fflate": "0.8.4",
     "github-markdown-css": "5.9.0",
@@ -68,10 +70,12 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/vscode": "1.105.0",
     "@vitejs/plugin-react": "6.3.1",
     "postcss": "8.5.35",
     "prettier": "3.10.3",
     "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "wasi-sysroot-wasm32-wasip1": "0.1.1"
   }
 }

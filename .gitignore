@@ -2,6 +2,10 @@ node_modules/
 .cache/
 /libraries/
 dist/
+editors/clion/own/
+editors/clion/build/
+editors/clion/.gradle/
+editors/clion/.intellijPlatform/
 public/toolchain/
 public/third-party/
 playwright-report/
@@ -9,6 +13,5 @@ test-results/
 *.log
 *.local
 .DS_Store
-preview-public/
-dist-c23/
 src/editor/parameters.generated.json
+src/editor/cppNames.generated.json

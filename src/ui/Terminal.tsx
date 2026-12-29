@@ -1,9 +1,11 @@
+import type { Fix } from "../fixes/fixes";
 import { Profiler } from "./Profiler";
 import { LinkerHelp } from "./LinkerHelp";
 import { Coverage } from "./Coverage";
 import { isReversed } from "./direction";
 import { Visualizer } from "./Visualizer";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -23,21 +25,24 @@ import {
   PanelBottom,
   PanelRight,
   PanelsTopLeft,
-  ExternalLink,
+  Check,
+  FolderInput,
   AppWindow,
   Pin,
   Undo2,
 } from "lucide-react";
 import type { Runner, Panel } from "../runtime/useRunner";
 import type { Settings, Dock, Doc } from "../model";
+import type { WrittenFile } from "../keepFiles";
 import type { Notify } from "../notice";
 import type { Problem } from "../notebook";
 import { basename } from "../paths";
 import { codeFonts } from "../codeFonts";
-import { textFont } from "../runtime/graphics";
+import { keyCode, paintFrame } from "./paintFrame";
 import { Pictures, Sounds } from "./Media";
 import { Plots } from "./Plot";
 import { previewPaste, type Paste } from "../runtime/paste";
+import type { Action } from "../workbench/types";
 import { longestLine } from "../terminalLife/room";
 import { PastePreview } from "./PastePreview";
 import { TerminalLife } from "./TerminalLife";
@@ -45,6 +50,7 @@ import { viewOf } from "./childWindow";
 import { IconButton, download } from "./common";
 import { pop, terminalMotion } from "./motion";
 import { interfaceScale, rem } from "./scale";
+import { terminalActions } from "./terminalMenu";
 import { msg, t } from "../i18n/translate";
 
 export const docks: Dock[] = [
@@ -68,74 +74,12 @@ function Graphics({ r }: { r: Runner }) {
     keys.current = { ...keys.current, buttons: 0, keys: [] };
   }
   useLayoutEffect(() => {
-    const c = canvas.current!.getContext("2d")!;
-    let clipped = false;
-    const unclip = () => {
-      if (clipped) c.restore();
-      clipped = false;
-    };
-    for (const [op, x, y, a, b, color, label] of frame.draw) {
-      c.strokeStyle = c.fillStyle =
-        "#" + (color >>> 0).toString(16).padStart(8, "0");
-      switch (op) {
-        case 0:
-          c.clearRect(0, 0, frame.width, frame.height);
-          c.fillRect(0, 0, frame.width, frame.height);
-          break;
-        case 1:
-          c.beginPath();
-          c.arc(x, y, Math.max(0, a), 0, Math.PI * 2);
-          c.fill();
-          break;
-        case 2:
-          c.fillRect(x, y, a, b);
-          break;
-        case 3:
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(a, b);
-          c.stroke();
-          break;
-        case 4:
-          c.font = textFont(a);
-          c.textBaseline = "top";
-          c.fillText(label, x, y);
-          break;
-        case 5:
-          unclip();
-          c.save();
-          clipped = true;
-          c.beginPath();
-          c.rect(x, y, a, b);
-          c.clip();
-          break;
-        case 6:
-          unclip();
-          break;
-      }
-    }
-    unclip();
+    paintFrame(canvas.current!.getContext("2d")!, frame);
   }, [frame]);
   useEffect(() => {
     canvas.current?.focus();
     return reset;
   }, []);
-  const codes: Record<string, number> = {
-    ArrowDown: 264,
-    ArrowLeft: 263,
-    ArrowRight: 262,
-    ArrowUp: 265,
-    Escape: 256,
-    Enter: 257,
-    Backspace: 259,
-    Shift: 340,
-    Control: 341,
-    Alt: 342,
-  };
-  // Other named keys, such as CapsLock, have no code.
-  const key = (value: string) =>
-    codes[value] ??
-    (value.length === 1 ? value.toUpperCase().charCodeAt(0) : 0);
   return (
     <div className="game">
       <canvas
@@ -163,8 +107,8 @@ function Graphics({ r }: { r: Runner }) {
         onKeyDown={(e) => {
           if (e.key === "Tab") return;
           e.preventDefault();
-          if (!keys.current.keys.includes(key(e.key)))
-            keys.current.keys.push(key(e.key));
+          if (!keys.current.keys.includes(keyCode(e.key)))
+            keys.current.keys.push(keyCode(e.key));
           if ([...e.key].length === 1 && !e.ctrlKey && !e.metaKey)
             keys.current.typed = (keys.current.typed ?? "") + e.key;
         }}
@@ -174,7 +118,9 @@ function Graphics({ r }: { r: Runner }) {
           keys.current.wheel = (keys.current.wheel ?? 0) - e.deltaY / step;
         }}
         onKeyUp={(e) => {
-          keys.current.keys = keys.current.keys.filter((k) => k !== key(e.key));
+          keys.current.keys = keys.current.keys.filter(
+            (k) => k !== keyCode(e.key),
+          );
         }}
       />
       <IconButton
@@ -203,8 +149,19 @@ type Props = {
   // Set while it is in such a window: moves it back.
   reattach?: () => void;
   jumpToAnalysis: (cell: number, line: number) => void;
+  // Those of the last build or, after an edit, those found while typing.
+  problems: Problem[];
   onProblem: (p: Problem) => void;
+  // Has the compiler find headers in this folder of the project.
+  addHeaderFolder: (folder: string) => void;
+  onFix: (fix: Fix) => void;
+  // Whether the project has this file as the program wrote it.
+  isKept: (file: WrittenFile) => boolean;
+  keepWritten: (files: WrittenFile[]) => void;
   notify: Notify;
+  // Opens a right-click menu, in the window that the terminal is in.
+  openMenu: (e: React.MouseEvent, items: Action[]) => void;
+  showPlants: (shown: boolean) => void;
 };
 const panelNames: Record<Panel, string> = {
   Terminal: msg("Terminal"),
@@ -218,7 +175,16 @@ const panelNames: Record<Panel, string> = {
   Coverage: msg("Coverage"),
   Profiler: msg("Profiler"),
 };
-function Console({ r, s }: { r: Runner; s: Settings }) {
+function Console({
+  r,
+  s,
+  notify,
+  copyAll,
+  openMenu,
+  showPlants,
+}: Pick<Props, "r" | "s" | "notify" | "openMenu" | "showPlants"> & {
+  copyAll: () => void;
+}) {
   const [line, edit] = useState("");
   const ref = useRef<HTMLInputElement>(null),
     scroll = useRef<HTMLDivElement>(null);
@@ -241,8 +207,64 @@ function Console({ r, s }: { r: Runner; s: Settings }) {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [r.log, waiting, preview]);
   const longest = useMemo(() => longestLine(r.log), [r.log]);
+  // Lines are reviewed before they reach the program. Returns whether they are.
+  function reviewLines(field: HTMLInputElement, text: string) {
+    const start = field.selectionStart ?? field.value.length,
+      end = field.selectionEnd ?? start;
+    const paste = previewPaste(text, field.value, start, end);
+    if (!paste) return false;
+    range.current = [start, end];
+    review(paste);
+    return true;
+  }
+  const clipboard = () => viewOf(scroll.current!).navigator.clipboard;
+  const clipboardFailed = () =>
+    notify(
+      t("Clipboard unavailable. Use the keyboard shortcut instead."),
+      "error",
+    );
+  async function pasteInput(field: HTMLInputElement) {
+    try {
+      const text = await clipboard().readText();
+      // The program can end while the browser asks for permission.
+      if (!text || !field.isConnected || reviewLines(field, text)) return;
+      field.focus();
+      // Unlike a new value, this can be undone with Ctrl+Z.
+      field.ownerDocument.execCommand("insertText", false, text);
+    } catch {
+      clipboardFailed();
+    }
+  }
+  function contextMenu(e: React.MouseEvent) {
+    // The browser's own menu pastes without asking, and a long press on a
+    // touchscreen selects text.
+    if (
+      (e.target as Element).closest("input, select") ||
+      (e.nativeEvent as PointerEvent).pointerType === "touch"
+    )
+      return;
+    const selection = e.currentTarget.ownerDocument.getSelection();
+    // The page can have a selection elsewhere, such as in the editor.
+    const selected = e.currentTarget.contains(selection?.anchorNode ?? null)
+      ? String(selection)
+      : "";
+    const field = ref.current;
+    openMenu(
+      e,
+      terminalActions({
+        copySelection: selected
+          ? () => void clipboard().writeText(selected).catch(clipboardFailed)
+          : undefined,
+        copyAll: r.log.length ? copyAll : undefined,
+        paste: field ? () => void pasteInput(field) : undefined,
+        clear: r.log.length ? r.clear : undefined,
+        plants: s.terminalLife,
+        showPlants,
+      }),
+    );
+  }
   return (
-    <div className="console-area">
+    <div className="console-area" onContextMenu={contextMenu}>
       {s.terminalLife && (
         <TerminalLife
           longest={longest}
@@ -304,19 +326,8 @@ function Console({ r, s }: { r: Runner; s: Settings }) {
                 edit(e.target.value);
               }}
               onPaste={(e) => {
-                const field = e.currentTarget;
-                const start = field.selectionStart ?? field.value.length,
-                  end = field.selectionEnd ?? start;
-                const paste = previewPaste(
-                  e.clipboardData.getData("text/plain"),
-                  field.value,
-                  start,
-                  end,
-                );
-                if (!paste) return;
-                e.preventDefault();
-                range.current = [start, end];
-                review(paste);
+                const text = e.clipboardData.getData("text/plain");
+                if (reviewLines(e.currentTarget, text)) e.preventDefault();
               }}
               placeholder={t("Enter input")}
               onKeyDown={(e) => {
@@ -346,7 +357,7 @@ function Console({ r, s }: { r: Runner; s: Settings }) {
             </button>
             {r.linkReport?.automatic && (
               <button className="rerun" onClick={() => r.show("Problems")}>
-                {t("Choose C files")}
+                {t("Choose source files")}
               </button>
             )}
             <small>{t("Uses the latest edits and settings")}</small>
@@ -438,9 +449,16 @@ export function Terminal({
   pin,
   onTop,
   reattach,
+  problems,
   onProblem,
+  addHeaderFolder,
+  onFix,
+  isKept,
+  keepWritten,
   notify,
   jumpToAnalysis,
+  openMenu,
+  showPlants,
 }: Props) {
   const [menu, toggle] = useState(false),
     ref = useRef<HTMLDivElement>(null);
@@ -469,6 +487,20 @@ export function Terminal({
   if (r.frame) panels.push("Graphics");
   if (r.artifacts.length) panels.push("Files");
   const current = r.panel && panels.includes(r.panel) ? r.panel : "Terminal";
+  // Compared only while they are on show, because files can be large.
+  const unkept =
+    current === "Files" ? r.artifacts.filter((file) => !isKept(file)) : [];
+  async function copyAll() {
+    try {
+      // The clipboard only accepts the window in use.
+      await viewOf(ref.current!).navigator.clipboard.writeText(
+        r.log.map((e) => e.text + (e.kind === "out" ? "" : "\n")).join(""),
+      );
+      notify(t("Terminal copied"));
+    } catch {
+      notify(t("Clipboard unavailable"), "error");
+    }
+  }
   function drag(e: React.PointerEvent) {
     if (!floating || (e.target as HTMLElement).closest("button")) return;
     const b = ref.current!.getBoundingClientRect();
@@ -528,7 +560,7 @@ export function Terminal({
               {panel === "Terminal" && <TerminalIcon />}
               {t(panelNames[panel])}
               {panel === "Problems" && (
-                <span className="count">{r.problems.length}</span>
+                <span className="count">{problems.length}</span>
               )}
             </button>
           ))}
@@ -539,19 +571,7 @@ export function Terminal({
               <IconButton
                 label={t("Copy terminal")}
                 textLabel={t("Copy")}
-                onClick={async () => {
-                  try {
-                    // The clipboard only accepts the window in use.
-                    await viewOf(ref.current!).navigator.clipboard.writeText(
-                      r.log
-                        .map((e) => e.text + (e.kind === "out" ? "" : "\n"))
-                        .join(""),
-                    );
-                    notify(t("Terminal copied"));
-                  } catch {
-                    notify(t("Clipboard unavailable"), "error");
-                  }
-                }}
+                onClick={copyAll}
               >
                 <Copy />
               </IconButton>
@@ -690,7 +710,9 @@ export function Terminal({
           setIndex={r.setStepIndex}
         />
       )}
-      {current === "Terminal" && <Console r={r} s={s} />}
+      {current === "Terminal" && (
+        <Console {...{ r, s, notify, copyAll, openMenu, showPlants }} />
+      )}
       {current === "Problems" && (
         <div className="problems">
           {r.selection && (
@@ -713,17 +735,45 @@ export function Terminal({
               </button>
             </div>
           )}
-          {r.problems.length === 0
+          {problems.length === 0
             ? t("No problems reported.")
-            : r.problems.map((p, i) => (
-                <button key={i} onClick={() => onProblem(p)}>
-                  <span className={p.severity}>
-                    {t(severities[p.severity])}
-                  </span>
-                  <b>{p.file && `${p.file}:${p.line}:${p.col}`}</b>
-                  {p.message}
-                  {p.hint && <span className="format-hint">{p.hint}</span>}
-                </button>
+            : problems.map((p, i) => (
+                <Fragment key={i}>
+                  <button onClick={() => onProblem(p)}>
+                    <span className={p.severity}>
+                      {t(severities[p.severity])}
+                    </span>
+                    <b>{p.file && `${p.file}:${p.line}:${p.col}`}</b>
+                    {p.message}
+                    {p.hint && <span className="format-hint">{p.hint}</span>}
+                  </button>
+                  {(p.folders || p.fixes) && (
+                    <div className="problem-fixes">
+                      {p.fixes?.map((fix, n) => (
+                        <button
+                          key={n}
+                          className="link"
+                          onClick={() => {
+                            onProblem(p);
+                            onFix(fix);
+                          }}
+                        >
+                          {fix.label}
+                        </button>
+                      ))}
+                      {p.folders?.slice(0, 4).map((folder) => (
+                        <button
+                          key={folder}
+                          className="link"
+                          disabled={r.busy}
+                          onClick={() => addHeaderFolder(folder)}
+                        >
+                          {t("Look for headers in {folder}", { folder })}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </Fragment>
               ))}
           {r.linkReport && (
             <LinkerHelp runner={r} report={r.linkReport} open={openSource} />
@@ -749,11 +799,39 @@ export function Terminal({
       {current === "Files" && (
         <div className="problems">
           {r.artifacts.map((f, i) => (
-            <button key={i} onClick={() => download(basename(f.name), f.data)}>
-              <ExternalLink />
-              {f.name} · {f.data.length} B
-            </button>
+            <div className="written-file" key={i}>
+              <button
+                title={t("Download {name}", { name: basename(f.name) })}
+                onClick={() => download(basename(f.name), f.data)}
+              >
+                <Download />
+                {f.name} · {f.data.length} B
+              </button>
+              {!unkept.includes(f) ? (
+                <span className="kept">
+                  <Check />
+                  {t("In your project")}
+                </span>
+              ) : (
+                <button
+                  className="keep"
+                  aria-label={t("Keep {name} in project", { name: f.name })}
+                  onClick={() => keepWritten([f])}
+                >
+                  <FolderInput />
+                  {t("Keep in project")}
+                </button>
+              )}
+            </div>
           ))}
+          {unkept.length > 1 && (
+            <div className="written-file">
+              <button className="keep" onClick={() => keepWritten(unkept)}>
+                <FolderInput />
+                {t("Keep all in project")}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

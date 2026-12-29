@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { isCsv } from "../csv";
 import { isImage } from "../images";
+import { isCppSource, isHeader, isNotebook } from "../language";
 import { BrandMark, LetterMark } from "./Brand";
 import { SmoothHeight } from "./Rearrange";
 import { dialogIn, dialogOut } from "./motion";
@@ -46,16 +47,30 @@ export function IconButton({
 }
 export function FileIcon({ name }: { name: string }) {
   if (useContext(TextOnly)) return null;
-  if (name.endsWith(".ccnb"))
+  if (isNotebook(name))
     return (
-      <span className="file-mark">
+      <span className="file-mark" aria-hidden="true">
         <BrandMark small />
+        {name.endsWith(".cppcnb") && <small>++</small>}
       </span>
     );
   if (name.endsWith(".c"))
     return (
       <span className="file-mark c-logo">
         <LetterMark />
+      </span>
+    );
+  if (isCppSource(name))
+    return (
+      <span className="file-mark c-logo" aria-hidden="true">
+        <LetterMark />
+        <small>++</small>
+      </span>
+    );
+  if (isHeader(name) && !name.endsWith(".h"))
+    return (
+      <span className="file-letter h-logo" aria-hidden="true">
+        H<small>++</small>
       </span>
     );
   if (name.endsWith(".h")) return <span className="file-letter h-logo">H</span>;
@@ -66,12 +81,14 @@ export function FileIcon({ name }: { name: string }) {
 }
 export function Modal({
   title,
+  tools,
   children,
   close,
   wide = false,
   page,
 }: {
   title: string;
+  tools?: ReactNode;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
@@ -107,6 +124,7 @@ export function Modal({
       <div>
         <header>
           <h2>{title}</h2>
+          {tools}
           <IconButton label={t("Close")} onClick={close}>
             <X />
           </IconButton>

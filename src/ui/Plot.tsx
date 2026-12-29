@@ -113,7 +113,7 @@ function Plot({ chart, large = false }: { chart: Chart; large?: boolean }) {
         {!large && (
           <IconButton
             label={t("Expand plot")}
-            textLabel={t("Expand")}
+            textLabel={t("Expand||plot")}
             onClick={() => expand(true)}
           >
             <Expand />

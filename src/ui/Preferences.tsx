@@ -6,11 +6,18 @@ import { MinimapControls } from "./MinimapControls";
 import {
   standards,
   standardYears,
-  availableStandard,
-  comingSoon,
-  c23Preview,
+  cppStandards,
+  cppStandardYears,
+  restoreCppStandard,
+  restoreStandard,
   type Settings,
 } from "../model";
+import {
+  strictnessDetails,
+  strictnessLevels,
+  strictnessNames,
+  strictnessOptions,
+} from "../strictness";
 import { docks } from "./Terminal";
 import { msg, plural, t } from "../i18n/translate";
 import {
@@ -60,6 +67,9 @@ type Props = {
   change: (s: Partial<Settings>) => void;
   close: () => void;
   start: number;
+  openSetup: () => void;
+  openProject: () => void;
+  startTour: () => void;
 };
 function Row({
   name,
@@ -80,7 +90,15 @@ function Row({
     </label>
   );
 }
-export function Preferences({ s, change, close, start }: Props) {
+export function Preferences({
+  s,
+  change,
+  close,
+  start,
+  openSetup,
+  openProject,
+  startTour,
+}: Props) {
   const [tab, go] = useState(start);
   function options<K extends keyof Settings>(
     key: K,
@@ -156,8 +174,14 @@ export function Preferences({ s, change, close, start }: Props) {
             )}
           </Row>
           <Row
+            name={t("Find mistakes while you type")}
+            detail={t("Clang underlines them shortly after you pause.")}
+          >
+            {check("liveCheck")}
+          </Row>
+          <Row
             name={t("Inline errors and warnings")}
-            detail={t("Show Clang messages beside the code after a build.")}
+            detail={t("Show the messages of Clang beside the code.")}
           >
             {check("inlineErrors")}
           </Row>
@@ -173,6 +197,14 @@ export function Preferences({ s, change, close, start }: Props) {
               (choice) => t(choices[choice]),
             )}
           </Row>
+          <Row
+            name={t("Information on hover")}
+            detail={t(
+              "Rest the pointer on a name to see its type and comment.",
+            )}
+          >
+            {check("hoverInfo")}
+          </Row>
           <Row name={t("Wrap long lines")}>{check("wrap")}</Row>
           <Row
             name={t("Suggest completions")}
@@ -180,11 +212,24 @@ export function Preferences({ s, change, close, start }: Props) {
           >
             {check("autoComplete")}
           </Row>
+          <Row
+            name={t("Vim controls")}
+            detail={t(
+              "Edit with the keys and modes of Vim, in files and notebooks. Type :help in an editor for a short guide.",
+            )}
+          >
+            {check("vim")}
+          </Row>
           <MinimapControls
             look={s.minimapLook}
             change={(minimapLook) => change({ minimapLook })}
             hidden={!s.minimap}
           />
+          <Row name={t("Guided tour")} detail={t("Shows where everything is.")}>
+            <button type="button" className="pref-button" onClick={startTour}>
+              {t("Start")}
+            </button>
+          </Row>
         </>
       )}
       {tab === 1 && (
@@ -192,40 +237,35 @@ export function Preferences({ s, change, close, start }: Props) {
           <Row name={t("C standard")} detail={"Clang 22.1.8 · wasm32-wasi"}>
             <select
               value={s.standard}
-              aria-describedby={c23Preview ? undefined : "standard-note"}
-              onChange={(e) => {
-                const standard = e.currentTarget.value;
-                if (availableStandard(standard)) change({ standard });
-              }}
+              onChange={(e) =>
+                change({ standard: restoreStandard(e.currentTarget.value) })
+              }
             >
-              {standards.map((id) => {
-                const disabled = !availableStandard(id);
-                return (
-                  <option
-                    key={id}
-                    value={id}
-                    disabled={disabled}
-                    title={disabled ? t(comingSoon) : undefined}
-                  >
-                    {id.toUpperCase()}
-                    {standardYears[id] && ` · ${standardYears[id]}`}
-                    {disabled && " · " + t("Coming soon")}
-                  </option>
-                );
-              })}
+              {standards.map((id) => (
+                <option key={id} value={id}>
+                  {id.toUpperCase()}
+                  {standardYears[id] && ` · ${standardYears[id]}`}
+                </option>
+              ))}
             </select>
           </Row>
-          {!c23Preview && (
-            <p
-              id="standard-note"
-              className="standard-note"
-              title={t(comingSoon)}
+          <Row name={t("C++ standard")} detail={"Clang 22.1.8 · libc++ 23.1.2"}>
+            <select
+              value={s.cppStandard}
+              onChange={(e) =>
+                change({
+                  cppStandard: restoreCppStandard(e.currentTarget.value),
+                })
+              }
             >
-              {t(
-                "C23 and GNU23 are coming soon. Library support is still in development.",
-              )}
-            </p>
-          )}
+              {cppStandards.map((id) => (
+                <option key={id} value={id}>
+                  {id.toUpperCase()}
+                  {cppStandardYears[id] && ` · ${cppStandardYears[id]}`}
+                </option>
+              ))}
+            </select>
+          </Row>
           <Row
             name={t("Optimization")}
             detail={t(optimizationDetails[s.optimization])}
@@ -236,13 +276,45 @@ export function Preferences({ s, change, close, start }: Props) {
               (n) => "-O" + n,
             )}
           </Row>
-          <Row name={t("Extra warnings")} detail={"-Wall, -Wextra"}>
-            {check("warnings")}
+          <Row
+            name={t("Strictness")}
+            detail={[
+              t(strictnessDetails[s.strictness]),
+              strictnessOptions(s.strictness),
+            ].join(" ")}
+          >
+            {options("strictness", strictnessLevels, (level) =>
+              t(strictnessNames[level]),
+            )}
           </Row>
           <Row
-            name={t("Link all C files")}
+            name={t("Run with checks")}
             detail={t(
-              "Build every .c file, not only the ones a program needs. Use a single main.",
+              "Stop at the first memory or arithmetic error and show the affected line. These checks slow down execution.",
+            )}
+          >
+            {check("runChecks")}
+          </Row>
+          <Row
+            name={t("Guided setup")}
+            detail={t("Choose the standards and the strictness with examples.")}
+          >
+            <button type="button" className="pref-button" onClick={openSetup}>
+              {t("Open")}
+            </button>
+          </Row>
+          <Row
+            name={t("Project settings")}
+            detail={t("Header folders and defines of this workspace.")}
+          >
+            <button type="button" className="pref-button" onClick={openProject}>
+              {t("Open")}
+            </button>
+          </Row>
+          <Row
+            name={t("Link all source files")}
+            detail={t(
+              "Build every C and C++ file, not only the ones a program needs. Use a single main.",
             )}
           >
             {check("project")}

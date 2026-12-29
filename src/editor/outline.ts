@@ -1,6 +1,9 @@
 import { cppLanguage } from "@codemirror/lang-cpp";
 import { markdownLanguage } from "@codemirror/lang-markdown";
 import { TreeFragment, type Parser, type SyntaxNode } from "@lezer/common";
+import { functionsIn } from "./functions.ts";
+import { readableCpp } from "./cppSyntax.ts";
+import { readableC } from "./cSyntax.ts";
 import { declaredName } from "./signatures.ts";
 
 export type OutlineFunction = { name: string; line: number };
@@ -46,11 +49,15 @@ function parse(source: string, parser: Parser) {
 // Lists the functions a file defines. It reads the syntax, because a function
 // can fit on one line or spread its parameters over several, and because
 // "else if (x) {" looks like a definition to a simple search.
-export function outlineFunctions(source: string): OutlineFunction[] {
+export function outlineFunctions(
+  source: string,
+  cpp = false,
+): OutlineFunction[] {
+  if (cpp) return cppOutline(source);
   const functions: OutlineFunction[] = [];
   let line = 1,
     counted = 0;
-  parse(source, cppLanguage.parser).iterate({
+  parse(readableC(source), cppLanguage.parser).iterate({
     enter(cursor) {
       if (cursor.name === "CompoundStatement") return false;
       if (cursor.name !== "FunctionDefinition") return;
@@ -64,6 +71,18 @@ export function outlineFunctions(source: string): OutlineFunction[] {
     },
   });
   return functions;
+}
+
+// In C++ also the functions of classes, with the class: "Circle::area".
+function cppOutline(source: string): OutlineFunction[] {
+  const tree = parse(readableCpp(source), cppLanguage.parser);
+  let line = 1,
+    counted = 0;
+  return functionsIn(tree, source).map(({ name, id }) => {
+    for (; counted < id.from; counted++)
+      if (source.charCodeAt(counted) === 10) line++;
+    return { name, line };
+  });
 }
 
 // Punctuation and addresses that a reader of the page doesn't see.

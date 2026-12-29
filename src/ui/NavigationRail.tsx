@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import {
-  Blocks,
+  Bug,
   Boxes,
   Eye,
   Files,
@@ -30,9 +30,9 @@ const panels: [Side, LucideIcon][] = [
   [msg("Commit"), GitCommitVertical],
   [msg("Libraries"), Boxes],
   [msg("History"), History],
-  [msg("Extensions"), Blocks],
   [msg("TODO Explorer"), ListTodo],
   [msg("Variables"), Eye],
+  [msg("Debugger"), Bug],
 ];
 
 const captions: Record<Side, string> = {
@@ -42,9 +42,9 @@ const captions: Record<Side, string> = {
   Commit: msg("Commit"),
   Libraries: msg("Libs"),
   History: msg("History"),
-  Extensions: msg("Add-ons"),
   "TODO Explorer": msg("TODO"),
   Variables: msg("Vars"),
+  Debugger: msg("Debug"),
 };
 
 // Widths here are design sizes. The interface scale is applied on display.
@@ -158,6 +158,8 @@ export function NavigationRail(p: Props) {
     action: (e: React.MouseEvent) => void,
     active?: boolean,
     title = label,
+    // Where the guided tour finds it, in every language.
+    place?: string,
   ) {
     return (
       <IconButton
@@ -167,6 +169,7 @@ export function NavigationRail(p: Props) {
         className={active ? "on" : ""}
         aria-pressed={active}
         title={title}
+        data-place={place}
         onClick={(e) => {
           if (overlay) resizeTo(0);
           action(e);
@@ -200,6 +203,8 @@ export function NavigationRail(p: Props) {
               t(captions[name]),
               () => p.select(name),
               p.side === name,
+              t(name),
+              name,
             ),
           )}
           <span className="fill" />
@@ -219,7 +224,15 @@ export function NavigationRail(p: Props) {
               undefined,
               p.account.login,
             )}
-          {item(t("Settings"), <Settings />, t("Settings"), p.settings)}
+          {item(
+            t("Settings"),
+            <Settings />,
+            t("Settings"),
+            p.settings,
+            undefined,
+            t("Settings"),
+            "Settings",
+          )}
         </div>
         <div
           className="rail-size"

@@ -96,7 +96,7 @@ export function UserLibrarySection({
         {!list.length && (
           <div className="catalog-empty">
             {t(
-              "Add a C library from your computer or GitHub. Every workspace in this browser can include it.",
+              "Add a C or C++ library from your computer or GitHub. Every workspace in this browser can include it.",
             )}
             <button className="link" onClick={commands.add}>
               {t("Add a library")}
@@ -170,6 +170,7 @@ function Details({
   const facts = [
     library.version && t("Version {version}", { version: library.version }),
     library.license,
+    library.language && t("For C++ only"),
     plural(library.headers.length, "{count} header", "{count} headers"),
   ].filter(Boolean);
   return (
@@ -212,7 +213,9 @@ function Details({
         <button
           className="border"
           disabled={added || !canInsert}
-          title={canInsert ? undefined : t("Open a C file, header or notebook")}
+          title={
+            canInsert ? undefined : t("Open a code file, header or notebook")
+          }
           onClick={() => insert(header)}
         >
           {added ? <Check /> : <Plus />}

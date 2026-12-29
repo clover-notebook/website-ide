@@ -4,6 +4,8 @@ type HostMemory = {
   u8: Uint8Array;
   check: () => void;
   readStr: (at: number, length: number) => string;
+  // As UTF-8
+  readStrR: (at: number, length: number) => string;
 };
 type PathCall = (
   dir: number,
@@ -18,13 +20,14 @@ type CompilerFiles = {
 };
 
 const resolved = (path: string) =>
-  path.split("/").includes("..")
+  /(^|\/)\.\.(\/|$)|\/\.(\/|$)/.test(path)
     ? (path.startsWith("/") ? "/" : "") + (resolvePath(path) || ".")
     : path;
 
 // Clang asks for `#include "../include/list.h"` in src/main.c as
 // "src/../include/list.h". The compiler's in-memory file system compares paths
-// literally and has no such file, so resolve ".." before it looks.
+// literally and has no such file, so resolve ".." before it looks, and the "." of
+// `#include "./list.h"` too.
 export function supportParentPaths(files: CompilerFiles) {
   // Each tool run installs its own memory, which reads the requested paths.
   let memory: HostMemory;
@@ -33,7 +36,7 @@ export function supportParentPaths(files: CompilerFiles) {
     get: () => memory,
     set(next: HostMemory) {
       memory = next;
-      const read = next.readStr.bind(next);
+      const read = next.readStrR.bind(next);
       next.readStr = (at, length) => resolved(read(at, length));
     },
   });

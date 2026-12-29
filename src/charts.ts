@@ -1,5 +1,5 @@
-// The charts a program can draw, how they are measured, and how saved ones are
-// read back. Drawing them is up to src/ui/Plot.tsx.
+// The charts a program can draw, and how saved ones are read back.
+// src/ui/Plot.tsx shows them, and paintChart.ts draws them.
 import type { Series } from "./model.ts";
 import { t } from "./i18n/translate.ts";
 
@@ -30,65 +30,7 @@ export const chartLimits = {
 };
 
 export type Range = [from: number, to: number];
-export function rangeOf(values: Iterable<number>): Range {
-  let from = Infinity,
-    to = -Infinity;
-  for (const value of values) {
-    if (value < from) from = value;
-    if (value > to) to = value;
-  }
-  if (from > to) return [0, 1];
-  return from === to ? [from - 1, to + 1] : [from, to];
-}
-
-export function ticks([from, to]: Range, count: number) {
-  const raw = (to - from) / count,
-    unit = 10 ** Math.floor(Math.log10(raw));
-  const step = ([1, 2, 2.5, 5, 10].find((n) => n * unit >= raw) ?? 10) * unit;
-  const values = [];
-  for (let i = 0; i < 60; i++) {
-    const n = (Math.ceil(from / step - 0.002) + i) * step;
-    if (n > to + step * 0.002) break;
-    values.push(n);
-  }
-  return values;
-}
-
-export const pretty = (n: number) => String(Number(n.toPrecision(4)));
-
 export type Bin = { from: number; to: number; counts: number[] };
-// Shared bins for every series, so their counts can be compared. Without a
-// chosen count, round limits near the square root of the sample size are used.
-export function histogram(series: Values[], count?: number): Bin[] {
-  const values = series.flatMap((s) => s.values);
-  if (!values.length) return [];
-  const range = rangeOf(values);
-  let edges: number[];
-  if (count) {
-    const width = (range[1] - range[0]) / count;
-    edges = Array.from({ length: count + 1 }, (_, i) => range[0] + i * width);
-  } else {
-    const longest = Math.max(...series.map((s) => s.values.length));
-    const inner = ticks(range, Math.min(40, Math.max(5, Math.sqrt(longest))));
-    const step = inner[1] - inner[0];
-    edges = [...inner];
-    if (edges[0] > range[0]) edges.unshift(edges[0] - step);
-    if (edges.at(-1)! < range[1]) edges.push(edges.at(-1)! + step);
-  }
-  const bins = edges.slice(0, -1).map((from, i) => ({
-    from,
-    to: edges[i + 1],
-    counts: series.map(() => 0),
-  }));
-  const width = (edges.at(-1)! - edges[0]) / bins.length;
-  series.forEach((s, index) => {
-    for (const value of s.values) {
-      const bin = Math.floor((value - edges[0]) / width);
-      bins[Math.max(0, Math.min(bin, bins.length - 1))].counts[index]++;
-    }
-  });
-  return bins;
-}
 
 export function describe(chart: Chart) {
   const names =

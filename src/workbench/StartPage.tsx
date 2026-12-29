@@ -3,8 +3,10 @@ import {
   Bug,
   Clover,
   CodeXml,
+  Compass,
   FilePlus2,
   FolderGit2,
+  FileInput,
   FolderOpen,
   GraduationCap,
   Info,
@@ -22,6 +24,7 @@ import { formatNewsDate } from "./news/files";
 import { updates } from "./news/updates";
 import type { Commands } from "./types";
 import "./start.css";
+import "./tutorial.css";
 import { rich } from "../i18n/rich";
 import { t } from "../i18n/translate";
 import type { LanguageSetting } from "../i18n/languages";
@@ -51,7 +54,7 @@ export function StartPage({
             <BrandTitle />
           </h2>
           <p className="start-tagline">
-            {t("Write and run C, right in your browser.")}
+            {t("Write and run C and C++ code right in your browser.")}
           </p>
           <div className="start-actions">
             <button className="primary" onClick={() => c.create()}>
@@ -60,14 +63,26 @@ export function StartPage({
             </button>
             <button
               className="primary"
+              onClick={() => c.create("New C++ file")}
+            >
+              <FilePlus2 />
+              {t("New C++ file")}
+            </button>
+            <button
+              className="primary"
               onClick={() => c.create("New notebook")}
             >
               <BookOpen />
               {t("New notebook")}
             </button>
+            <span className="line-break" />
             <button onClick={c.pickFiles}>
-              <FolderOpen />
+              <FileInput />
               {t("Open files")}
+            </button>
+            <button onClick={c.pickFolder}>
+              <FolderOpen />
+              {t("Open folder")}
             </button>
             <button onClick={c.showRepositories}>
               <FolderGit2 />
@@ -97,11 +112,25 @@ export function StartPage({
             <section aria-labelledby="start-guides">
               <h3 id="start-guides">{t("Get started")}</h3>
               <ul>
-                <li>
-                  <button onClick={c.openTutorial}>
+                <li className="tutorial">
+                  <button onClick={() => c.openTutorial("program")}>
+                    <GraduationCap />
+                    <span>{t("Source file tutorial")}</span>
+                    <small>{t("A small program to run and change")}</small>
+                  </button>
+                </li>
+                <li className="tutorial">
+                  <button onClick={() => c.openTutorial("notebook")}>
                     <GraduationCap />
                     <span>{t("Notebook tutorial")}</span>
                     <small>{t("Small examples to run and change")}</small>
+                  </button>
+                </li>
+                <li>
+                  <button onClick={c.startTour}>
+                    <Compass />
+                    <span>{t("Guided tour")}</span>
+                    <small>{t("Explore the interface")}</small>
                   </button>
                 </li>
                 {guides.map((guide) => (

@@ -590,6 +590,17 @@ export const changeColors = {
   },
 } satisfies Record<Scheme, Record<string, string>>;
 
+// The tutorials that open as a file are blue in every theme, apart from the
+// accent of everything else. The class .tutorial in tutorial.css applies these.
+export const tutorialColors = {
+  dark: {
+    tutorial: "#6cb8ff",
+  },
+  light: {
+    tutorial: "#0b62d6",
+  },
+} satisfies Record<Scheme, Record<string, string>>;
+
 // The names of schemes made by others stay as they are.
 export type Theme = { name: string; scheme: Scheme; colors: Palette };
 // Settings shows the light ones and the dark ones apart, each in this order. The

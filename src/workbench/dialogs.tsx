@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { version } from "../../package.json";
+import { supportsBlocks } from "../codeMap/model";
 import type { Target } from "../editor/symbols";
 import type { Doc, Workspace } from "../model";
+import { isNotebook, notebookName } from "../language";
 import { basename, dirname } from "../paths";
 import { historyLimit } from "../history";
 import type { Project } from "../storage";
 import { BrandTitle } from "../ui/Brand";
 import { keyHint, Modal } from "../ui/common";
 import { filesOf, SymbolSites } from "../ui/RenameSymbol";
+import type { PathUpdate } from "../references/update";
+import { PathUpdates } from "./PathUpdates";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
 import type { Location } from "../ui/Sidebar";
 import { repository, sponsoring, website } from "./links";
 import { shortcuts } from "./shortcuts";
@@ -46,6 +51,7 @@ export function NameDialog({
   initial,
   folder = "",
   folders,
+  updates,
   submit,
   close,
 }: Close & {
@@ -53,11 +59,28 @@ export function NameDialog({
   initial: string;
   folder?: string;
   folders: string[];
+  // For a rename: the places in other files that would follow this name.
+  updates?: (name: string) => PathUpdate[];
   // Returns the problem to show, or undefined once the name is accepted.
-  submit: (name: string, folder: string) => string | undefined;
+  submit: (
+    name: string,
+    folder: string,
+    skipped: ReadonlySet<string>,
+    visual: boolean,
+  ) => string | undefined;
 }) {
   const [name, setName] = useState(initial);
   const [location, setLocation] = useState(folder);
+  const [skipped, skip] = useState<ReadonlySet<string>>(new Set());
+  // Reads other files, so typing never waits for it.
+  const typed = useDeferredValue(name);
+  const found = useMemo(() => updates?.(typed) ?? [], [typed]);
+  const [visual, startVisual] = useState(false);
+  const offerVisual =
+    (purpose === "New file" ||
+      purpose === "New C++ file" ||
+      purpose === "New notebook") &&
+    (supportsBlocks(name.trim()) || isNotebook(name.trim()));
   const kind = purpose.endsWith("workspace")
     ? "Workspace"
     : purpose.endsWith("folder")
@@ -69,7 +92,7 @@ export function NameDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          setError(submit(name, location));
+          setError(submit(name, location, skipped, offerVisual && visual));
         }}
       >
         <label>
@@ -111,13 +134,36 @@ export function NameDialog({
               }}
             />
           )}
+        {kind === "File" && isNotebook(name.trim()) && (
+          <div className="language-field">
+            {t("Language||programming")}
+            <LanguageSwitch
+              value={name.trim().endsWith(".cppcnb") ? "c++" : "c"}
+              change={(language) => {
+                setName(notebookName(name.trim(), language));
+                setError(undefined);
+              }}
+            />
+          </div>
+        )}
         {kind === "File" && (
           <p className="muted">
             {t(
-              "Any file type works, such as main.c, list.h, lab.ccnb or Makefile.",
+              "Any file type works, such as main.c, app.cpp, list.h, lab.ccnb, lab.cppcnb or Makefile.",
             )}
           </p>
         )}
+        {offerVisual && (
+          <label className="visual-new">
+            <input
+              type="checkbox"
+              checked={visual}
+              onChange={(event) => startVisual(event.target.checked)}
+            />
+            {t("Start with blocks in an empty file")}
+          </label>
+        )}
+        <PathUpdates updates={found} skipped={skipped} skip={skip} />
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="button" onClick={close}>
@@ -134,6 +180,7 @@ export function NameDialog({
 
 const purposes: Record<NamePurpose, string> = {
   "New file": msg("New file"),
+  "New C++ file": msg("New C++ file"),
   "New notebook": msg("New notebook"),
   "New folder": msg("New folder"),
   "New workspace": msg("New workspace"),
@@ -149,13 +196,18 @@ const nameLabels = {
 
 export function MoveDialog({
   entry,
+  to,
   folders,
+  updates,
   submit,
   close,
 }: Close & {
   entry: Entry;
+  to?: string;
   folders: string[];
-  submit: (folder: string) => string | undefined;
+  // The places in all files that would follow the move.
+  updates: (folder: string) => PathUpdate[];
+  submit: (folder: string, skipped: ReadonlySet<string>) => string | undefined;
 }) {
   const [current, name] =
     "folder" in entry
@@ -166,14 +218,16 @@ export function MoveDialog({
             ? basename(entry.files[0].name)
             : plural(entry.files.length, "{count} file", "{count} files"),
         ];
-  const [location, setLocation] = useState(current);
+  const [location, setLocation] = useState(to ?? current);
+  const [skipped, skip] = useState<ReadonlySet<string>>(new Set());
+  const found = useMemo(() => updates(location), [location]);
   const [error, setError] = useState<string>();
   return (
     <Modal title={t("Move {name}", { name })} close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          setError(submit(location));
+          setError(submit(location, skipped));
         }}
       >
         <LocationSelect
@@ -185,11 +239,7 @@ export function MoveDialog({
             setError(undefined);
           }}
         />
-        <p className="muted">
-          {t(
-            "Moving does not edit your code. Check the #include lines that use the old location.",
-          )}
-        </p>
+        <PathUpdates updates={found} skipped={skipped} skip={skip} />
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="button" onClick={close}>

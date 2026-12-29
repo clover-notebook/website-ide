@@ -12,12 +12,14 @@ import {
   X,
 } from "lucide-react";
 import type { OutlineHeading } from "../editor/outline";
+import type { Language } from "../language";
 import type { Doc, Workspace } from "../model";
 import { forward } from "./direction";
 import { Libraries } from "./Libraries";
 import type { UserLibraryCommands } from "./UserLibraries";
 import { IconButton } from "./common";
 import { FileTree, type ExplorerCommands } from "./FileTree";
+import { Search, type Replaced, type ReplaceText } from "./Search";
 import { HistoryPanel, type HistoryCommands } from "./History";
 import { Outline } from "./Outline";
 import { easeWidth, sidebarMotion } from "./motion";
@@ -32,9 +34,9 @@ export type Side =
   | "Commit"
   | "Libraries"
   | "History"
-  | "Extensions"
   | "TODO Explorer"
-  | "Variables";
+  | "Variables"
+  | "Debugger";
 export type Location = {
   doc: Doc;
   cell?: string;
@@ -50,6 +52,9 @@ type Props = {
   workspace: Workspace;
   file?: Doc;
   history: HistoryCommands;
+  replaceText: ReplaceText;
+  // The last replacement, which can be taken back.
+  replaced?: Replaced;
   narrow: boolean;
   close: () => void;
   open: (l: Location) => void;
@@ -70,65 +75,9 @@ type Props = {
   userLibraries: UserLibraryCommands;
   insert: (name: string) => void;
   example: (name: string, text: string) => void;
-  checkLibraries: (header?: string) => void;
+  c23: boolean;
+  checkLibraries: (language: Language, header?: string) => void;
 };
-function Search({ w, open }: { w: Workspace; open: Props["open"] }) {
-  const [q, set] = useState("");
-  const found: { key: string; line: string; where: Location }[] = [];
-  if (q.trim())
-    for (const doc of w.files) {
-      for (const c of doc.cells ?? [{ source: doc.source, id: undefined }]) {
-        if (found.length >= 150) break;
-        const lines = c.source.split("\n");
-        for (let i = 0; i < lines.length && found.length < 150; i++) {
-          const col = lines[i].toLowerCase().indexOf(q.toLowerCase());
-          if (col !== -1)
-            found.push({
-              key: doc.id + c.id + i,
-              line: lines[i].trim(),
-              where: {
-                doc,
-                cell: c.id,
-                line: i + 1,
-                col: col + 1,
-                len: q.length,
-              },
-            });
-        }
-      }
-    }
-  return (
-    <div className="side-body">
-      <input
-        autoFocus
-        id="workspace-search"
-        aria-label={t("Search all files")}
-        placeholder={t("Search all files")}
-        value={q}
-        onChange={(e) => set(e.target.value)}
-      />
-      {q && (
-        <p>
-          {found.length === 150
-            ? t("More than {count} matching lines", { count: 149 })
-            : plural(
-                found.length,
-                "{count} matching line",
-                "{count} matching lines",
-              )}
-        </p>
-      )}
-      {found.map(({ where, line, key }) => (
-        <button className="match" key={key} onClick={() => open(where)}>
-          <b>
-            {where.doc.name} · {where.line}
-          </b>
-          <code>{line}</code>
-        </button>
-      ))}
-    </div>
-  );
-}
 export function Sidebar(p: Props) {
   // Here, so that a folded outline stays folded when the panel changes.
   const [outline, setOutline] = useState(true);
@@ -295,10 +244,19 @@ export function Sidebar(p: Props) {
       {side === "TODO Explorer" && (
         <TodoExplorer files={w.files} open={p.open} />
       )}
-      {side === "Search" && <Search w={w} open={p.open} />}
+      {side === "Search" && (
+        <Search
+          files={w.files}
+          open={p.open}
+          replace={p.replaceText}
+          replaced={p.replaced}
+        />
+      )}
       {side === "Libraries" && (
         <Libraries
           file={file}
+          files={w.files}
+          c23={p.c23}
           own={p.userLibraries}
           insert={p.insert}
           example={p.example}

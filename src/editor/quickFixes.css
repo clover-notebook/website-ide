@@ -1,0 +1,15 @@
+.cm-editor .cm-diagnosticAction {
+  display: block;
+  margin: 6px 0 2px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cm-editor .cm-diagnosticAction:hover {
+  background: var(--soft);
+}

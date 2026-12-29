@@ -254,11 +254,21 @@ footer {
   width: 18px;
   height: 18px;
 }
+.top > .checks svg,
+.top > .debug svg {
+  width: 18px;
+  height: 18px;
+}
 .std {
   font-weight: 520;
   color: var(--soft);
   gap: 5px;
   font-size: 13px;
+}
+.std.program span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .std svg,
 .run button + button svg {
@@ -589,6 +599,22 @@ footer {
   color: var(--keyword);
   font-size: 14px;
 }
+/* The plus signs of C++ share the space of one letter. */
+:is(.c-logo, .h-logo, .file-mark):has(small) {
+  letter-spacing: -1px;
+  & svg {
+    height: 11px;
+  }
+  & small {
+    align-self: flex-start;
+    font:
+      bold 8px Inter,
+      sans-serif;
+  }
+}
+.h-logo:has(small) {
+  font-size: 12px;
+}
 .outline-title {
   justify-content: flex-start;
   height: 37px;
@@ -628,28 +654,6 @@ footer {
   line-height: 1.6;
   color: var(--muted);
   font-size: 12px;
-}
-.match {
-  font-size: 12px;
-  margin: 4px 0;
-  align-items: stretch;
-  width: 100%;
-  text-align: left;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-.match b {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.match code {
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--muted);
 }
 .border {
   border: 1px solid var(--line);
@@ -728,7 +732,7 @@ main {
   font-size: 11.5px;
   color: var(--muted);
   white-space: nowrap;
-  margin-right: 12px;
+  margin-right: 3px;
 }
 .saved svg {
   width: 15px;
@@ -865,6 +869,13 @@ main {
     gap: 2px;
     padding: 5px;
     font-size: 11px;
+  }
+  .nb-bar .separator {
+    margin: 0 2px;
+  }
+  /* The bar scrolls, and the mode is needed more often. */
+  .nb-bar .language-switch {
+    order: 1;
   }
 }
 .notebook-scroll {
@@ -1335,54 +1346,10 @@ main {
   background: var(--shade);
 }
 
-.extensions {
-  overflow-wrap: anywhere;
-  font-size: 12px;
-}
-.extensions > button {
-  width: 100%;
-  padding: 8px;
-}
-.extension-target {
-  margin: 18px 0 8px;
-  color: var(--muted);
-}
-.extension-item {
-  border-top: 1px solid var(--edge);
-  padding: 10px 0 14px;
-}
-.extension-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 6px;
-}
-.extension-row strong {
-  flex: 1;
-  font-weight: 550;
-  color: var(--fg);
-}
-.extension-result,
-.extensions .error {
-  margin: 10px 0;
-  white-space: pre-wrap;
-  user-select: text;
-  line-height: 1.55;
-}
-.extension-result pre {
-  font: 12px/1.5 var(--mono);
-  background: var(--field);
-  color: var(--code);
-  border: 1px solid var(--edge);
-  border-radius: 5px;
-  padding: 8px;
-  max-height: 200px;
-  overflow: auto;
-  white-space: pre-wrap;
-}
-
 .cm-inline-message {
   display: inline-block;
+  /* A translated message keeps its own direction beside the code. */
+  unicode-bidi: plaintext;
   max-width: min(45vw, 64ch);
   overflow: hidden;
   white-space: nowrap;

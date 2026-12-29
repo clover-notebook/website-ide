@@ -23,14 +23,13 @@ test("the View menu holds only display options and the palette keeps the rest", 
     "TODO Explorer",
     "Libraries",
     "History",
-    "Extensions",
     "Toggle theme",
     "Toggle word wrap",
   ])
     await expect(menu.getByText(name, { exact: true })).toHaveCount(0);
   await page.locator(".curtain").click();
 
-  const search = page.getByPlaceholder("Type a filename or command…");
+  const search = page.getByPlaceholder("Type a filename, function or command…");
   const rail = page.getByRole("navigation", { name: "Workspace navigation" });
   for (const name of [
     "GitHub",
@@ -38,7 +37,6 @@ test("the View menu holds only display options and the palette keeps the rest", 
     "TODO Explorer",
     "Libraries",
     "History",
-    "Extensions",
   ]) {
     await page.keyboard.press("Control+k");
     await search.fill(name);

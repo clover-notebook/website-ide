@@ -1,3 +1,4 @@
+import { isNotebook } from "../language.ts";
 import { docFromBytes } from "../contents.ts";
 import {
   allFolders,
@@ -9,7 +10,7 @@ import {
   type Workspace,
 } from "../model.ts";
 import { basename, dirname, join, parents, splitExtension } from "../paths.ts";
-import { deleteFiles, startFile, withCells } from "../workspace.ts";
+import { deleteFiles, startFile, withCells, renameDoc } from "../workspace.ts";
 import { sameBytes, syncedBytes, type Content } from "./content.ts";
 import type { RemoteWorkspace } from "./remote.ts";
 
@@ -72,19 +73,19 @@ function receiveCells(old: Cell[], next: Cell[]) {
   });
 }
 
-function receiveDoc(doc: Doc, bytes: Uint8Array): Doc {
+export function receiveDoc(doc: Doc, bytes: Uint8Array): Doc {
   const next = docFromBytes(doc.name, bytes);
   if (!doc.cells || !next.cells) return { ...next, id: doc.id };
   return {
     ...withCells(doc, receiveCells(doc.cells, next.cells)),
     executionMode: next.executionMode,
+    language: next.language,
   };
 }
 
 // "src/list.c" becomes "src/list-github.c", within the length limit for names.
-export function githubCopyName(path: string, files: Doc[]) {
+export function githubCopyName(path: string, files: Doc[], mark = "-github") {
   const [stem, extension] = splitExtension(basename(path));
-  const mark = "-github";
   const copy =
     stem.slice(0, maxName - mark.length - extension.length) + mark + extension;
   return unique(join(dirname(path), copy), files);
@@ -110,6 +111,7 @@ export function applyMerge(
     base,
     repository,
     combine,
+    copyMark,
   }: {
     steps: Step[];
     remote: RemoteWorkspace;
@@ -118,6 +120,8 @@ export function applyMerge(
     repository: number;
     // Puts both versions in one file, if it can.
     combine?: (doc: Doc, theirs: Uint8Array) => Doc | undefined;
+    // What the name of the other version ends in, instead of "-github".
+    copyMark?: string;
   },
 ): Merged {
   let w = old;
@@ -149,14 +153,14 @@ export function applyMerge(
         step.action === "receive" &&
         step.expected === undefined &&
         step.sha === base?.files[gone.path] &&
-        // Only a notebook can use the .ccnb extension, so this one is reopened.
-        step.path.endsWith(".ccnb") === gone.path.endsWith(".ccnb") &&
+        // Only a notebook can use its extensions, so this one is reopened.
+        isNotebook(step.path) === isNotebook(gone.path) &&
         !moved.has(step) &&
         !w.files.some((f) => f.name.toLowerCase() === step.path.toLowerCase()),
     );
     if (!doc || !target || !sameBytes(syncedBytes(doc), gone.expected))
       continue;
-    replace(doc, { ...doc, name: target.path });
+    replace(doc, renameDoc(doc, target.path));
     settle(gone.path);
     settle(target.path, target.sha);
     received.push(target.path);
@@ -178,7 +182,7 @@ export function applyMerge(
         replace(doc, combined);
         received.push(path);
       } else {
-        const copy = add(githubCopyName(path, w.files), next!);
+        const copy = add(githubCopyName(path, w.files, copyMark), next!);
         conflicts.push({ path, copy });
       }
     } else {

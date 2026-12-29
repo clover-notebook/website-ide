@@ -1,6 +1,6 @@
 # Getting started with notebooks
 
-A Clover notebook is a C program cut into small pieces, called **cells**. You run them one at a time and see each result right below its code. Notes like this one can go in between.
+This notebook contains a C program divided into **cells**. Run the cells one at a time to see the results below each one. You can add notes like this one between cells. You can also create notebooks in C++.
 
 Click the cell below and press **Ctrl+Enter**, or its ▶ button. The first run downloads the compiler, so it takes a little longer.
 

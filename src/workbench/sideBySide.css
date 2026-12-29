@@ -1,0 +1,95 @@
+/* One file is laid out as if this were not here. */
+.sides,
+.side-file {
+  display: contents;
+}
+.sides.two {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  & > .side-file {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  & > .side-file:first-child {
+    flex: 0 0 var(--first-side, 50%);
+  }
+  & > .side-file + .side-file {
+    border-left: 1px solid var(--edge);
+  }
+  & > .side-file > header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 5px 0 14px;
+    border-bottom: 1px solid var(--edge);
+    background: var(--side);
+    color: var(--muted);
+    font-size: 12px;
+
+    & > span[title] {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  & > .side-file.active > header {
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: inset 0 -1px var(--accent);
+  }
+}
+.side-divider {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &:is(:hover, :active, :focus-visible) {
+    background: var(--focus);
+  }
+}
+/* The file on the other side. */
+.tab.beside:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line);
+}
+.tab.beside {
+  color: var(--fg);
+}
+/* Where a dragged tab will open. */
+[data-drop]:is(.content, .side-file):after {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 50%;
+  border: 2px solid var(--focus);
+  background: var(--pick);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.side-file[data-drop]:after {
+  width: 100%;
+}

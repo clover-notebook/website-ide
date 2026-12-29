@@ -1,4 +1,5 @@
 import type { LanguageSetting } from "./i18n/languages.ts";
+import { isCppSource, type Language, isNotebook } from "./language.ts";
 import { basename, dirname, join, parents, splitExtension } from "./paths.ts";
 import { readCharts, readSeries, type Chart } from "./charts.ts";
 import { mediaLimits, readPictures, type Picture } from "./media.ts";
@@ -9,8 +10,9 @@ import { defaultMinimapLook, type MinimapLook } from "./minimap.ts";
 import { defaultMotionSpeed, type MotionSpeed } from "./motionSpeed.ts";
 import { defaultPrintOptions, type PrintOptions } from "./print/options.ts";
 import { defaultTheme, type ThemeSettings } from "./theme.ts";
+import { defaultStrictness, type Strictness } from "./strictness.ts";
 import { defaultZoom } from "./zoom.ts";
-import { msg, t } from "./i18n/translate.ts";
+import { t } from "./i18n/translate.ts";
 
 export type Kind = "code" | "markdown" | "declarations";
 export type Series = { name: string; points: [number, number][] };
@@ -36,22 +38,36 @@ export type Doc = {
   bytes?: Uint8Array;
   cells?: Cell[];
   executionMode?: ExecutionMode;
+  // Only for a notebook in C++. Use languageOf for any file.
+  language?: Language;
 };
 export type Workspace = {
   files: Doc[];
   tabs: string[];
   active: string;
+  // The file next to the active one, for two files side by side, and whether it
+  // is the first of the two. Use fileBeside to read it.
+  beside?: { file: string; first?: boolean };
   name: string;
   // Folders to keep even when empty. Those that hold files may be missing here:
   // use allFolders to list every folder.
   folders?: string[];
   // Ids of the files opened last, newest first. Use recentFiles to read them.
   recent?: string[];
+  // The name of the program of the project that Run starts. Missing when it is
+  // the file on show.
+  program?: string;
   // Present once the workspace has been synced with GitHub.
   sync?: SyncState;
   // Present if the workspace is one branch of a repository on GitHub. Such a
   // workspace is saved with commits and is left out of sync.
   repository?: OpenedRepository;
+  // Changes that the user took out of the files to bring them back later.
+  setAside?: SetAside[];
+  // Present while it holds code from a link that the user has not trusted yet.
+  // Nothing in it runs until then, and it is not synced. The value says which
+  // repository the code is from, if any: "owner/name".
+  untrusted?: { repository?: string };
 };
 // The branch as it was when it was opened or last committed to. The workspace's
 // changes are its differences from this.
@@ -61,6 +77,8 @@ export type OpenedRepository = {
   // "owner/name"
   path: string;
   branch: string;
+  // Missing in workspaces from before Clover needed it.
+  defaultBranch?: string;
   isPrivate: boolean;
   commit: string;
   // Git blob hash of each file, by path.
@@ -71,6 +89,15 @@ export type OpenedRepository = {
   rewritten: Record<string, string>;
   // Files that Clover can't open. They stay as they are on GitHub.
   skipped: string[];
+};
+export type SetAside = {
+  id: string;
+  when: number;
+  // Where the changes were made.
+  branch: string;
+  // Each file as it was in the commit and with the changes. One of the two is
+  // missing for a new or a deleted file.
+  files: { path: string; before?: Uint8Array; after?: Uint8Array }[];
 };
 // What this device and GitHub had in common after the last sync. It is saved with
 // the workspace it describes: a newer or older copy would make a sync mistake old
@@ -106,21 +133,42 @@ export const standardYears: Partial<Record<Standard, number>> = {
   c99: 1999,
   c90: 1990,
 } satisfies Record<Extract<Standard, `c${string}`>, number>;
-// Only the separate developer build enables unfinished standards.
-export const c23Preview = import.meta.env?.MODE === "c23-preview";
-export const comingSoon = msg(
-  "Coming soon. We’re finishing C23 support in the standard library.",
-);
 export function isC23(standard: Standard) {
   return standard === "c23" || standard === "gnu23";
 }
-export function availableStandard(value: unknown): value is Standard {
-  return standards.some((id) => id === value && (c23Preview || !isC23(id)));
-}
-export function restoreStandard(value: unknown): Standard {
-  if (availableStandard(value)) return value;
-  return value === "gnu23" ? "gnu17" : "c17";
-}
+export const restoreStandard = (value: unknown): Standard =>
+  standards.find((id) => id === value) ?? "c17";
+export const cppStandards = [
+  "c++26",
+  "c++23",
+  "c++20",
+  "c++17",
+  "c++14",
+  "c++11",
+  "c++03",
+  "c++98",
+  "gnu++26",
+  "gnu++23",
+  "gnu++20",
+  "gnu++17",
+  "gnu++14",
+  "gnu++11",
+  "gnu++03",
+  "gnu++98",
+] as const;
+export type CppStandard = (typeof cppStandards)[number];
+// ISO/IEC 14882 publication years. C++26 is not published yet.
+export const cppStandardYears: Partial<Record<CppStandard, number>> = {
+  "c++23": 2024,
+  "c++20": 2020,
+  "c++17": 2017,
+  "c++14": 2014,
+  "c++11": 2011,
+  "c++03": 2003,
+  "c++98": 1998,
+};
+export const restoreCppStandard = (value: unknown): CppStandard =>
+  cppStandards.find((id) => id === value) ?? "c++23";
 export type ParameterHelp = "Hold Ctrl" | "Automatic" | "Off";
 // It was Alt before, which also opens the menu bar in Firefox.
 export const restoreParameterHelp = (value: unknown): ParameterHelp =>
@@ -129,8 +177,13 @@ export type Dock = "Bottom" | "Right" | "Floating" | "Full screen";
 export type Settings = ThemeSettings & {
   language: LanguageSetting;
   standard: Standard;
+  cppStandard: CppStandard;
   optimization: "0" | "1" | "2" | "3" | "s";
-  warnings: boolean;
+  strictness: Strictness;
+  /** The setup window was shown, or closed, once. */
+  setUp: boolean;
+  /** The guided tour was offered on a first visit and answered, or taken. */
+  welcomed: boolean;
   project: boolean;
   args: string;
   limit: number;
@@ -147,6 +200,8 @@ export type Settings = ThemeSettings & {
   ligatures: boolean;
   indent: number;
   parameterHelp: ParameterHelp;
+  // What a name is, when the pointer rests on it.
+  hoverInfo: boolean;
   wrap: boolean;
   minimap: boolean;
   minimapLook: MinimapLook;
@@ -156,14 +211,23 @@ export type Settings = ThemeSettings & {
   reveal: "On run" | "On input or error" | "Manual";
   clear: boolean;
   inlineErrors: boolean;
+  // Whether Clang looks for mistakes while the user types.
+  liveCheck: boolean;
+  // Programs stop at the first mistake with memory or arithmetic.
+  runChecks: boolean;
   autoComplete: boolean;
+  // Edit with the keys and modes of Vim. See editor/vim.
+  vim: boolean;
   print: PrintOptions;
 };
 export const defaults: Settings = {
   language: "auto",
   standard: "c17",
+  cppStandard: "c++23",
   optimization: "0",
-  warnings: true,
+  strictness: defaultStrictness,
+  setUp: false,
+  welcomed: false,
   project: false,
   args: "",
   limit: 30,
@@ -178,6 +242,7 @@ export const defaults: Settings = {
   ligatures: false,
   indent: 4,
   parameterHelp: "Hold Ctrl",
+  hoverInfo: true,
   wrap: false,
   minimap: true,
   minimapLook: defaultMinimapLook,
@@ -186,7 +251,10 @@ export const defaults: Settings = {
   reveal: "On run",
   clear: true,
   inlineErrors: true,
+  liveCheck: true,
+  runChecks: false,
   autoComplete: true,
+  vim: false,
   print: defaultPrintOptions,
 };
 export const uid = () => crypto.randomUUID();
@@ -203,6 +271,14 @@ int main(void) {
     return 0;
 }
 `;
+export const helloCpp = `#include <iostream>
+
+int main() {
+    std::cout << "Hello, Clover!\\n";
+}
+`;
+export const startOf = (name: string) =>
+  name.endsWith(".c") ? hello : isCppSource(name) ? helloCpp : "";
 // Names that every system can store. A leading "-" would read as a compiler
 // option.
 const portable = (name: string) =>
@@ -230,7 +306,7 @@ export function validFolder(path: string) {
           part.length > 0 &&
           part.length <= 64 &&
           portable(part) &&
-          !/\.(c|h|ccnb|txt|md|csv|json|dat)$/i.test(part) &&
+          !/\.(c|h|ccnb|cppcnb|txt|md|csv|json|dat)$/i.test(part) &&
           !["__wasm_idle_build", ".git"].includes(part.toLowerCase()),
       )
   );
@@ -264,7 +340,7 @@ export function checkPath(path: string) {
 export function newDoc(name: string, source?: string): Doc {
   checkPath(name);
   const id = uid();
-  if (name.endsWith(".ccnb"))
+  if (isNotebook(name))
     return {
       id,
       name,
@@ -272,11 +348,13 @@ export function newDoc(name: string, source?: string): Doc {
       ...(source === undefined
         ? { cells: [cell()], executionMode: "free" }
         : decodeNotebook(source)),
+      // Its name says it.
+      ...(name.endsWith(".cppcnb") && { language: undefined }),
     };
   return {
     id,
     name,
-    ...splitFormat(source ?? (name.endsWith(".c") ? hello : "")),
+    ...splitFormat(source ?? startOf(name)),
   };
 }
 // A free path for a new file. A folder can hold the wanted name too.
@@ -314,6 +392,8 @@ export function serialize(file: Doc, includeOutput = true) {
           file.executionMode === "top-to-bottom"
             ? file.executionMode
             : undefined,
+        // Only for a C++ notebook that is still a .ccnb file.
+        language: file.language === "c++" ? file.language : undefined,
         cells: cells.map(({ kind, source }, i) => ({
           kind,
           source,
@@ -370,12 +450,13 @@ function readOutput(o: Output): Output {
 export function decodeNotebook(source: string): {
   cells: Cell[];
   executionMode: ExecutionMode;
+  language?: Language;
 } {
   let data;
   try {
     data = JSON.parse(source);
   } catch {
-    throw Error(t("This .ccnb file is not valid JSON."));
+    throw Error(t("This notebook file is not valid JSON."));
   }
   if (
     !data ||
@@ -388,6 +469,9 @@ export function decodeNotebook(source: string): {
   const { executionMode = "free" } = data;
   if (executionMode !== "free" && executionMode !== "top-to-bottom")
     throw Error(t("Unknown notebook execution mode."));
+  const { language = "c" } = data;
+  if (language !== "c" && language !== "c++")
+    throw Error(t("This notebook is in a language that Clover doesn’t know."));
   const cells = data.cells.map((c: Cell, i: number) => {
     if (
       !c ||
@@ -400,7 +484,11 @@ export function decodeNotebook(source: string): {
       output: c.output === undefined ? undefined : readOutput(c.output),
     };
   });
-  return { executionMode, cells: cells.length ? cells : [cell()] };
+  return {
+    executionMode,
+    ...(language === "c++" && { language }),
+    cells: cells.length ? cells : [cell()],
+  };
 }
 export function staleCell(c: Cell): Cell {
   return c.output && !c.output.stale
