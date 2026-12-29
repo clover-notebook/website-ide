@@ -5,8 +5,9 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { serialize, type Doc, type Workspace } from "../model";
+import { serialize, type Doc, type Settings, type Workspace } from "../model";
 import { starter, type Project } from "../storage";
+import { systemScheme } from "../systemScheme";
 import {
   connect,
   GitHubError,
@@ -47,8 +48,10 @@ export function useSync({
   fetcher,
   workspace,
   others,
+  settings,
   setWorkspace,
   setOthers,
+  setSettings,
   onReceive,
   notify,
 }: {
@@ -56,7 +59,9 @@ export function useSync({
   fetcher: Fetch;
   workspace: Workspace;
   others: Project[];
+  settings: Settings;
   setWorkspace: Dispatch<SetStateAction<Workspace>>;
+  setSettings: (change: (old: Settings) => Settings) => void;
   setOthers: (change: (old: Project[]) => Project[]) => void;
   // Files of the open workspace changed under the editor.
   onReceive: () => void;
@@ -64,13 +69,17 @@ export function useSync({
 }) {
   const [status, setStatus] = useState<SyncStatus>({ state: "off" });
   const [report, setReport] = useState<SyncReport>();
-  const live = useRef({ workspace, others, onReceive, notify });
-  live.current = { workspace, others, onReceive, notify };
+  const live = useRef({ workspace, others, settings, onReceive, notify });
+  live.current = { workspace, others, settings, onReceive, notify };
   const start = useRef<() => void>(() => {});
   const stop = useRef<() => void>(() => {});
   const [round, setRound] = useState(0);
   // What the last successful sync saw, to tell whether something is unsent.
-  const seen = useRef<{ workspace: Workspace; others: Project[] }>(undefined);
+  const seen = useRef<{
+    workspace: Workspace;
+    others: Project[];
+    settings: Settings;
+  }>(undefined);
 
   const active = !!connection && turn === "ours";
   useEffect(() => {
@@ -102,7 +111,7 @@ export function useSync({
       running = true;
       stopped = false;
       setStatus({ state: "syncing" });
-      const { workspace, others } = live.current;
+      const { workspace, others, settings } = live.current;
       const all = [workspace, ...others.map((project) => project.workspace)];
       // A repository the user opened is saved there, with commits.
       // A stranger's code only goes to the user's account once they trust it.
@@ -115,6 +124,19 @@ export function useSync({
           synced.map((i) => all[i]),
           {
             isUntouched,
+            settings: settings.syncSettings
+              ? {
+                  now: settings,
+                  system: systemScheme(),
+                  change(change) {
+                    if (abort.signal.aborted) return;
+                    // The user can leave the settings out at any time.
+                    setSettings((old) =>
+                      old.syncSettings ? change(old) : old,
+                    );
+                  },
+                }
+              : undefined,
             update(position, change) {
               if (abort.signal.aborted) return;
               // Workspaces that arrived during this sync come after all others.
@@ -147,7 +169,7 @@ export function useSync({
           },
         );
         if (abort.signal.aborted) return;
-        seen.current = { workspace, others };
+        seen.current = { workspace, others, settings };
         setStatus({ state: "synced", at: Date.now() });
         // Keep earlier conflicts listed until the user has dealt with them.
         setReport((old) => ({
@@ -189,9 +211,11 @@ export function useSync({
     }
     start.current = () => void run(true);
     const onVisibility = () => {
-      const { workspace, others } = live.current;
+      const { workspace, others, settings } = live.current;
       const unsent =
-        seen.current?.workspace !== workspace || seen.current.others !== others;
+        seen.current?.workspace !== workspace ||
+        seen.current.others !== others ||
+        seen.current.settings !== settings;
       if (document.visibilityState === "visible" || unsent) void run();
     };
     const onOnline = () => void run();
@@ -218,7 +242,7 @@ export function useSync({
     if (!active) return;
     const timer = window.setTimeout(() => automatic.current(), pause);
     return () => clearTimeout(timer);
-  }, [active, workspace, others]);
+  }, [active, workspace, others, settings]);
 
   return {
     status,
@@ -297,4 +321,5 @@ function summary(report: SyncReport) {
           ? received[0]
           : plural(received.length, "{count} file", "{count} files"),
     });
+  if (report.settings) return t("Received your settings from GitHub");
 }

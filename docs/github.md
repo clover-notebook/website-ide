@@ -8,7 +8,7 @@ Three separate things, all optional:
 
 ## Sync between devices
 
-Choose **File → Sync with GitHub** or click **GitHub** in the status bar. Clover saves your workspaces in a private repository on your own GitHub account, and your other devices load them from there. The browser talks to GitHub directly, so your code never passes through a server of Clover.
+Choose **File → Sync with GitHub** or click **GitHub** in the status bar. Clover saves your workspaces and settings in a private repository on your own GitHub account, and your other devices load them from there. The browser talks to GitHub directly, so your code never passes through a server of Clover.
 
 1. **Sign in with GitHub** and approve Clover.
 2. **Create the repository.** The link fills in the name `clover-workspaces` and makes it private. You do this once.
@@ -20,7 +20,8 @@ Choose **File → Sync with GitHub** or click **GitHub** in the status bar. Clov
 - **If two devices change the same file** — Both versions are kept. Yours keeps its name and GitHub’s version is added next to it, as `main-github.c`. If one device deletes a file that the other edits, the edit is kept. The repository’s commits keep every earlier version.
 - **Which files** — Every type, including images and other files that are not text, byte for byte. Files on GitHub larger than 4 MiB, or with a name that Clover can’t use, stay there untouched and are listed in the sync window. If one device has a file where another has a folder of the same name, the file gets a new name.
 - **On GitHub** — Each workspace is a folder of ordinary files. You can edit them there too. Clover leaves everything else in the repository alone. Deleting a workspace’s folder on GitHub does not delete the workspace: a connected device saves it again.
-- **What stays on the device** — Notebook outputs, History and settings.
+- **Settings** — Your theme and colors, language, code font, editor, compiler and print choices are the same in every browser and in the [desktop app](https://github.com/clover-notebook/desktop-ide), once **Settings and snippets** is on in its sync window. Two devices can change different settings at the same time. If both change the same one, the last to sync wins. On a new device, what is on GitHub wins. They are in `.clover-desktop/settings.json`, and what only the app or only the web IDE has stays in it untouched. To leave them out on one device, turn off **Sync my settings too** in the sync window.
+- **What stays on the device** — Notebook outputs, History, and settings that fit one screen or one program: zoom, density, the position of the terminal, program arguments and **Link all source files**.
 - **Privacy** — Clover refuses a public repository and checks again before every save. Clover can read and write files in the repositories you chose and create new ones when you ask. It can’t delete a repository or change its settings. A small [helper](../helper/sign-in.js) completes the sign-in. It stores nothing and never receives your code. The sign-in is kept in this browser until you choose **Sign out**, so do that on a shared computer. To end it everywhere, remove Clover under [Applications](https://github.com/settings/installations) on GitHub.
 - **With a key instead** — If you can’t or don’t want to sign in, choose **Use a key instead** and follow the steps in the window.
 

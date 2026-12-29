@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal } from "../ui/common";
+import type { Settings } from "../model";
 import { err } from "../runtime/protocol";
 import { signedInKey } from "../sync/github";
 import { KeyField } from "./KeyField";
@@ -26,7 +27,12 @@ const newKey =
     expires_in: "366",
   });
 
-type Props = { sync: Sync; signIn: SignInState };
+type Props = {
+  sync: Sync;
+  signIn: SignInState;
+  syncSettings: boolean;
+  changeSettings: (patch: Partial<Settings>) => void;
+};
 
 export function SyncDialog({ close, ...p }: Props & { close: () => void }) {
   const { sync, signIn } = p;
@@ -55,7 +61,7 @@ export function SyncDialog({ close, ...p }: Props & { close: () => void }) {
       {page === "sign-in" && (
         <SignInPage signIn={signIn} place="sync" useKey={() => setUseKey(true)}>
           {t(
-            "Keep your code in a private repository on your own GitHub account, and open it on any device. All your workspaces are included.",
+            "Keep your code in a private repository on your own GitHub account, and open it on any device. All your workspaces and settings are included.",
           )}
         </SignInPage>
       )}
@@ -165,7 +171,7 @@ function ConnectWithKey({ sync, back }: { sync: Sync; back?: () => void }) {
     <>
       <p>
         {t(
-          "Keep your code in a private repository on your own GitHub account, and open it on any device. All your workspaces are included.",
+          "Keep your code in a private repository on your own GitHub account, and open it on any device. All your workspaces and settings are included.",
         )}
       </p>
       <ol className="sync-steps">
@@ -240,7 +246,7 @@ function ConnectWithKey({ sync, back }: { sync: Sync; back?: () => void }) {
   );
 }
 
-function Connected({ sync, signIn }: Props) {
+function Connected({ sync, signIn, syncSettings, changeSettings }: Props) {
   const { connection, status, report } = sync;
   return (
     <>
@@ -293,9 +299,30 @@ function Connected({ sync, signIn }: Props) {
           </ul>
         </>
       )}
+      <label className="sync-settings">
+        <input
+          type="checkbox"
+          checked={syncSettings}
+          onChange={(e) =>
+            // Whoever turns it on again starts with what is on GitHub.
+            changeSettings({
+              syncSettings: e.target.checked,
+              settingsSync: undefined,
+            })
+          }
+        />
+        <span>
+          {t("Sync my settings too")}
+          <small>
+            {t(
+              "Your theme, font, editor and compiler choices, the same in every browser and in the desktop app.",
+            )}
+          </small>
+        </span>
+      </label>
       <p className="muted">
         {t(
-          "Changes are sent a few seconds after you stop typing. Notebook outputs, History and settings stay on this device.",
+          "Changes are sent a few seconds after you stop typing. Notebook outputs and History stay on this device.",
         )}
       </p>
       <div className="actions">

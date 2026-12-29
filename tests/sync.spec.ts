@@ -104,6 +104,48 @@ test("two devices share their code and keep both versions of a conflict", async 
   await expect(file(laptop, "main-github.c")).toBeVisible();
 });
 
+test("settings are the same as in the desktop app, unless the user keeps them here", async ({
+  context,
+}) => {
+  const github = new FakeGitHub();
+  const settings = ".clover-desktop/settings.json";
+  const inTheApp = (editor: object) =>
+    github.edit({ [settings]: JSON.stringify({ editor }) });
+  await inTheApp({ font_size: 20, line_author: false });
+  const page = await open(context, github);
+  await file(page, "main.c").locator(".file-name").click();
+  await connect(page, github);
+  await expect(page.getByText("Received your settings")).toBeVisible();
+  await expect(editor(page)).toHaveCSS("font-size", "20px");
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Wrap long lines").check();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => JSON.parse(github.list()[settings]).editor, { timeout: 20_000 })
+    .toEqual({ font_size: 20, line_author: false, wrap: true });
+
+  // What was synced is remembered, so the newer value from the app arrives.
+  await expect(page.getByText("Saved locally")).toBeVisible();
+  await inTheApp({ font_size: 16 });
+  await page.reload();
+  await expect(status(page)).toHaveText("Synced");
+  await expect(editor(page)).toHaveCSS("font-size", "16px");
+  await expect(editor(page)).not.toHaveClass(/cm-lineWrapping/);
+
+  await status(page).click();
+  await page.getByLabel("Sync my settings too").uncheck();
+  await page.keyboard.press("Escape");
+  await inTheApp({ font_size: 12 });
+  await syncNow(page);
+  await expect(editor(page)).toHaveCSS("font-size", "16px");
+  await status(page).click();
+  await page.getByLabel("Sync my settings too").check();
+  await expect(editor(page)).toHaveCSS("font-size", "12px", {
+    timeout: 20_000,
+  });
+});
+
 test("receiving a change keeps the caret where the user is typing", async ({
   context,
 }) => {

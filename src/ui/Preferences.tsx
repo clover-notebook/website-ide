@@ -4,6 +4,11 @@ import { CodeFontControl } from "./CodeFontControl";
 import { Modal } from "./common";
 import { MinimapControls } from "./MinimapControls";
 import {
+  fontSizes,
+  indentations,
+  parameterHelps,
+  reveals,
+  runLimits,
   standards,
   standardYears,
   cppStandards,
@@ -156,11 +161,7 @@ export function Preferences({
             change={(codeFont) => change({ codeFont })}
           />
           <Row name={t("Font size")}>
-            {options(
-              "font",
-              [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24],
-              (n) => t("{size} px", { size: n }),
-            )}
+            {options("font", fontSizes, (n) => t("{size} px", { size: n }))}
           </Row>
           <Row
             name={t("Font ligatures")}
@@ -169,7 +170,7 @@ export function Preferences({
             {check("ligatures")}
           </Row>
           <Row name={t("Indentation")}>
-            {options("indent", [2, 3, 4, 8], (n) =>
+            {options("indent", indentations, (n) =>
               plural(n, "{count} space", "{count} spaces"),
             )}
           </Row>
@@ -191,10 +192,8 @@ export function Preferences({
               "Show the argument list while typing or hold Ctrl over a call. Ctrl+Shift+Space opens it on demand.",
             )}
           >
-            {options(
-              "parameterHelp",
-              ["Hold Ctrl", "Automatic", "Off"] as const,
-              (choice) => t(choices[choice]),
+            {options("parameterHelp", parameterHelps, (choice) =>
+              t(choices[choice]),
             )}
           </Row>
           <Row
@@ -331,7 +330,7 @@ export function Preferences({
             />
           </Row>
           <Row name={t("Run timeout")} detail={t("Pauses for terminal input.")}>
-            {options("limit", [5, 15, 30, 60, 120, 300, 0], (n) =>
+            {options("limit", runLimits, (n) =>
               n
                 ? plural(n, "{count} second", "{count} seconds")
                 : t("Unlimited"),
@@ -350,11 +349,7 @@ export function Preferences({
               "Notebooks use inline output. Input and errors open the panel unless set to Manual.",
             )}
           >
-            {options(
-              "reveal",
-              ["On run", "On input or error", "Manual"] as const,
-              (choice) => t(choices[choice]),
-            )}
+            {options("reveal", reveals, (choice) => t(choices[choice]))}
           </Row>
           <Row name={t("Clear before each run")}>{check("clear")}</Row>
           <Row

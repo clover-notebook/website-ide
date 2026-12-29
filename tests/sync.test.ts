@@ -3,9 +3,11 @@ import test from "node:test";
 import { docFromBytes, fileBytes } from "../src/contents.ts";
 import {
   allFolders,
+  defaults,
   MAX_FILE,
   newDoc,
   serialize,
+  type Settings,
   type Workspace,
 } from "../src/model.ts";
 import { blobSha } from "../src/sync/blob.ts";
@@ -36,6 +38,8 @@ class Device {
   workspaces: Workspace[];
   repository?: Repository;
   github: FakeGitHub;
+  // Missing on a device that keeps them for itself.
+  settings?: Settings;
   // Edits the user makes while a sync is on its way.
   typing?: () => void;
   constructor(github: FakeGitHub, ...workspaces: Workspace[]) {
@@ -63,6 +67,13 @@ class Device {
       },
       add: (added) => {
         this.workspaces = [...this.workspaces, ...added];
+      },
+      settings: this.settings && {
+        now: this.settings,
+        system: "dark",
+        change: (change) => {
+          this.settings = change(this.settings!);
+        },
       },
     });
     typing?.();
@@ -595,4 +606,103 @@ test("explains problems with the key, the repository and the connection", async 
   github.online = true;
   await device.sync();
   assert.equal(github.list()["Game/a.c"], "offline edit");
+});
+
+const settingsFile = ".clover-desktop/settings.json";
+const withSettings = (github: FakeGitHub, change: Partial<Settings> = {}) => {
+  const device = new Device(github, workspace("Game", { "a.c": "1" }));
+  device.settings = { ...defaults, ...change };
+  return device;
+};
+
+test("settings follow the user, and what only the desktop app knows stays", async () => {
+  const github = new FakeGitHub();
+  await github.edit({
+    [settingsFile]: JSON.stringify({
+      editor: { font_size: 16, line_author: false },
+      future: { a: 1 },
+    }),
+  });
+  const first = withSettings(github, { font: 12, wrap: true });
+  assert.equal((await first.sync()).settings, true);
+  // GitHub wins on a new device, which adds what nobody chose elsewhere.
+  assert.equal(first.settings!.font, 16);
+  const second = withSettings(github);
+  await second.sync();
+  assert.deepEqual([second.settings!.font, second.settings!.wrap], [16, true]);
+  assert.deepEqual(JSON.parse(github.list()[settingsFile]), {
+    editor: { font_size: 16, line_author: false, wrap: true },
+    future: { a: 1 },
+  });
+
+  // Different settings, changed on two devices, both arrive.
+  first.settings = { ...first.settings!, vim: true };
+  second.settings = { ...second.settings!, font: 14, standard: "c23" };
+  await first.sync();
+  await second.sync();
+  await first.sync();
+  for (const { settings } of [first, second])
+    assert.deepEqual(
+      [settings!.vim, settings!.font, settings!.standard],
+      [true, 14, "c23"],
+    );
+  assert.deepEqual(JSON.parse(github.list()[settingsFile]), {
+    editor: { line_author: false, wrap: true, vim: true },
+    future: { a: 1 },
+    build: { c_standard: "c23" },
+  });
+
+  // Nothing is left to do, so nothing may look like a change either.
+  const { head } = github;
+  const before = first.settings;
+  assert.equal((await first.sync()).settings, false);
+  assert.equal(first.settings, before);
+  assert.equal(github.head, head);
+});
+
+test("a setting changed during a sync is sent by the next one", async () => {
+  const github = new FakeGitHub();
+  const device = withSettings(github, { font: 16 });
+  device.typing = () => {
+    device.settings = { ...device.settings!, font: 18 };
+  };
+  await device.sync();
+  assert.equal(device.settings!.font, 18);
+  assert.match(github.list()[settingsFile], /"font_size": 16/);
+  await device.sync();
+  assert.match(github.list()[settingsFile], /"font_size": 18/);
+});
+
+test("settings survive another device that saves first, and a missing file", async () => {
+  const github = new FakeGitHub();
+  const first = withSettings(github, { font: 16 });
+  const second = withSettings(github);
+  await first.sync();
+  await second.sync();
+  first.settings = { ...first.settings!, font: 18 };
+  second.settings = { ...second.settings!, wrap: true };
+  github.beforeUpdate = async () => {
+    github.beforeUpdate = undefined;
+    await second.sync();
+  };
+  await first.sync();
+  assert.deepEqual([first.settings!.font, first.settings!.wrap], [18, true]);
+  await github.edit({ [settingsFile]: null });
+  await first.sync();
+  assert.deepEqual([first.settings!.font, first.settings!.wrap], [18, true]);
+  assert.match(github.list()[settingsFile], /"font_size": 18/);
+});
+
+test("settings with a mistake on GitHub, or kept on the device, change nothing", async () => {
+  const github = new FakeGitHub();
+  await github.edit({ [settingsFile]: '{ "editor": ' });
+  const device = withSettings(github, { font: 16 });
+  const report = await device.sync();
+  assert.deepEqual(report.skipped, [settingsFile]);
+  assert.equal(device.settings!.font, 16);
+  device.settings = undefined;
+  await github.edit({ [settingsFile]: '{ "editor": { "font_size": 20 } }' });
+  const { head } = github;
+  await device.sync();
+  assert.equal(github.head, head);
 });

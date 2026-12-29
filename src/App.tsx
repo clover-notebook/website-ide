@@ -494,6 +494,8 @@ function Workbench({
     fetcher: signIn.fetcher,
     workspace: w,
     others,
+    settings: s,
+    setSettings,
     setWorkspace: history.because({ kind: "received" }),
     setOthers: (change) => setOthers((old) => change(old ?? noProjects)),
     onReceive: r.clearProblems,
@@ -2061,7 +2063,13 @@ function Workbench({
         />
       )}
       {dialog?.type === "sync" && (
-        <SyncDialog sync={sync} signIn={signIn} close={close} />
+        <SyncDialog
+          sync={sync}
+          signIn={signIn}
+          syncSettings={s.syncSettings}
+          changeSettings={changeSettings}
+          close={close}
+        />
       )}
       {dialog?.type === "add-key" && (
         <AddKeyDialog keys={repositoryKeys} notify={notify} close={close} />
