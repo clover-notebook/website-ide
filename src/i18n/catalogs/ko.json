@@ -1684,6 +1684,7 @@
   "Print or export…": "인쇄 또는 내보내기…",
   "Print or save as PDF…": "인쇄 또는 PDF로 저장…",
   "Print text": "텍스트 출력",
+  "Printed from Clover Notebook, web version {version}": "Clover Notebook 웹 버전 {version}에서 인쇄됨",
   "Private": "비공개",
   "Problems": "문제",
   "Process exited with code {code}": "프로세스가 코드 {code}(으)로 종료되었습니다",

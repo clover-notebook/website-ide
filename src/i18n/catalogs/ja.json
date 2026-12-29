@@ -1684,6 +1684,7 @@
   "Print or export…": "印刷またはエクスポート…",
   "Print or save as PDF…": "印刷または PDF で保存…",
   "Print text": "テキストを出力",
+  "Printed from Clover Notebook, web version {version}": "Clover Notebook Web 版 {version} から印刷",
   "Private": "非公開",
   "Problems": "問題",
   "Process exited with code {code}": "プロセスがコード {code} で終了しました",

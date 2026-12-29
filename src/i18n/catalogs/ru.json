@@ -1840,6 +1840,7 @@
   "Print or export…": "Печать или экспорт…",
   "Print or save as PDF…": "Печать или сохранение в PDF…",
   "Print text": "Вывести текст",
+  "Printed from Clover Notebook, web version {version}": "Напечатано из Clover Notebook, веб-версия {version}",
   "Private": "Закрытый",
   "Problems": "Проблемы",
   "Process exited with code {code}": "Процесс завершён с кодом {code}",

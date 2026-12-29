@@ -1684,6 +1684,7 @@
   "Print or export…": "打印或导出…",
   "Print or save as PDF…": "打印或保存为 PDF…",
   "Print text": "输出文本",
+  "Printed from Clover Notebook, web version {version}": "打印自 Clover Notebook 网页版 {version}",
   "Private": "私有",
   "Problems": "问题",
   "Process exited with code {code}": "进程已退出，代码为 {code}",
