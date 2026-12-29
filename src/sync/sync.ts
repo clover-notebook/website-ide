@@ -1,11 +1,18 @@
-import { uid, type SyncState, type Workspace } from "../model.ts";
+import {
+  uid,
+  type Settings,
+  type SyncState,
+  type Workspace,
+} from "../model.ts";
 import { basename, parents } from "../paths.ts";
+import type { Scheme } from "../themes.ts";
 import { freeWorkspaceName, startFile } from "../workspace.ts";
 import { blobSha, hashKind, type HashKind } from "./blob.ts";
 import { readContents } from "./content.ts";
 import {
   GitHubError,
   type FileChange,
+  type Head,
   type Repository,
   type TreeEntry,
 } from "./github.ts";
@@ -17,6 +24,16 @@ import {
   readWorkspaces,
   type RemoteWorkspace,
 } from "./remote.ts";
+import {
+  parseSettings,
+  putIn,
+  sameSettings,
+  settingsPath,
+  settingsText,
+  settled,
+  takeIn,
+  type SharedSettings,
+} from "./settings.ts";
 
 // One sync: read GitHub, bring its changes here, then send ours as one commit.
 // Stopping at any point is safe. What was already done shows up as "both sides
@@ -31,6 +48,13 @@ export type Host = {
   add: (workspaces: Workspace[]) => void;
   // Whether a workspace is still the example every new device starts with.
   isUntouched: (w: Workspace) => boolean;
+  // Missing while the user keeps the settings on this device.
+  settings?: {
+    now: Settings;
+    system: Scheme;
+    // Like `update`, this can meet newer settings than `now`.
+    change: (change: (old: Settings) => Settings) => void;
+  };
 };
 export type SyncReport = {
   received: string[];
@@ -41,6 +65,8 @@ export type SyncReport = {
   renamedFiles: Merged["renamed"];
   // Files or folders that Clover could not open, or not send.
   skipped: string[];
+  // Whether settings changed here.
+  settings: boolean;
 };
 const attempts = 4;
 
@@ -57,8 +83,10 @@ export async function sync(
     renamed: [],
     renamedFiles: [],
     skipped: [],
+    settings: false,
   };
   let current = workspaces;
+  let settings = host.settings?.now;
   for (let attempt = 1; ; attempt++) {
     try {
       await syncOnce(
@@ -74,6 +102,14 @@ export async function sync(
           add(added) {
             current = [...current, ...added];
             host.add(added);
+          },
+          settings: host.settings && {
+            ...host.settings,
+            now: settings!,
+            change(change) {
+              settings = change(settings!);
+              host.settings!.change(change);
+            },
           },
         },
         report,
@@ -192,9 +228,15 @@ async function syncOnce(
     host.add(added);
   }
 
+  const sentSettings =
+    host.settings &&
+    (await joinSettings(repository, head, host.settings, changes, report));
+
   if (!changes.length) return;
   await repository.commit(head, changes, message(changes));
   report.sent += changes.length;
+  if (sentSettings)
+    host.settings!.change((old) => settled(old, sentSettings, id));
   for (const { index, state, paths } of sent)
     host.update(index, (old) => {
       const files = { ...old.sync?.files };
@@ -206,6 +248,42 @@ async function syncOnce(
         sync: { ...state, files },
       };
     });
+}
+
+// Returns the settings that the commit will contain, if it needs any.
+async function joinSettings(
+  repository: Repository,
+  head: Head,
+  { now, system, change }: NonNullable<Host["settings"]>,
+  changes: FileChange[],
+  report: SyncReport,
+) {
+  const id = repository.connection.repository;
+  const entry = head.entries.find(({ path }) => path === settingsPath);
+  let file: SharedSettings | undefined;
+  if (entry) {
+    file = parseSettings(
+      new TextDecoder().decode(await repository.read(entry.sha)),
+    );
+    // Someone made a mistake in it by hand. Replacing it would lose the rest.
+    if (!file) {
+      report.skipped.push(settingsPath);
+      return;
+    }
+  }
+  const next = takeIn(now, file, id, system);
+  if (next !== now) {
+    if (!sameSettings(now, next)) report.settings = true;
+    change((old) => takeIn(old, file, id, system));
+  }
+  const old = settingsText(file ?? {});
+  const text = settingsText(putIn(next, file ?? {}, id));
+  if (text === old) return;
+  changes.push({
+    path: settingsPath,
+    content: new TextEncoder().encode(text),
+  });
+  return next;
 }
 
 // Pair each local workspace with its counterpart on GitHub, or give it one.

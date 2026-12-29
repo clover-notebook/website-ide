@@ -11,6 +11,7 @@ import { defaultMotionSpeed, type MotionSpeed } from "./motionSpeed.ts";
 import { defaultPrintOptions, type PrintOptions } from "./print/options.ts";
 import { defaultTheme, type ThemeSettings } from "./theme.ts";
 import { defaultStrictness, type Strictness } from "./strictness.ts";
+import type { SettingsSync } from "./sync/settings.ts";
 import { defaultZoom } from "./zoom.ts";
 import { t } from "./i18n/translate.ts";
 
@@ -169,11 +170,18 @@ export const cppStandardYears: Partial<Record<CppStandard, number>> = {
 };
 export const restoreCppStandard = (value: unknown): CppStandard =>
   cppStandards.find((id) => id === value) ?? "c++23";
-export type ParameterHelp = "Hold Ctrl" | "Automatic" | "Off";
+export const parameterHelps = ["Hold Ctrl", "Automatic", "Off"] as const;
+export type ParameterHelp = (typeof parameterHelps)[number];
 // It was Alt before, which also opens the menu bar in Firefox.
 export const restoreParameterHelp = (value: unknown): ParameterHelp =>
   value === "Automatic" || value === "Off" ? value : "Hold Ctrl";
 export type Dock = "Bottom" | "Right" | "Floating" | "Full screen";
+export const reveals = ["On run", "On input or error", "Manual"] as const;
+// What Settings offers.
+export const fontSizes = [11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
+export const indentations = [2, 3, 4, 8];
+// In seconds. 0 is no limit.
+export const runLimits = [5, 15, 30, 60, 120, 300, 0];
 export type Settings = ThemeSettings & {
   language: LanguageSetting;
   standard: Standard;
@@ -208,7 +216,7 @@ export type Settings = ThemeSettings & {
   dock: Dock;
   /** The soft animation in the empty terminal. */
   terminalLife: boolean;
-  reveal: "On run" | "On input or error" | "Manual";
+  reveal: (typeof reveals)[number];
   clear: boolean;
   inlineErrors: boolean;
   // Whether Clang looks for mistakes while the user types.
@@ -219,6 +227,12 @@ export type Settings = ThemeSettings & {
   // Edit with the keys and modes of Vim. See editor/vim.
   vim: boolean;
   print: PrintOptions;
+  /** Whether sync with GitHub includes the settings. */
+  syncSettings: boolean;
+  // What GitHub had after the last sync. It is saved with the settings it
+  // describes, because an older or newer copy would make a sync mistake old
+  // settings for a change.
+  settingsSync?: SettingsSync;
 };
 export const defaults: Settings = {
   language: "auto",
@@ -256,6 +270,7 @@ export const defaults: Settings = {
   autoComplete: true,
   vim: false,
   print: defaultPrintOptions,
+  syncSettings: true,
 };
 export const uid = () => crypto.randomUUID();
 export const cell = (kind: Kind = "code", source = ""): Cell => ({

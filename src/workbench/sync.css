@@ -25,3 +25,12 @@ footer .sync-status.error {
 footer .sync-status {
   white-space: nowrap;
 }
+.sync-settings {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sync-settings small {
+  display: block;
+  color: var(--muted);
+}
