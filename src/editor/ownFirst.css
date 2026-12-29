@@ -1,0 +1,18 @@
+/* The line between the names of the project and all others. A long list draws
+   its headings again while it scrolls, so what is around one decides. */
+.editor .cm-tooltip-autocomplete.clover-suggest > ul > .suggestion-line {
+  display: none;
+}
+.editor
+  .cm-tooltip-autocomplete.clover-suggest
+  > ul
+  > .own-name
+  + .suggestion-line:has(+ .other-name) {
+  display: block;
+  height: 1px;
+  margin: 4px 10px;
+  padding: 0;
+  border: 0;
+  background: var(--line);
+  opacity: 1;
+}
