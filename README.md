@@ -2,10 +2,10 @@
 
 <a href="https://ide.clover-notebook.net/">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/b7fe5d8b6619ef1ce8bb3fc229d7aee8ecbc1750a7b41586ea08dcb7ba240bcb/guide/pictures/ide-dark-still.webp">
-    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/b7fe5d8b6619ef1ce8bb3fc229d7aee8ecbc1750a7b41586ea08dcb7ba240bcb/guide/pictures/ide-light-still.webp">
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/b7fe5d8b6619ef1ce8bb3fc229d7aee8ecbc1750a7b41586ea08dcb7ba240bcb/guide/pictures/ide-dark.webp">
-    <img src="https://raw.githubusercontent.com/clover-notebook/website-homepage/b7fe5d8b6619ef1ce8bb3fc229d7aee8ecbc1750a7b41586ea08dcb7ba240bcb/guide/pictures/ide-light.webp" alt="Clover Notebook: open a tab, write C++. The complete C and C++ IDE that lives in your browser." width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/748765a8d1165e50346890cc7b70d47ba07daf2e88949010edfb9a67a8eb4615/guide/pictures/ide-dark-still.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/748765a8d1165e50346890cc7b70d47ba07daf2e88949010edfb9a67a8eb4615/guide/pictures/ide-light-still.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clover-notebook/website-homepage/748765a8d1165e50346890cc7b70d47ba07daf2e88949010edfb9a67a8eb4615/guide/pictures/ide-dark.webp">
+    <img src="https://raw.githubusercontent.com/clover-notebook/website-homepage/748765a8d1165e50346890cc7b70d47ba07daf2e88949010edfb9a67a8eb4615/guide/pictures/ide-light.webp" alt="Clover Notebook: open a tab, write C++. The complete C and C++ IDE that lives in your browser." width="100%">
   </picture>
 </a>
 
