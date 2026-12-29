@@ -53,7 +53,7 @@ import type { Account } from "../sync/github";
 import { isPrintable } from "../print/sections";
 import { isMarkdown, isRunnable } from "../workspace";
 import { ConnectedAs } from "./GitHubAccount";
-import { website } from "./links";
+import { desktopApp, website } from "./links";
 import type { Program } from "../project/programs";
 import type { Action, Commands, Entry, Menus } from "./types";
 import { plural, t } from "../i18n/translate";
@@ -447,6 +447,10 @@ export function applicationMenus(
       {
         label: t("Clover Notebook website"),
         do: () => window.open(website, "_blank", "noopener"),
+      },
+      {
+        label: t("Desktop app"),
+        do: () => window.open(desktopApp, "_blank", "noopener"),
       },
       {
         label: t("About Clover Notebook"),
