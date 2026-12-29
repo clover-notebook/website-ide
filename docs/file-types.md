@@ -17,7 +17,7 @@
 
 ## Print code
 
-- **Print and export code** — **Ctrl+P** or **File → Print or export** opens a window with a preview of the finished pages. It takes one file, the open tabs, all code files or everything, and right-clicking selected files or a folder prints just those. Choose a design (Clover, Simple, Window or Listing), light, dark or black and white, and what to show: line numbers, border, file names, title and date, page numbers, contents and a title page. Save the result as a PDF, print it, or download a web page or pictures (up to 50 pages). Clover remembers the choices. Long lines continue on the next row. Notebooks print their code, notes and text output, and only name their charts and pictures.
+- **Print and export code** — **Ctrl+P** or **File → Print or export** opens a window with a preview of the finished pages. It takes one file, the open tabs, all code files or everything, and right-clicking selected files or a folder prints just those. Choose a design (Clover, Simple, Window or Listing), light, dark or black and white, and what to show: line numbers, border, file names, title and date, page numbers, contents and a title page. The title page also says in small which version of Clover Notebook it comes from. Save the result as a PDF, print it, or download a web page or pictures (up to 50 pages). Clover remembers the choices. Long lines continue on the next row. Notebooks print their code, notes and text output, and only name their charts and pictures.
 
 ---
 

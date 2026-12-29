@@ -34,7 +34,8 @@
   -webkit-print-color-adjust: exact;
 }
 /* A name or date can be written from right to left. */
-.sheet :is(h1, h2, header span, .subtitle, .facts > *, .detail, .path) {
+.sheet
+  :is(h1, h2, header span, footer span, .subtitle, .facts > *, .detail, .path) {
   unicode-bidi: plaintext;
 }
 .sheet.colors-dark {
@@ -351,6 +352,10 @@
 }
 
 .title-page {
+  /* At the right, because the Clover design has its logo at the left. */
+  & > footer {
+    text-align: right;
+  }
   & > main {
     display: flex;
     flex-direction: column;

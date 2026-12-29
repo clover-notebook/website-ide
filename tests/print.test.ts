@@ -4,6 +4,7 @@ import { cell, defaults, newDoc, type Doc } from "../src/model.ts";
 import { pageHtml } from "../src/print/draw.ts";
 import {
   defaultPrintOptions,
+  designs,
   restorePrintOptions,
   type PrintOptions,
 } from "../src/print/options.ts";
@@ -24,6 +25,7 @@ const titles = {
   title: "<Title>",
   subtitle: "",
   date: "today",
+  origin: "Printed from <here>",
   mark: "",
   logo: "",
 };
@@ -135,6 +137,18 @@ test("the contents name the page on which each file starts", () => {
     page.kind === "contents" ? page.sections : [],
   );
   assert.deepEqual(listed, [...many.keys()]);
+});
+
+test("only the title page says where the pages come from", () => {
+  const files = [newDoc("a.c", numbered(200))];
+  for (const design of designs) {
+    const pages = html(plan(files, { design, titlePage: true }));
+    assert.match(pages[0], /<footer><span>Printed from &lt;here&gt;<\/span>/);
+    assert.ok(pages.length > 2);
+    for (const page of pages.slice(1))
+      assert.doesNotMatch(page, /Printed from/);
+    assert.doesNotMatch(html(plan(files, { design })).join(""), /Printed from/);
+  }
 });
 
 test("pages show colored, escaped code with its line numbers", () => {
