@@ -105,7 +105,8 @@ function put(
 function one<T>(
   name: string,
   place: string,
-  // The default of the app.
+  // The default of the app. Undefined if it isn't the one here: then a missing value
+  // says nothing, and every choice is written.
   standard: unknown,
   from: (value: unknown) => T | undefined,
   value: (settings: Settings) => T,
@@ -318,10 +319,14 @@ const all: Shared[] = [
   theme,
   themeColors,
   plain("liquidGlass", "appearance.liquid_glass", isOn),
-  plain(
+  // The default of the app is 35 in version 0.1 and 45 later.
+  one(
     "glassTransparency",
     "appearance.glass_transparency",
+    undefined,
     nearest(steps(glassRange)),
+    (settings) => settings.glassTransparency,
+    (glassTransparency) => ({ glassTransparency }),
   ),
   one(
     "motionSpeed",
@@ -417,8 +422,10 @@ const knownIn = ({ settingsSync }: Settings, repository: number) =>
     ? settingsSync.known
     : {};
 
+// A default that nobody chose is not worth sending.
 const isNews = (it: Shared, settings: Settings, known: SettingsSync["known"]) =>
-  known[it.name] !== text(it.value(settings));
+  text(it.value(settings)) !==
+  (Object.hasOwn(known, it.name) ? known[it.name] : text(it.value(defaults)));
 
 /**
  * Brings what changed elsewhere here. What was changed here stays, because someone
