@@ -1,6 +1,7 @@
 import type { Language } from "../../language.ts";
 import {
   cppStandardYears,
+  defaults,
   standardYears,
   type CppStandard,
   type Settings,
@@ -13,18 +14,24 @@ const c: [Standard, string][] = [
   ["c90", msg("The classic, for very old compilers.")],
   ["c99", msg("Declare variables where you need them.")],
   ["c11", msg("Adds static assertions and generic macros.")],
-  ["c17", msg("C11 with corrections. A good choice today.")],
+  ["c17", msg("C11 with corrections. Works almost everywhere.")],
   ["c23", msg("The latest, with nullptr, constexpr and binary numbers.")],
 ];
 const cpp: [CppStandard, string][] = [
   ["c++11", msg("The start of modern C++, with auto and lambdas.")],
   ["c++17", msg("Adds optional values and structured bindings.")],
   ["c++20", msg("Adds concepts, ranges and coroutines.")],
-  ["c++23", msg("The latest, with std::print. A good choice today.")],
+  ["c++23", msg("The latest, with std::print.")],
 ];
 
 export type Id = Standard | CppStandard;
-export type Choice = { id: Id; year?: number; detail?: string };
+export type Choice = {
+  id: Id;
+  year?: number;
+  detail?: string;
+  // The one that new people start with.
+  recommended?: boolean;
+};
 
 const gnu = /^gnu/;
 export const isGnu = (id: Id) => gnu.test(id);
@@ -44,6 +51,7 @@ export function choicesFor(language: Language, current: Id): Choice[] {
     id,
     year: years[id],
     detail,
+    recommended: id === isoOf(standardOf(defaults, language)),
   }));
   const iso = isoOf(current);
   if (!choices.some(({ id }) => id === iso))

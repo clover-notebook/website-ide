@@ -10,6 +10,7 @@ import {
 import { Modal } from "../../ui/common";
 import { LanguageSwitch } from "../../ui/LanguageSwitch";
 import { t } from "../../i18n/translate";
+import { GnuHelp } from "./GnuHelp";
 import { LuckyClover } from "./LuckyClover";
 import { SampleCode } from "./SampleCode";
 import { choicesFor, isGnu, isoOf, standardOf, withGnu } from "./standards";
@@ -76,34 +77,35 @@ export function SetupDialog({
             role="radiogroup"
             aria-labelledby="setup-standard"
           >
-            {choicesFor(language, standard).map(({ id, year, detail }) => (
-              <label key={id}>
-                <input
-                  type="radio"
-                  name="standard"
-                  checked={isoOf(standard) === id}
-                  onChange={() => choose(withGnu(id, isGnu(standard)))}
-                />
-                <b>
-                  <bdi>{id.toUpperCase()}</bdi> {year && <span>{year}</span>}
-                </b>
-                {detail && <small>{t(detail)}</small>}
-              </label>
-            ))}
+            {choicesFor(language, standard).map(
+              ({ id, year, detail, recommended }) => (
+                <label key={id} className={recommended ? "recommended" : ""}>
+                  <input
+                    type="radio"
+                    name="standard"
+                    checked={isoOf(standard) === id}
+                    onChange={() => choose(withGnu(id, isGnu(standard)))}
+                  />
+                  <b>
+                    <bdi>{id.toUpperCase()}</bdi> {year && <span>{year}</span>}
+                  </b>
+                  {recommended && <em>{t("Recommended")}</em>}
+                  {detail && <small>{t(detail)}</small>}
+                </label>
+              ),
+            )}
           </div>
-          <label className="setup-gnu">
-            <input
-              type="checkbox"
-              checked={isGnu(standard)}
-              onChange={(e) => choose(withGnu(standard, e.target.checked))}
-            />
-            <span>
+          <div className="setup-gnu">
+            <label>
+              <input
+                type="checkbox"
+                checked={isGnu(standard)}
+                onChange={(e) => choose(withGnu(standard, e.target.checked))}
+              />
               {t("GNU extensions")}
-              <small>
-                {t("What GCC adds to the standard and allows by default.")}
-              </small>
-            </span>
-          </label>
+            </label>
+            <GnuHelp language={language} />
+          </div>
         </section>
         <section>
           <header>

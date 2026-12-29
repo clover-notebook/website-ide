@@ -38,7 +38,7 @@ test("the first program asks once which C it is and how strict Clang should be",
     .getByRole("radio", { name: /^Balanced/ })
     .check();
   await setup(page).getByRole("radio", { name: /^C11/ }).check();
-  await setup(page).getByLabel("GNU extensions").check();
+  await setup(page).getByRole("checkbox", { name: "GNU extensions" }).check();
   // The other language has choices of its own.
   await setup(page).getByRole("button", { name: "C++", exact: true }).click();
   await expect(setup(page)).toContainText("Which C++ do you write?");
@@ -127,4 +127,54 @@ test("someone who already uses Clover keeps the strictness they had", async ({
   await expect(
     setup(page).getByRole("radio", { name: /^Strict/ }),
   ).toBeChecked();
+});
+
+test("a question mark explains the GNU extensions, in the setup and in Settings", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await create(page, "New file", "game.c");
+  const help = page.getByRole("button", { name: "About GNU extensions" });
+  const text = page.getByRole("group", { name: "GNU extensions" });
+  const title = setup(page).getByRole("heading", { name: /^Which C/ });
+  await expect(text).toBeHidden();
+
+  // It follows the mouse, also into the text.
+  await help.hover();
+  await expect(text).toContainText("M_PI");
+  await text.hover();
+  await page.waitForTimeout(400);
+  await expect(text).toBeVisible();
+  await title.hover();
+  await expect(text).toBeHidden();
+
+  // A click keeps it. Escape closes it alone, not the window.
+  await help.click();
+  await title.hover();
+  await page.waitForTimeout(400);
+  await expect(text).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(text).toBeHidden();
+  await expect(setup(page)).toBeVisible();
+  await expect(
+    setup(page).getByRole("checkbox", { name: "GNU extensions" }),
+  ).not.toBeChecked();
+
+  // The recommended version stays marked when another one is chosen.
+  await setup(page).getByRole("radio", { name: /^C99/ }).check();
+  await expect(
+    setup(page).getByRole("radio", { name: /Recommended/ }),
+  ).toHaveAccessibleName(/^C17/);
+  await setup(page).getByRole("button", { name: "C++", exact: true }).click();
+  await help.press("Enter");
+  await expect(text).toContainText("decltype");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(setup(page)).toBeHidden();
+
+  await page.getByRole("button", { name: "Settings" }).first().click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Compiler" }).click();
+  await help.first().click();
+  await expect(text).toContainText("GNU17");
 });

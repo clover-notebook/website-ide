@@ -481,6 +481,9 @@ dialog h2 {
   padding: 13px 0;
   cursor: pointer;
 }
+.pref > .help-button {
+  margin-left: auto;
+}
 .pref small {
   display: block;
   color: var(--muted);

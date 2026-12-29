@@ -7,7 +7,7 @@ Clang 22 runs in your browser. Every version of both languages is included.
 
 ## Compiler settings
 
-**Compiler settings** offer every version of C: C90 (also called C89), C99, C11, C17 (also called C18), C23 and their GNU variants. The default is C17. Workspaces share the same compiler and interface settings. The C menu shows the ISO publication year beside each standard. In Compiler settings, select an optimization level to see how it affects build time, speed or file size. You can also set arguments and a run timeout. **Strictness** decides how many warnings you see. The first C or C++ file or notebook that you create opens a small window that asks for the standard and the strictness, with an example. **Guided setup** opens it again.
+**Compiler settings** offer every version of C: C90 (also called C89), C99, C11, C17 (also called C18), C23 and their GNU variants. The default is C17. Workspaces share the same compiler and interface settings. The C menu shows the ISO publication year beside each standard. In Compiler settings, select an optimization level to see how it affects build time, speed or file size. You can also set arguments and a run timeout. **Strictness** decides how many warnings you see. The first C or C++ file or notebook that you create opens a small window that asks for the standard and the strictness, with an example. **Guided setup** opens it again. The question mark beside **GNU extensions** and beside the standards in Settings explains what the GNU variants add.
 
 | Strictness        | Clang options                                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |

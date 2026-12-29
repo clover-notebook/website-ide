@@ -32,6 +32,7 @@ import {
   Palette,
 } from "lucide-react";
 import { LanguageControl } from "./LanguageControl";
+import { GnuHelp } from "../workbench/setup/GnuHelp";
 const tabs = [msg("Editor"), msg("Compiler"), msg("Terminal"), msg("Theme")];
 // Settings save these English names, and the interface shows them translated.
 const choices: Record<
@@ -79,12 +80,29 @@ type Props = {
 function Row({
   name,
   detail,
+  help,
+  control,
   children,
 }: {
   name: string;
   detail?: string;
+  // A button that explains more. A label can't contain it beside the control,
+  // so the row needs the control's id then.
+  help?: ReactNode;
+  control?: string;
   children: ReactNode;
 }) {
+  if (help)
+    return (
+      <div className="pref">
+        <label htmlFor={control}>
+          {name}
+          {detail && <small>{detail}</small>}
+        </label>
+        {help}
+        {children}
+      </div>
+    );
   return (
     <label className="pref">
       <span>
@@ -233,8 +251,14 @@ export function Preferences({
       )}
       {tab === 1 && (
         <>
-          <Row name={t("C standard")} detail={"Clang 22.1.8 · wasm32-wasi"}>
+          <Row
+            name={t("C standard")}
+            detail={"Clang 22.1.8 · wasm32-wasi"}
+            control="pref-c-standard"
+            help={<GnuHelp language="c" on="GNU17" off="C17" />}
+          >
             <select
+              id="pref-c-standard"
               value={s.standard}
               onChange={(e) =>
                 change({ standard: restoreStandard(e.currentTarget.value) })
@@ -248,8 +272,14 @@ export function Preferences({
               ))}
             </select>
           </Row>
-          <Row name={t("C++ standard")} detail={"Clang 22.1.8 · libc++ 23.1.2"}>
+          <Row
+            name={t("C++ standard")}
+            detail={"Clang 22.1.8 · libc++ 23.1.2"}
+            control="pref-cpp-standard"
+            help={<GnuHelp language="c++" on="GNU++23" off="C++23" />}
+          >
             <select
+              id="pref-cpp-standard"
               value={s.cppStandard}
               onChange={(e) =>
                 change({

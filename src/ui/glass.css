@@ -43,6 +43,10 @@
     .popover.dock-menu {
       --glass-tint: 100%;
     }
+    /* It has more to read than a menu, and can lie half beside a dialog. */
+    .popover.help-tip {
+      --glass-tint: 100%;
+    }
     /* The page cannot be blurred again from inside another glass surface. */
     .cm-editor .cm-tooltip .cm-tooltip {
       background: var(--pop);
