@@ -604,9 +604,18 @@ dialog h2 {
   }
 }
 @container page (max-width: 1300px) {
+  /* The middle of what the menus and buttons leave. */
   .quick {
-    left: 56%;
-    width: 23vw;
+    position: static;
+    flex: 0 1 auto;
+    width: 340px;
+    min-width: 0;
+    margin-left: auto;
+    transform: none;
+  }
+  .quick + .fill {
+    flex: none;
+    margin-left: auto;
   }
   .sidebar {
     width: var(--sw, 206px);
