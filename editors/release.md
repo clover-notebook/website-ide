@@ -14,7 +14,7 @@ The notebooks of Clover Notebook, right inside the editor you already use. Open 
 ## Install
 
 - **VS Code:** open **Extensions**, click **…**, choose **Install from VSIX…** and pick the file.
-- **CLion:** open **Settings**, **Plugins**, click the gear, choose **Install Plugin from Disk…** and pick the ZIP as it is, without unpacking it.
+- **CLion:** open **Settings**, **Plugins**, click the gear, choose **Install Plugin from Disk…** and pick the ZIP as it is, without unpacking it. Safari on a Mac may unpack it by itself: then download it with another browser.
 - **Code::Blocks:** open **Plugins**, **Manage plugins…**, choose **Install new** and pick the file. Untick **Install system-wide** first if you don’t have administrator rights. On Linux this is nearly always needed.
 
 They aren’t in the marketplaces of these editors yet, so new versions don’t install by themselves.
