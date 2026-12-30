@@ -57,7 +57,7 @@ cd editors/vscode/dist
 npx @vscode/vsce@4.1.1 package --no-dependencies
 ```
 
-GitHub does the same for every version of `main` and keeps the file for two weeks, on the page of its run. In VS Code, **Extensions**, **…**, **Install from VSIX** installs it. Publishing one is Celeste's decision.
+GitHub does the same for every version of `main` and keeps the file for two weeks, on the page of its run. In VS Code, **Extensions**, **…**, **Install from VSIX** installs it. Publishing one is Celeste's decision, see [Release them](#release-them).
 
 The same file goes to two places: the Marketplace of Microsoft, only for VS Code, and [Open VSX](https://open-vsx.org), for VSCodium, Cursor and others. Cursor stays on an older VS Code for a long time, so raise `engines.vscode` only when something needs it.
 
@@ -104,7 +104,7 @@ Without a screen, start the tests with `xvfb-run`. `-Ppictures=some-folder` make
 1. Set `version` in `build.gradle.kts` and describe the changes in `change-notes` in `plugin.xml`.
 2. `./gradlew buildPlugin verifyPlugin` makes the ZIP and runs the checks of the JetBrains Marketplace.
 
-GitHub does the same when something of the plugin changes, and keeps the ZIP for two weeks on the page of its run. In CLion, **Settings**, **Plugins**, the gear, **Install Plugin from Disk** installs it. Publishing one is Celeste's decision.
+GitHub does the same when something of the plugin changes, and keeps the ZIP for two weeks on the page of its run. In CLion, **Settings**, **Plugins**, the gear, **Install Plugin from Disk** installs it. Publishing one is Celeste's decision, see [Release them](#release-them).
 
 ## Code::Blocks
 
@@ -143,4 +143,15 @@ CORE=build/core node --test editors/codeblocks/tests/core.test.mjs
 
 On Windows it must be the compiler that comes with Code::Blocks, and it also needs the headers of wxWidgets 3.2.7. `.github/workflows/codeblocks.yml` has all the commands. Build on an old Linux, as that file does, so that the plugin also starts on others.
 
-`tests/try.sh` and `tests/try.ps1` start Code::Blocks with the plugin, run a notebook with `F9` and save it. GitHub does this on both systems when something of the plugin changes, and keeps the files for two weeks on the page of its run, with a picture. For the version, change `VERSION` in `CMakeLists.txt`. Publishing one is Celeste's decision.
+`tests/try.sh` and `tests/try.ps1` start Code::Blocks with the plugin, run a notebook with `F9` and save it. GitHub does this on both systems when something of the plugin changes, and keeps the files for two weeks on the page of its run, with a picture. For the version, change `VERSION` in `CMakeLists.txt`. Publishing one is Celeste's decision, see [Release them](#release-them).
+
+## Release them
+
+All of them are released together on [GitHub](https://github.com/clover-notebook/website-ide/releases), with one version and the tag `extensions-v` and that version:
+
+1. Set the same version in all three, as described above, and update [`editors/release.md`](../editors/release.md), the text of the release. It names every file and says what was tested.
+2. A pull request that changes this text builds and tests everything as for a release, but publishes nothing.
+3. After the merge, Celeste starts [Release the extensions](https://github.com/clover-notebook/website-ide/actions/workflows/release-extensions.yml) on `main`. It tests everything again and then publishes. The files of a release can't be changed afterwards.
+4. Then change the version in `build.js` of website-homepage, from which its download links come.
+
+The release is never marked as the latest one, because the website has that place in the same list.

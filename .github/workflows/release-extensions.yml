@@ -1,0 +1,95 @@
+name: Release the extensions
+
+# Only Celeste starts this. It builds and tests the extensions of editors/ and
+# publishes them together, with the text of editors/release.md. A release can't
+# be changed afterwards, so nothing is published unless every test passed.
+# On a pull request, it does all of it except publishing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - editors/release.md
+      - .github/workflows/release-extensions.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-extensions-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  clion:
+    name: CLion
+    uses: ./.github/workflows/clion.yml
+
+  codeblocks:
+    name: Code::Blocks
+    uses: ./.github/workflows/codeblocks.yml
+
+  vscode:
+    name: VS Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run editors
+      - name: Package the extension
+        working-directory: editors/vscode/dist
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies -o "$RUNNER_TEMP/clover-notebook-vscode-$version.vsix"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: ${{ runner.temp }}/*.vsix
+          retention-days: 14
+
+  release:
+    name: Release
+    needs: [clion, codeblocks, vscode]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: made
+      - name: Look whether everything is ready
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          version=$(node -p 'require("./editors/vscode/package.json").version')
+          mkdir files
+          cp made/vscode-extension/* made/codeblocks-*/*.cbplugin files/
+          # The build of CLion calls it like the extension of VS Code.
+          cp "made/clion-plugin/clover-notebook-$version.zip" "files/clover-notebook-clion-$version.zip" ||
+            stop "The plugin for CLion doesn't have version $version."
+          ls -l files
+          for file in "clover-notebook-vscode-$version.vsix" "clover-notebook-clion-$version.zip" \
+            "notebooks-$version-codeblocks-25.03-windows.cbplugin" "notebooks-$version-codeblocks-25.03-linux.cbplugin"; do
+            [ -s "files/$file" ] || stop "$file is missing. All extensions need the same version."
+            grep -qF "$file" editors/release.md || stop "editors/release.md doesn't name $file."
+          done
+          [ "$(ls files | wc -l)" = 4 ] || stop "There are more files than expected."
+          if gh release view "extensions-v$version" > /dev/null 2>&1; then
+            [ "$GITHUB_EVENT_NAME" = pull_request ] || stop "Version $version is already released. Change the version first."
+          fi
+          echo "version=$version" >> "$GITHUB_ENV"
+      # "Latest" stays with the website, whose releases are in the same list.
+      - name: Publish the release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          page=$(gh release create "extensions-v$version" files/* --latest=false --target "$GITHUB_SHA" \
+            --title "Clover Notebook extensions - ${version%.0}" --notes-file editors/release.md)
+          echo "## [The release is online]($page)" >> "$GITHUB_STEP_SUMMARY"
