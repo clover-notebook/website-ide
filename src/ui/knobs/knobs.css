@@ -1,0 +1,152 @@
+dialog.wide:has(.knobs) {
+  width: min(1380px, 95vw);
+  height: min(860px, 90dvh);
+  overflow: hidden;
+}
+dialog:has(.knobs) > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+dialog:has(.knobs) .modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+.knobs-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  margin-left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.knobs {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr);
+  height: 100%;
+}
+.knobs-code {
+  overflow: auto;
+  padding: 14px 0 20px;
+  background: var(--bg);
+  border-right: 1px solid var(--edge);
+  font: var(--font)/1.65 var(--mono);
+  color: var(--code);
+}
+.knobs-line {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  padding-right: 20px;
+
+  & i {
+    flex: none;
+    width: 46px;
+    padding-right: 14px;
+    text-align: right;
+    font-style: normal;
+    color: var(--hint);
+    user-select: none;
+  }
+  & code {
+    font: inherit;
+    white-space: pre;
+    tab-size: 4;
+  }
+}
+.knob {
+  display: inline-block;
+  /* The line height stays, and the text around it hardly moves. */
+  margin: 0 -1px;
+  padding: 0 4px;
+  border-radius: 5px;
+  color: var(--number);
+  background: color-mix(in srgb, var(--number) 13%, transparent);
+  box-shadow: inset 0 -1.5px color-mix(in srgb, var(--number) 60%, transparent);
+  cursor: ew-resize;
+  user-select: none;
+  /* A finger that moves sideways turns it. Up and down still scrolls. */
+  touch-action: pan-y;
+
+  &:hover,
+  &:active {
+    background: color-mix(in srgb, var(--number) 26%, transparent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+  }
+  &.turned {
+    color: var(--on-solid);
+    background: var(--solid);
+    box-shadow: none;
+  }
+}
+.knobs-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 14px;
+  background: var(--panel);
+
+  & .game {
+    flex: none;
+    padding: 0;
+  }
+  & pre {
+    margin: 0;
+    font: var(--font)/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  & .knobs-problem {
+    color: var(--bad);
+  }
+  & > p {
+    margin: auto;
+    color: var(--muted);
+  }
+}
+.knobs-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--edge);
+
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 220px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+}
+@container page (max-width: 800px) {
+  dialog.wide:has(.knobs) {
+    height: 94dvh;
+  }
+  .knobs {
+    grid-template: minmax(0, 46%) minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .knobs-result {
+    grid-row: 1;
+    border-bottom: 1px solid var(--edge);
+  }
+  .knobs-code {
+    border-right: none;
+  }
+  .knobs-bar {
+    justify-content: flex-end;
+
+    & > span {
+      flex-basis: 100%;
+    }
+  }
+}

@@ -38,7 +38,8 @@ export const codeHighlight = HighlightStyle.define(
   })),
 );
 
-const colorNames = tagHighlighter(
+/** Names the color of a part of the code instead, as in the themes. */
+export const colorNames = tagHighlighter(
   colors.map(({ tag, name }) => ({ tag, class: name })),
 );
 

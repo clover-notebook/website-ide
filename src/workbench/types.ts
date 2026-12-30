@@ -111,6 +111,8 @@ export type Dialog =
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
   | { type: "code-map"; unit: string; offset?: number; edit?: boolean }
+  // Turns the numbers of this file while its program runs.
+  | { type: "knobs"; file: Doc }
   | { type: "remove-repository"; workspace: Workspace }
   // Takes this workspace over to the desktop app.
   | { type: "desktop"; workspace: Workspace }
