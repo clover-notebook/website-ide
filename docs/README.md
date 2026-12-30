@@ -2,7 +2,7 @@
 
 Everything the online IDE does, one subject per page.
 
-Clover Notebook is a local-first C and C++ workspace for the browser. Edit a C or C++ program or a notebook (`.ccnb` for C, `.cppcnb` for C++), compile it with Clang 22, and run it with interactive standard input. The site serves static files. Source, input and build results stay in your browser, unless you connect your GitHub account to [sync your workspaces](github.md#sync-between-devices) or [commit to a repository](github.md#open-a-github-repository). The [desktop app](https://github.com/clover-notebook/desktop-ide) opens the same notebooks and projects, and runs programs directly on your computer.
+Clover Notebook is a local-first C and C++ workspace for the browser. Edit a C or C++ program or a notebook (`.ccnb` for C, `.cppcnb` for C++), compile it with Clang 22, and run it with interactive standard input. The site serves static files. Source, input and build results stay in your browser, unless you connect your GitHub account to [sync your workspaces](github.md#sync-between-devices) or [commit to a repository](github.md#open-a-github-repository), or [code together](together.md) with people you let in. The [desktop app](https://github.com/clover-notebook/desktop-ide) opens the same notebooks and projects, and runs programs directly on your computer.
 
 **Start here**
 

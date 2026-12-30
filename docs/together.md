@@ -2,8 +2,6 @@
 
 Several people write in the same workspace at the same time, each in their own browser. They need a link and nothing else: no account, nothing to install.
 
-> **Not switched on yet.** Everything below is built and tested, but nothing of it shows until its [relay](together-relay.md) is online.
-
 ## Start
 
 1. Choose the symbol with two people at the end of the top bar, or **File → Code together…**.
@@ -43,7 +41,7 @@ After a lost connection, you can go on writing. It is sent once the connection i
 ## How safe it is
 
 - **Nobody gets in with the link alone.** Each person needs your yes, and you can take it back.
-- **Only the browsers can read it.** Everything is encrypted from browser to browser with a new key for each connection. A small relay passes the messages on. It can't read them, stores nothing and logs nothing, and it runs in the European Union.
+- **Only the browsers can read it.** Everything is encrypted from browser to browser with a new key for each connection. A small [relay](together-relay.md) passes the messages on. It can't read them, stores nothing and logs nothing, and it runs in the European Union.
 - **The key is in the part of the link after the `#`**, which browsers never send to a server.
 - **It ends with your page.** The link is worth nothing afterwards, and a link that leaks later doesn't open what was said before.
 

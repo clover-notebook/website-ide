@@ -59,7 +59,7 @@ Play a run forwards and backwards. Set a breakpoint, look inside a list, or let 
 - 🐙 **GitHub built in.** Open a repository, edit, commit, switch branches.
 - 🧩 **Code as blocks.** Draw a function, or see a map of what calls what.
 - 🎨 **Yours to dress up.** 13 themes, 9 code fonts, liquid glass, Vim keys, 11 languages.
-- 🔒 **Your code stays with you.** It’s compiled and saved in your browser. It only leaves if you connect your own GitHub account.
+- 🔒 **Your code stays with you.** It’s compiled and saved in your browser. It only leaves if you connect your own GitHub account or [code together](docs/together.md) with people you let in.
 
 ## Want the details?
 
