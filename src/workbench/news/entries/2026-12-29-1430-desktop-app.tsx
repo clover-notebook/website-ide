@@ -4,7 +4,7 @@ import desktopApp from "./desktop-app.webp";
 
 const update: Update = {
   title: "The desktop app is here",
-  text: "Clover Notebook is now also an app for Windows, macOS and Linux. Version 0.1 is a first preview, free and open source.",
+  text: "Clover Notebook is now also an app for Windows, macOS and Linux. It’s free and open source.",
   details: [
     <>
       The compiler and the debugger are ready as soon as it’s installed, and
