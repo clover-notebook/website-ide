@@ -11,12 +11,14 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  # release-extensions.yml uses the plugin that this tested.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: clion-${{ github.ref }}
+  group: clion-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -14,12 +14,14 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  # release-extensions.yml uses the plugins that this tested.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: codeblocks-${{ github.ref }}
+  group: codeblocks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
