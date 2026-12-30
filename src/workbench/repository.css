@@ -290,6 +290,14 @@
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
+.commit-panel .commit-repository > p {
+  margin: 0;
+  padding: 7px 11px;
+  border-top: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .commit-repository button {
   flex: none;
   gap: 6px;

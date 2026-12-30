@@ -97,7 +97,9 @@ test("the function and the loop stay at the top of a file", async ({
   // The mouse wheel works on them, and a click goes there and back.
   await scroll(page, ".cm-scroller", 30);
   await expect(kept(page)).toHaveCount(2);
-  await kept(page).last().hover();
+  // Not hover(): when they are drawn again meanwhile, it scrolls to look for them.
+  const { x: left, y: top } = (await kept(page).last().boundingBox())!;
+  await page.mouse.move(left + 200, top + 5);
   await page.mouse.wheel(0, 200);
   await expect
     .poll(() => page.locator(".cm-scroller").evaluate((e) => e.scrollTop))

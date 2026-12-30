@@ -25,6 +25,9 @@ footer .sync-status.error {
 footer .sync-status {
   white-space: nowrap;
 }
+footer .sync-status .newer {
+  color: var(--accent);
+}
 .sync-settings {
   display: flex;
   align-items: flex-start;

@@ -505,6 +505,11 @@ export class Repository {
     };
   }
 
+  // The latest commit of the branch, and nothing about what is in it.
+  async newestCommit(): Promise<string> {
+    return (await this.#json("git/ref/" + this.#ref)).object.sha;
+  }
+
   // The latest commit with every path in it.
   async head(): Promise<Head> {
     if (!this.#head) await this.#inspect();
