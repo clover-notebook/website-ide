@@ -93,7 +93,7 @@ export function CommitPanel({
             toggle={() => setShowBranches(!showBranches)}
           />
           <button
-            className={r.behind ? "primary" : undefined}
+            className={r.newer ? "primary" : undefined}
             disabled={!!r.busy || r.conflicts.length > 0}
             title={t("Get what others changed on GitHub")}
             onClick={() => void r.getChanges()}
@@ -102,6 +102,13 @@ export function CommitPanel({
             {r.busy === "getting" ? t("Getting changes…") : t("Get changes")}
           </button>
         </div>
+        {r.newer && (
+          <p role="status">
+            {t(
+              "GitHub has a newer version. Your own changes stay when you get it.",
+            )}
+          </p>
+        )}
         <div className="commit-more">
           <button onClick={() => showDialog({ type: "commits" })}>
             <GitCommitHorizontal />

@@ -41,6 +41,7 @@ import {
   type ChangeFiles,
   type Uncommitted,
 } from "./useUncommitted";
+import { useNewerVersion } from "./useNewerVersion";
 import type { RepositoryKeys } from "./useRepositoryKeys";
 import type { Notify } from "../notice";
 import { plural, t } from "../i18n/translate.ts";
@@ -341,6 +342,14 @@ export function useRepository({
       ),
     );
 
+  const newer = useNewerVersion({
+    opened: repository,
+    ready: keys.ready,
+    hasKey: keys.all.length > 0,
+    ask,
+    notify,
+  });
+
   // A file as it was in the commit that this workspace is based on.
   async function readCommittedBytes(path: string) {
     const { files, commit } = repository!;
@@ -398,7 +407,8 @@ export function useRepository({
     setText,
     busy,
     error,
-    behind,
+    // Whether GitHub has something that isn't here, as far as known.
+    newer: newer || behind,
     report,
     conflicts,
     open,

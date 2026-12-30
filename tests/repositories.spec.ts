@@ -479,6 +479,34 @@ test("get changes from GitHub and solve a conflict in the editor", async ({
   expect(github.list()["src/main.c"]).toBe("int a = 11;\n" + code("12", "40"));
 });
 
+test("a newer version on GitHub is announced, and waits for the user", async ({
+  page,
+}) => {
+  const github = await engine();
+  await start(page, github);
+  const panel = await openPanel(page);
+  await panel.getByRole("button", { name: "Add a key" }).click();
+  await addKey(page, github.token);
+  await panel.getByRole("button", { name: /^engine/ }).click();
+  await expect(panel).toBeHidden();
+  const mine = "int main(void) { return 1; }\n";
+  await write(page, mine);
+  await expect(page.getByText("Saved locally")).toBeVisible();
+  await github.edit({ "src/main.c": "// New\n" + main });
+  await page.reload();
+  await expect(page.getByText("GitHub has a newer version.")).toBeVisible();
+  await expect(editor(page)).not.toContainText("New");
+  await expect(editor(page)).toContainText("return 1;");
+  await page.getByTitle("GitHub has a newer version").click();
+  const note = page.getByText("Your own changes stay when you get it.");
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "Get changes" }).click();
+  await expect(note).toBeHidden();
+  await expect(page.getByTitle("Changes to commit")).toBeVisible();
+  await expect(editor(page)).toContainText("// New");
+  await expect(editor(page)).toContainText("return 1;");
+});
+
 test("create a branch, and switch without losing uncommitted work", async ({
   page,
 }) => {

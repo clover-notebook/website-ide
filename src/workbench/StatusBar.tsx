@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { gotoLine } from "@codemirror/search";
 import {
+  ArrowDown,
   BookOpen,
   CircleX,
   Cloud,
@@ -110,12 +111,17 @@ export function StatusBar({
       {repository.opened ? (
         <button
           className="sync-status"
-          title={t("Changes to commit")}
+          title={
+            repository.newer
+              ? t("GitHub has a newer version")
+              : t("Changes to commit")
+          }
           onClick={() => c.toggleSide("Commit")}
         >
           <GitBranch />
           {repository.opened.branch}
           {repository.changes.length > 0 && ` · ${repository.changes.length}`}
+          {repository.newer && <ArrowDown className="newer" />}
         </button>
       ) : (
         c.showRepositories && (
