@@ -1,0 +1,46 @@
+/* No size of its own, so that the code stays where it is. */
+.cm-first-lines {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 202;
+  flex: none;
+  width: 0;
+  height: 0;
+  user-select: none;
+}
+.cm-first-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  background: var(--surface);
+  white-space: pre;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 4px 6px -4px color-mix(in srgb, black 35%, transparent);
+  }
+  &:hover {
+    background: color-mix(in srgb, var(--fg) 6%, var(--surface));
+  }
+  & > * {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+  & > :first-child {
+    left: 0;
+    color: var(--hint);
+    text-align: right;
+  }
+  & > :last-child {
+    right: 0;
+    overflow: hidden;
+  }
+  /* As a line of the editor. */
+  & > :last-child > div {
+    padding-left: 6px;
+  }
+}

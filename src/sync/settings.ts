@@ -354,6 +354,7 @@ const all: Shared[] = [
   plain("ligatures", "editor.ligatures", isOn),
   plain("indent", "editor.tab_width", nearest(indentations)),
   plain("wrap", "editor.wrap", isOn),
+  plain("stickyLines", "editor.sticky_lines", isOn),
   plain("minimap", "editor.minimap", isOn),
   plain("autoComplete", "editor.completion", isOn),
   plain("hoverInfo", "editor.hover_info", isOn),

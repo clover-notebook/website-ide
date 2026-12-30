@@ -877,7 +877,8 @@ dialog h2 {
     height: 23px;
     width: 23px;
   }
-  .mini .cm-scroller {
+  .mini .cm-scroller,
+  .mini .cm-first-lines {
     font-size: min(var(--font), 13px) !important;
   }
   .mini .cm-gutters {
