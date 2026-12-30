@@ -71,7 +71,7 @@ jobs:
           stop() { echo "::error::$1"; exit 1; }
           version=$(node -p 'require("./editors/vscode/package.json").version')
           mkdir files
-          cp made/vscode-extension/* made/codeblocks-*/*.cbplugin files/
+          cp made/vscode-extension/* made/codeblocks-*/build/*.cbplugin files/
           # The build of CLion calls it like the extension of VS Code.
           cp "made/clion-plugin/clover-notebook-$version.zip" "files/clover-notebook-clion-$version.zip" ||
             stop "The plugin for CLion doesn't have version $version."
