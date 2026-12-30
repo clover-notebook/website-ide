@@ -1,0 +1,18 @@
+// What Cloudflare needs to run status.js. See docs/status.md.
+{
+  "name": "clover-status",
+  "main": "status.js",
+  "compatibility_date": "2026-12-01",
+  // Without it, a program can't reach another one of the same account.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  // What is set at Cloudflare stays there: ACCOUNT, the number of the account,
+  // and the secret ANALYTICS_KEY.
+  "keep_vars": true,
+  "vars": {
+    "IDE": "https://ide.clover-notebook.net/",
+    "RELAY": "https://clover-together.slaker.workers.dev",
+    "SIGN_IN": "https://clover-sign-in.slaker.workers.dev",
+  },
+}
