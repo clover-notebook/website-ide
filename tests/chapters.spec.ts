@@ -36,6 +36,10 @@ test("nested chapters keep independent folds, run hidden cells and preserve long
   await page.getByText("3 hidden cells").click();
   await expect(cell.nth(3)).toBeHidden();
   await expect(cell.nth(4)).toBeVisible();
+  // The cells below glide to their new places and can cover the button until then.
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().length))
+    .toBe(0);
   await page.getByText("1 hidden cell", { exact: true }).click();
   await expect(cell.nth(3)).toBeVisible();
   await cell.nth(1).getByText("Code · 301 lines").click();
