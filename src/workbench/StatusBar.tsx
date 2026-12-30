@@ -118,16 +118,18 @@ export function StatusBar({
           {repository.changes.length > 0 && ` · ${repository.changes.length}`}
         </button>
       ) : (
-        <button
-          className={
-            sync.state === "failed" ? "sync-status error" : "sync-status"
-          }
-          title={t("Sync with GitHub")}
-          onClick={() => c.showDialog({ type: "sync" })}
-        >
-          {syncIcon(sync)}
-          {t(syncLabels[sync.state])}
-        </button>
+        c.showRepositories && (
+          <button
+            className={
+              sync.state === "failed" ? "sync-status error" : "sync-status"
+            }
+            title={t("Sync with GitHub")}
+            onClick={() => c.showDialog({ type: "sync" })}
+          >
+            {syncIcon(sync)}
+            {t(syncLabels[sync.state])}
+          </button>
+        )
       )}
       <span className="fill" />
       {editing && (

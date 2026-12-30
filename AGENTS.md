@@ -22,7 +22,7 @@ Clover is a free, open source (MIT) IDE for C and C++ that runs entirely in the 
 | **Not a learning tool**                     | Do not add lessons, exercises or tutorials, or write interface text for students. Learning will be a separate product.                                                      |
 | C and C++, to the same standard             | A feature for one is expected in the other. `cppLanguage` in the code is the parser of both. Ask `src/language.ts` which one a file is, never its extension.                |
 | C23 is a normal standard                    | It has a newer C library than C17 and older. What that library lacks comes from C23_compat.                                                                                 |
-| Everything is bundled                       | Nobody needs an account, and there is no CDN. An optional account is prepared but switched off. The only other sites are GitHub, once the user opens or syncs with it, the helper that signs them in, and our own website, to check an example from a link. Source code goes to GitHub at most. |
+| Everything is bundled                       | Nobody needs an account, and there is no CDN. An optional account is prepared but switched off, and so is coding together until its relay is online. The only other sites are GitHub, once the user opens or syncs with it, the helper that signs them in, and our own website, to check an example from a link. Source code goes to GitHub at most. |
 | The desktop app is a project of its own     | It is in [desktop-ide](https://github.com/clover-notebook/desktop-ide), written in Rust. Both share file formats, themes and behavior, so when you change one of these, say what the app needs too. |
 
 ## Set up and check your work
@@ -104,7 +104,10 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/account/`                       | The optional Clover Notebook account, switched off until it is online                     |
 | `src/sync/`                          | Syncing with a private repository: GitHub calls, storage format, merging                  |
 | `editors/`                           | Notebooks as a part of VS Code, CLion and Code::Blocks. See docs/editors.md.              |
-| `helper/sign-in.js`                  | The one part on a server: exchanges a GitHub sign-in code for a token                     |
+| `src/together/`                      | Coding together: encryption, messages, shared files, the host's and the guest's side      |
+| `src/workbench/together/`            | Its windows and bars, and how the workspace follows the shared files                      |
+| `helper/together/`                   | Its relay at Cloudflare, which passes on what it can't read                               |
+| `helper/sign-in.js`                  | Exchanges a GitHub sign-in code for a token, at Cloudflare                                |
 | `src/repositories/`                  | Opening a GitHub repository, committing to it, getting changes and merging them           |
 | `src/links/`                         | Links that open code: reading and making them, what is official, where the code goes      |
 | `src/markdown/`                      | Markdown files as GitHub shows them: HTML, code colors, links, sanitizing                 |
@@ -180,6 +183,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How two files side by side work:** `Workspace.active` is the one in use, and everything that knows one open file follows it. `Workspace.beside` is the other. `sideBySide.ts` has the rules, and `SideBySide.tsx` makes a file active before a click or a key in it is handled. What is drawn for a file therefore takes that file, never the active one.
 
 **How the Clover Notebook account works:** it is optional, separate from GitHub, and switched off while the address in `src/account/setup.ts` is empty. Then nothing of it may show or be asked for, which a browser test checks. Nothing in Clover may ever need it. `account.js` is a copy: the account's own repository has the original, and says how to try the button and switch it on. Only Celeste decides when.
+
+**How coding together works:** each guest is connected only to the browser of the person who shares (`host.ts`), through a relay that sees nothing but encrypted messages. So the host's browser alone decides who gets in and whose changes count: never leave such a decision to the guest's page or the relay. `lock.ts` has the encryption, and changing it needs a new version number. `document.ts` keeps the files as a Yjs document. `useSharedWorkspace.ts` compares the workspace before and after each change and sends the difference, so features change files as always and need nothing of their own. A new field of `Doc` or `Workspace` is not shared until `document.ts` knows it. Set the workspace with a function of the latest one, or text that someone else just wrote is lost. A guest's visit is never saved, and `Commands.showRepositories` is missing then, as is all that is about the user's own work. All of it is hidden while `setup.ts` has no address. [docs/together.md](docs/together.md) says what is shared, and [docs/together-relay.md](docs/together-relay.md) how the relay goes online.
 
 **How changes since a commit are shown:** a click in the Commit panel reaches `useFileChanges.ts`, which gets the committed version by its hash (`readCommitted` in `useRepository.ts`). `editor/changes.ts` marks the differences in the normal editor with `@codemirror/merge`, and `compareText.ts` finds them line by line first, because the library's own comparison gives up on long files. A notebook is compared as one Markdown text (`repositories/compare.ts`) that can't be edited.
 

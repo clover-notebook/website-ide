@@ -14,6 +14,7 @@ Clover Notebook is a local-first C and C++ workspace for the browser. Edit a C o
 - [Write code](editor.md): suggestions, fixes, search, renaming, Vim
 - [Shortcuts](shortcuts.md)
 - [Files and projects](files.md): folders, history, tabs, and where your work is kept
+- [Code together](together.md): several people in one workspace, with a link
 - [Every file type, and printing](file-types.md): pictures, PDF, Markdown, JSON, tables
 - [GitHub](github.md): sync between devices, commit to a repository, links that open code
 
@@ -38,3 +39,4 @@ Clover Notebook is a local-first C and C++ workspace for the browser. Edit a C o
 
 - [Build and host it yourself](development.md), and the [builds that were published](https://github.com/clover-notebook/website-ide/actions/workflows/pages.yml)
 - [How “Sign in with GitHub” was set up](github-sign-in.md)
+- [Put the relay for coding together online](together-relay.md)

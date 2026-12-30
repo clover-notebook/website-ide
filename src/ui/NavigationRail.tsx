@@ -68,6 +68,8 @@ function savedWidth() {
 }
 
 type Props = {
+  // In someone else's workspace, which has nothing to do with one's GitHub.
+  visiting: boolean;
   narrow: boolean;
   side: Side | null;
   select: (side: Side) => void;
@@ -196,17 +198,22 @@ export function NavigationRail(p: Props) {
         data-dragging={drag ? "" : undefined}
       >
         <div className="rail-items" id="rail-items">
-          {panels.map(([name, Icon]) =>
-            item(
-              t(name),
-              <Icon />,
-              t(captions[name]),
-              () => p.select(name),
-              p.side === name,
-              t(name),
-              name,
-            ),
-          )}
+          {panels
+            .filter(
+              ([name]) =>
+                !p.visiting || (name !== "GitHub" && name !== "Commit"),
+            )
+            .map(([name, Icon]) =>
+              item(
+                t(name),
+                <Icon />,
+                t(captions[name]),
+                () => p.select(name),
+                p.side === name,
+                t(name),
+                name,
+              ),
+            )}
           <span className="fill" />
           {item(t("Shortcuts"), <Keyboard />, t("Shortcuts"), p.shortcuts)}
           {item(

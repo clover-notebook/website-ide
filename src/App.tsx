@@ -152,6 +152,19 @@ import {
   type CloverAccount,
 } from "./workbench/useCloverAccount";
 import { Tour } from "./workbench/tour/Tour";
+import { useTogether, type Together } from "./workbench/together/useTogether";
+import {
+  othersOf,
+  useBench,
+  useSharedWorkspace,
+} from "./workbench/together/useSharedWorkspace";
+import { TogetherButton } from "./workbench/together/People";
+import { AskingBar, TogetherDialog } from "./workbench/together/TogetherDialog";
+import { JoinDialog } from "./workbench/together/JoinDialog";
+import { VisitBar } from "./workbench/together/VisitBar";
+import { useSettled } from "./workbench/together/useSettled";
+import { largestShared, mostSharedFiles, sizeOf } from "./together/limits";
+import { mergeCells } from "./mergeCells";
 import { TourInvite } from "./workbench/tour/TourInvite";
 import {
   menuButtons,
@@ -226,6 +239,7 @@ import {
   closeTabs,
   copyFolder,
   emptyWorkspace,
+  freeWorkspaceName,
   filesInside,
   insertFile,
   isCEditor,
@@ -241,7 +255,7 @@ import {
   withCells,
 } from "./workspace";
 import { changeZoom } from "./zoom";
-import { t } from "./i18n/translate";
+import { formatNumber, t } from "./i18n/translate";
 import { useLanguage } from "./i18n/useLanguage";
 
 const AddLibraryDialog = lazy(() =>
@@ -261,6 +275,16 @@ type Arrival = {
   temporary?: boolean;
   // What to say once it is there.
   notice?: string;
+  visit?: Visit;
+};
+// While someone else's workspace is open. It is never saved in this browser.
+type Visit = {
+  // The user's own work, which stays in storage as it is.
+  own: Saved;
+  // Whether storage holds exactly that.
+  kept: boolean;
+  // Who shares the workspace.
+  person: string;
 };
 
 const emptyProblems: Problem[] = [];
@@ -297,6 +321,7 @@ export default function App({
   // Here, so that it stays open when another workspace opens.
   const terminalWindow = useTerminalWindow();
   const openedLink = useOpenedLink();
+  const together = useTogether();
   return (
     <Workbench
       key={current.epoch}
@@ -314,6 +339,7 @@ export default function App({
       switched={current.epoch > 0}
       arrival={current.arrival}
       openedLink={openedLink}
+      together={together}
       activate={(data, arrival) =>
         activate({ data, arrival, epoch: current.epoch + 1 })
       }
@@ -340,8 +366,10 @@ function Workbench({
     side: startSide = "Explorer",
     temporary = false,
     notice: greeting,
+    visit,
   } = {},
   openedLink,
+  together,
   activate,
 }: {
   initial: Saved;
@@ -358,13 +386,15 @@ function Workbench({
   switched: boolean;
   arrival?: Arrival;
   openedLink: LinkState;
+  together: Together;
   activate: (next: Saved, arrival?: Arrival) => void;
 }) {
   // Stays undefined until it changes, so that opening Clover saves nothing.
   const [savedOthers, setOthers] = useState(initial.others);
   const others = savedOthers ?? noProjects;
-  const [w, setWorkspace] = useState(initial.workspace),
-    [s, setSettings] = useState(initial.settings);
+  const shared = useSharedWorkspace(initial.workspace, together, !!visit);
+  const { workspace: w, setWorkspace, live: liveWorkspace } = shared;
+  const [s, setSettings] = useState(initial.settings);
   const history = useHistory(w, setWorkspace, initial.versions);
   useZoom(s.zoom);
   const narrow = useNarrow();
@@ -379,8 +409,6 @@ function Workbench({
       : file
         ? [file]
         : [];
-  const liveWorkspace = useRef(w);
-  liveWorkspace.current = w;
   const headerDocs = useHeaderDocs(userLibraries.list);
   const liveHeaders = useRef(headerDocs);
   liveHeaders.current = headerDocs;
@@ -408,7 +436,9 @@ function Workbench({
   }, []);
   const [dialog, showDialog] = useState<Dialog | null>(() =>
     // Say it at once, before the user starts to rely on the code.
-    switched && initial.workspace.untrusted ? { type: "trust" } : null,
+    switched && initial.workspace.untrusted && !visit
+      ? { type: "trust" }
+      : null,
   );
   const { menu, openMenu, menuAt, menuBeside, closeMenu } = useMenu(
     s.zoom,
@@ -455,13 +485,21 @@ function Workbench({
     if (!terminalView) r.setPanel(null);
   };
   const save = useAutosave({
-    data: {
-      workspace: w,
-      settings: s,
-      versions: history.steps,
-      others: savedOthers,
-    },
-    initial: switched && !temporary ? undefined : initial,
+    data: visit
+      ? { ...visit.own, settings: s }
+      : {
+          workspace: w,
+          settings: s,
+          versions: history.steps,
+          others: savedOthers,
+        },
+    initial: visit
+      ? visit.kept
+        ? visit.own
+        : undefined
+      : switched && !temporary
+        ? undefined
+        : initial,
     temporary,
     writable,
     space,
@@ -490,7 +528,9 @@ function Workbench({
     ? cloverAccountActions(cloverAccount, notify)
     : [];
   const sync = useSync({
-    connection,
+    // The user's own work rests during a visit, and the visited files are the
+    // host's.
+    connection: visit ? { ...connection, turn: "waiting" } : connection,
     fetcher: signIn.fetcher,
     workspace: w,
     others,
@@ -531,6 +571,13 @@ function Workbench({
   });
   const { editors, selected, select, currentId, currentEditor, open } =
     navigation;
+  shared.editors.current = editors;
+  shared.onReceive.current = () => {
+    if (r.busy || r.profile || r.coverage || r.problems.length)
+      r.clearProblems();
+  };
+  shared.onRefused.current = () =>
+    notify(t("You can only look here. Ask to be allowed to edit."), "hint");
   const { searchWorkspace, searchEditor } = useSearchShortcuts(
     side,
     setSide,
@@ -574,6 +621,10 @@ function Workbench({
     notify,
   });
   const markdownExport = useMarkdownExport(w.files, notify);
+  // Another workspace can't take the place of this one now.
+  const codingTogether = !!together.host || !!visit;
+  const leaveFirst = () =>
+    visit ? t("Leave this workspace first.") : t("Stop coding together first.");
   function switchTo(
     project: Project,
     {
@@ -584,6 +635,7 @@ function Workbench({
   ) {
     if (r.busy)
       return notify(t("Finish or stop the current run first."), "hint");
+    if (codingTogether) return notify(leaveFirst(), "hint");
     activate(
       {
         ...project,
@@ -602,7 +654,8 @@ function Workbench({
     fetcher: signIn.fetcher,
     workspace: w,
     others,
-    busy: r.busy,
+    // A repository that opens meanwhile waits in the list.
+    busy: r.busy || codingTogether,
     setWorkspace: history.because({ kind: "received" }),
     changeFiles: (kind) => history.because({ kind }),
     addOther(project) {
@@ -618,6 +671,10 @@ function Workbench({
     ready: repositoryKeys.ready && signIn.ready,
     repository,
     busy: r.busy,
+    blocked: codingTogether ? leaveFirst() : undefined,
+    askToJoin: together.available
+      ? (invitation) => showDialog({ type: "join", invitation })
+      : undefined,
     projects: () => [{ workspace: w, versions: history.flush() }, ...others],
     showSnippet(project, replaces) {
       const current = { workspace: w, versions: history.flush() };
@@ -671,6 +728,7 @@ function Workbench({
     if (workspace === w) {
       if (r.busy)
         return notify(t("Finish or stop the current run first."), "hint");
+      if (codingTogether) return notify(leaveFirst(), "hint");
       const [next, ...rest] = others.length
         ? others
         : [{ workspace: emptyWorkspace(t("My workspace")), versions: [] }];
@@ -698,6 +756,102 @@ function Workbench({
       hideOverlay,
       notify,
     });
+
+  const askingSettled = useSettled(together.host?.state.asking[0]?.connection);
+  const members = (together.host ?? (visit ? together.guest : undefined))?.state
+    .members;
+  const memberList = members && JSON.stringify(members);
+  useEffect(() => shared.drawCarets(), [memberList]);
+  useEffect(() => shared.moved(currentId()), [file?.id, together.host]);
+  async function shareWorkspace(name: string) {
+    if (
+      sizeOf(liveWorkspace.current) > largestShared ||
+      liveWorkspace.current.files.length > mostSharedFiles
+    )
+      return t(
+        "This workspace is too large. Up to {size} MB and {count} files work.",
+        {
+          size: largestShared / 1024 / 1024,
+          count: formatNumber(mostSharedFiles),
+        },
+      );
+    await together.start(name, () => liveWorkspace.current);
+  }
+  function goToMember(id: number) {
+    const session = together.session.current;
+    const found = session?.places.find((place) => place.id === id);
+    const place = found?.place && shared.locate(found.place);
+    if (!place) return;
+    return () => {
+      close();
+      open(place);
+    };
+  }
+  useBench(together, {
+    arrive(session) {
+      const person =
+        session.state.members.find(({ id }) => id === 0)?.name ?? "";
+      const start: Workspace = {
+        ...emptyWorkspace(session.files.name || person),
+        untrusted: { person },
+      };
+      let { workspace } = session.files.receiveAll(start);
+      // Begins where the other person is.
+      const at = session.places.find(({ id }) => id === 0)?.place?.file;
+      const shown = workspace.files.find(({ id }) => id === at);
+      if (shown) workspace = openTabs(workspace, shown);
+      const versions = history.flush();
+      const own = {
+        workspace: liveWorkspace.current,
+        settings: s,
+        versions,
+        others: savedOthers,
+      };
+      const kept = save.healthy && !save.dirty && versions === history.steps;
+      activate(
+        { workspace, settings: s, versions: [] },
+        { visit: { own, kept, person } },
+      );
+    },
+    receive: shared.receive,
+    places: shared.drawCarets,
+  });
+  // Back to the user's own work, after someone else's was open.
+  function endVisit() {
+    together.forget();
+    activate({ ...visit!.own, settings: s });
+  }
+  function keepVisited() {
+    const { workspace, versions, others = [] } = visit!.own;
+    const names = [workspace, ...others.map((p) => p.workspace)];
+    together.forget();
+    activate(
+      {
+        workspace: {
+          ...liveWorkspace.current,
+          name: freeWorkspaceName(
+            w.name,
+            names.map(({ name }) => name),
+          ),
+        },
+        settings: s,
+        versions: history.flush(),
+        others: [{ workspace, versions }, ...others],
+      },
+      { notice: t("Kept as a workspace of your own") },
+    );
+  }
+  // Closing the page would end it for the others, or lose what only it has.
+  const guest = visit && together.guest?.state;
+  const mustStay =
+    othersOf(together.host?.state.members ?? [], 0).length > 0 ||
+    (!!guest && (guest.phase === "over" || !guest.connected));
+  useEffect(() => {
+    if (!mustStay) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [mustStay]);
 
   const [focused, setFocused] = useState(false);
   const touring = dialog?.type === "tour";
@@ -734,6 +888,18 @@ function Workbench({
       r.clearProblems();
   }
   const update = (f: Doc) => patchFile(f.id, () => f);
+  // From an editor, which can be a moment ahead of what React has drawn.
+  function writeText(file: string, cell: string | undefined, source: string) {
+    if (source === shared.textNow(cell ?? file)) return;
+    patchFile(file, (doc) =>
+      cell && doc.cells
+        ? withCells(
+            doc,
+            doc.cells.map((c) => (c.id === cell ? { ...c, source } : c)),
+          )
+        : { ...doc, source },
+    );
+  }
   function onProblem(p: Problem) {
     if (!p.file) {
       r.show("Terminal");
@@ -932,7 +1098,11 @@ function Workbench({
     print: (files = file ? [file] : w.files) => print(files),
     printFolder: (folder) => print(filesInside(w, folder)),
     exportFile: () => fileCommands.exportFile(),
-    create: naming.create,
+    create(purpose, ...rest) {
+      if (purpose === "New workspace" && codingTogether)
+        return notify(leaveFirst(), "hint");
+      naming.create(purpose, ...rest);
+    },
     async openTutorial(kind) {
       const name = tutorialNames[kind];
       const existing = w.files.find((f) => f.name === name);
@@ -954,7 +1124,10 @@ function Workbench({
     renameFolder: naming.renameFolder,
     setAllFolders: tree.setAllFolders,
     pickFiles: () => filePicker.current?.click(),
-    pickFolder: () => pickFolder((files) => void openFolder(files)),
+    pickFolder() {
+      if (codingTogether) return notify(leaveFirst(), "hint");
+      pickFolder((files) => void openFolder(files));
+    },
     open,
     closeTabs: (files) => setWorkspace((old) => closeTabs(old, files)),
     openBeside: narrow
@@ -1029,16 +1202,18 @@ function Workbench({
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
     showSide: setSide,
     toggleSide: (item) => setSide(side === item ? null : item),
-    showRepositories() {
-      setSide("GitHub");
-      // After the panel appears and the menu has given its focus back.
-      requestAnimationFrame(() =>
-        (
-          document.getElementById("find-repository") ??
-          document.querySelector<HTMLElement>(".github-panel button")
-        )?.focus(),
-      );
-    },
+    showRepositories: visit
+      ? undefined
+      : () => {
+          setSide("GitHub");
+          // After the panel appears and the menu has given its focus back.
+          requestAnimationFrame(() =>
+            (
+              document.getElementById("find-repository") ??
+              document.querySelector<HTMLElement>(".github-panel button")
+            )?.focus(),
+          );
+        },
     searchWorkspace,
     toggleSidebar: () => setSide(side ? null : "Explorer"),
     togglePanel: (panel) => {
@@ -1074,6 +1249,9 @@ function Workbench({
         : () => showDialog({ type: "commits", path });
     },
     toggleAuthors: lineAuthors.toggle,
+    codeTogether: together.available
+      ? () => showDialog({ type: "together" })
+      : undefined,
   };
   const vim = useVim({
     enabled: s.vim,
@@ -1258,6 +1436,8 @@ function Workbench({
         libraries: userLibraries.list,
       },
       text: c?.source ?? f.source,
+      latest: () => shared.textNow(id),
+      readOnly: !shared.mayEdit,
       name: c
         ? `cell-${i + 1}${languageOf(f) === "c++" ? ".cpp" : ".c"}`
         : f.name,
@@ -1269,15 +1449,20 @@ function Workbench({
           : emptyProblems,
       onSleep: (wake) => editors.current.sleeps(id, wake),
       onReady: (v) => {
-        if (v) editors.current.ready(id, v);
-        else editors.current.gone(id);
+        if (v) {
+          editors.current.ready(id, v);
+          shared.drawCarets();
+        } else editors.current.gone(id);
       },
       onFocus: () => {
         select(id);
       },
       vim: vim.host,
       onVimFailed: vim.onFailed,
-      onPosition: (a, b) => navigation.setPosition([a, b]),
+      onPosition: (a, b) => {
+        navigation.setPosition([a, b]);
+        shared.moved(id);
+      },
       onRun: (advance) => {
         r.run(f, c ? i : undefined);
         if (c && advance) {
@@ -1285,12 +1470,7 @@ function Workbench({
           else addCell.current("code");
         }
       },
-      onChange: (text) => {
-        if (c && f.cells && text !== c.source) {
-          const next = f.cells.with(i, { ...c, source: text });
-          update(withCells(f, next));
-        } else if (!c && text !== f.source) update({ ...f, source: text });
-      },
+      onChange: (text) => writeText(f.id, c?.id, text),
     };
   }
 
@@ -1314,7 +1494,11 @@ function Workbench({
           active={selected}
           chooseMode={() => showDialog({ type: "execution" })}
           select={select}
-          change={(cells) => update(withCells(doc, cells))}
+          change={(cells) =>
+            patchFile(doc.id, (now) =>
+              withCells(now, mergeCells(doc.cells!, cells, now.cells ?? [])),
+            )
+          }
           editor={(i) => editor(doc, i)}
           runner={r}
           // Commands from outside go to the notebook in use.
@@ -1534,6 +1718,14 @@ function Workbench({
         menuAt={menuAt}
         commands={commands}
       >
+        {together.available &&
+          !(visit && together.guest?.state.phase === "over") && (
+            <TogetherButton
+              members={members}
+              asking={together.host?.state.asking.length ?? 0}
+              open={() => showDialog({ type: "together" })}
+            />
+          )}
         {cloverAccount && (
           <CloverAccountButton
             account={cloverAccount}
@@ -1554,6 +1746,7 @@ function Workbench({
           key={narrow ? "overlay" : "docked"}
           narrow={narrow}
           side={side}
+          visiting={!!visit}
           select={(item) =>
             item === "Search" && side !== "Search"
               ? searchWorkspace()
@@ -1635,7 +1828,9 @@ function Workbench({
                 ? () => showDialog({ type: "workspaces" })
                 : undefined
             }
-            renameWorkspace={() => naming.create("Rename workspace")}
+            renameWorkspace={
+              visit ? undefined : () => naming.create("Rename workspace")
+            }
             userLibraries={{
               list: userLibraries.list,
               states: libraryChecks.states,
@@ -1747,7 +1942,7 @@ function Workbench({
           <TabBar
             workspace={w}
             file={file}
-            save={save}
+            save={visit ? undefined : save}
             menus={menus}
             menuAt={menuAt}
             fileMenu={(e, files) =>
@@ -1755,6 +1950,18 @@ function Workbench({
             }
             commands={commands}
           />
+          {together.host && (
+            <AskingBar host={together.host} settled={askingSettled} />
+          )}
+          {visit && together.guest && (
+            <VisitBar
+              guest={together.guest}
+              person={visit.person}
+              leave={together.stop}
+              keep={keepVisited}
+              close={endVisit}
+            />
+          )}
           {w.untrusted && (
             <TrustBar ask={() => showDialog({ type: "trust" })} />
           )}
@@ -2102,6 +2309,24 @@ function Workbench({
           repository={repository}
           signIn={signIn}
           retry={() => void links.openRepository(dialog.link)}
+          close={close}
+        />
+      )}
+      {dialog?.type === "together" && (
+        <TogetherDialog
+          together={together}
+          suggested={account?.login ?? ""}
+          start={shareWorkspace}
+          goTo={(member) => goToMember(member.id)}
+          notify={notify}
+          close={close}
+        />
+      )}
+      {dialog?.type === "join" && (
+        <JoinDialog
+          invitation={dialog.invitation}
+          together={together}
+          suggested={account?.login ?? ""}
           close={close}
         />
       )}

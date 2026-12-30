@@ -11,6 +11,13 @@ export class Editors {
     this.sleeping.get(id)?.();
     return this.views.get(id);
   }
+  // Only one that exists already.
+  peek(id: string) {
+    return this.views.get(id);
+  }
+  entries() {
+    return [...this.views];
+  }
   // Only those that exist already.
   created() {
     return [...this.views.values()];

@@ -68,7 +68,7 @@ export type Workspace = {
   // Present while it holds code from a link that the user has not trusted yet.
   // Nothing in it runs until then, and it is not synced. The value says which
   // repository the code is from, if any: "owner/name".
-  untrusted?: { repository?: string };
+  untrusted?: { repository?: string; person?: string };
 };
 // The branch as it was when it was opened or last committed to. The workspace's
 // changes are its differences from this.

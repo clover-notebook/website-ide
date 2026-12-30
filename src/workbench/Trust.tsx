@@ -14,7 +14,7 @@ const settleTime = 700;
 
 // Before code from a link runs for the first time, and once when it opens.
 export function TrustDialog({
-  untrusted: { repository },
+  untrusted: { repository, person },
   running,
   confirm,
   close,
@@ -40,9 +40,14 @@ export function TrustDialog({
                 repository,
               },
             )
-          : t(
-              "It comes from a link. It is not official code of Clover Notebook, and anyone can make such a link.",
-            )}
+          : person
+            ? rich(
+                "<b>{person}</b> shares it with you, and everyone who can edit it can change it at any time.",
+                { b: (text) => <b className="code-origin">{text}</b>, person },
+              )
+            : t(
+                "It comes from a link. It is not official code of Clover Notebook, and anyone can make such a link.",
+              )}
       </p>
       <p>
         {t(

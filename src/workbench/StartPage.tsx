@@ -81,14 +81,18 @@ export function StartPage({
               <FileInput />
               {t("Open files")}
             </button>
-            <button onClick={c.pickFolder}>
-              <FolderOpen />
-              {t("Open folder")}
-            </button>
-            <button onClick={c.showRepositories}>
-              <FolderGit2 />
-              {t("Open repository")}
-            </button>
+            {c.showRepositories && (
+              <>
+                <button onClick={c.pickFolder}>
+                  <FolderOpen />
+                  {t("Open folder")}
+                </button>
+                <button onClick={c.showRepositories}>
+                  <FolderGit2 />
+                  {t("Open repository")}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="start-columns">
