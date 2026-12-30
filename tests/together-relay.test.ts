@@ -155,6 +155,39 @@ test("several people write in one file at the same time", async () => {
   await until("it ended", () => bo.ending === "ended" && cy.ending === "ended");
 });
 
+test("only what changed becomes a message", async () => {
+  const host = await new Host().share(workspace(doc("a", "int ;\n")));
+  const guest = await join(host);
+  const cursor = (person: Host | Guest, at: number) =>
+    person.session.moveTo(person.session.files.place({ file: "a" }, at, at));
+  cursor(host, 0);
+  cursor(guest, 4);
+  await until("the cursor", () => host.session.places.length);
+  await new Promise((done) => setTimeout(done, 100));
+
+  seen.length = 0;
+  let text = "int ";
+  for (const letter of "total") {
+    text += letter;
+    guest.write("a", text + ";\n");
+    cursor(guest, text.length);
+    await until("the letter", () => host.text("a") === text + ";\n");
+    // Everyone's editor tells where it is after each change.
+    cursor(host, 0);
+  }
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal(seen.length, "total".length);
+  const [{ place }] = host.session.places;
+  assert.equal(host.session.files.find(place)?.head, text.length);
+
+  cursor(guest, 0);
+  await until(
+    "the cursor moved",
+    () => host.session.files.find(host.session.places[0].place)?.head === 0,
+  );
+  await host.session.stop();
+});
+
 test("the relay sees no names, code or codes", async () => {
   seen.length = 0;
   const secret = "int very_secret_name;";

@@ -11,6 +11,7 @@ import {
   type Message,
   type Note,
   type Place,
+  samePlace,
 } from "./messages.ts";
 import { Pending } from "./pending.ts";
 import { GuestConnection, type Closed } from "./relay.ts";
@@ -233,6 +234,7 @@ export class GuestSession {
   }
 
   moveTo(place?: Place) {
+    if (samePlace(place, this.place)) return;
     this.place = place;
     if (!this.connected) return;
     // A position in letters that the others don't have yet means nothing.
