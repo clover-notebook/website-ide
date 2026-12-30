@@ -14,6 +14,7 @@ import {
   type Note,
   type Place,
   type Role,
+  samePlace,
 } from "./messages.ts";
 import { Pending } from "./pending.ts";
 import { HostConnection } from "./relay.ts";
@@ -379,6 +380,7 @@ export class HostSession {
     );
   }
   moveTo(place?: Place) {
+    if (samePlace(place, this.place)) return;
     this.place = place;
     // A position in letters that the others don't have yet means nothing.
     for (const guest of this.guests) guest.changes.flush();

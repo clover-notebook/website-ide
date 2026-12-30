@@ -32,6 +32,10 @@ export type Place = {
   anchor?: unknown;
   head?: unknown;
 };
+// While someone writes, their cursor stays at the same letter, and so do those
+// of everyone else. That goes without saying, which saves most messages.
+export const samePlace = (one?: Place, other?: Place) =>
+  JSON.stringify(one) === JSON.stringify(other);
 
 export type Note =
   // From a guest. `ticket` lets someone back in who was in already.
