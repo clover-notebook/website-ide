@@ -52,6 +52,7 @@ async function start(
     change(edit: (w: Workspace) => Workspace) {
       w = edit(w) as Opened;
     },
+    look: () => pullChanges(session, () => w, w.repository),
     async pull() {
       const pull = await pullChanges(session, () => w, w.repository);
       if (pull) w = pull.apply(w) as Opened;
@@ -216,6 +217,42 @@ test("a conflict must be solved before the next step", async () => {
   await assert.rejects(project.pull(), /Solve the conflicts/);
   project.change(write("main.c", "a\nboth\nc\n"));
   await assert.rejects(project.commit(), /Get the changes first/);
+});
+
+test("GitHub's version can replace files that clash, and only those", async () => {
+  const project = await start({
+    "main.c": "a\nb\nc\n",
+    "list.c": "1\n2\n3\n4\n",
+    "logo.png": Uint8Array.of(0, 1),
+  });
+  project.change(write("main.c", "A\nmine\nc\n"));
+  project.change(write("list.c", "one\n2\n3\n4\n"));
+  const logo = project.w.files.find((f) => f.name === "logo.png")!;
+  project.change((w) =>
+    patchDoc(w, logo.id, (doc) => ({ ...doc, bytes: Uint8Array.of(0, 2) })),
+  );
+  await project.github.edit({
+    "main.c": "a\ntheirs\nc\n",
+    "list.c": "1\n2\n3\nfour\n",
+    "logo.png": Uint8Array.of(0, 3),
+  });
+  const before = project.w;
+  const pull = (await project.look())!;
+  assert.deepEqual(pull.clashes, ["logo.png", "main.c"]);
+  assert.equal(project.w, before);
+
+  const both = pull.apply(before).files;
+  assert.match(both.find((f) => f.name === "main.c")!.source, /Your version/);
+  project.change((w) => pull.apply(w, "theirs"));
+  assert.equal(project.text()["main.c"], "a\ntheirs\nc\n");
+  assert.equal(project.text()["list.c"], "one\n2\n3\nfour\n");
+  assert.deepEqual(
+    project.w.files.find((f) => f.id === logo.id)!.bytes,
+    Uint8Array.of(0, 3),
+  );
+  assert.equal(project.w.files.length, 3);
+  assert.deepEqual(await project.changes(), ["changed list.c"]);
+  assert.equal(await project.pull(), undefined);
 });
 
 test("a change wins over a deletion, and pictures keep two files", async () => {
