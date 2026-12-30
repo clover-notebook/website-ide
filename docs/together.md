@@ -56,7 +56,7 @@ Up to 15 guests at once, 20 MB and 3,000 files in a workspace. Close other work 
 
 ## For other programs
 
-The [desktop app](https://github.com/clover-notebook/desktop-ide) doesn't have this yet. To join the same sessions, a program needs:
+The [desktop app](https://github.com/clover-notebook/desktop-ide) works in the same sessions, with its part in `crates/together`. Change both together. What they share:
 
 - the link (`src/together/link.ts`) and the relay's messages (`helper/together/relay.js`)
 - the encryption (`src/together/lock.ts`): ECDH with P-256, HKDF with SHA-256, AES-256-GCM

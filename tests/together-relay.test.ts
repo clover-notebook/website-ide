@@ -11,6 +11,8 @@ import { closing } from "../src/together/relay.ts";
 import { startRelay } from "./relay.ts";
 
 const site = "https://ide.test";
+// How the desktop app calls itself.
+const app = "clover-notebook://desktop";
 let relay: Awaited<ReturnType<typeof startRelay>>;
 // Everything that went through the relay, as it could see it.
 const seen: Uint8Array[] = [];
@@ -18,7 +20,7 @@ const NodeSocket = globalThis.WebSocket;
 let origin = site;
 
 before(async () => {
-  relay = await startRelay(site);
+  relay = await startRelay(`${site} ${app}`);
   // Browsers say by themselves which site a page is from.
   globalThis.WebSocket = class extends NodeSocket {
     constructor(address: string | URL, protocols?: string | string[]) {
@@ -343,6 +345,8 @@ test("the relay takes only the host for the host", async () => {
   ] as const)
     assert.notEqual(await socket(path, [...protocols]).closed, 1000);
   // Nobody there.
+  assert.equal(await socket(`/room/${room}`, [speak]).closed, closing.noHost);
+  origin = app;
   assert.equal(await socket(`/room/${room}`, [speak]).closed, closing.noHost);
   origin = "https://evil.test";
   assert.notEqual(
