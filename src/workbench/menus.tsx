@@ -36,6 +36,7 @@ import {
   SlidersHorizontal,
   SquareTerminal,
   Trash2,
+  Users,
   Waypoints,
   Workflow,
   X,
@@ -132,12 +133,16 @@ export function applicationMenus(
         do: () => c.create("New folder"),
         icon: <FolderPlus />,
       },
-      {
-        label: t("New workspace…"),
-        do: () => c.create("New workspace"),
-        disabled: r.busy,
-        icon: <Folders />,
-      },
+      ...(c.showRepositories
+        ? [
+            {
+              label: t("New workspace…"),
+              do: () => c.create("New workspace"),
+              disabled: r.busy,
+              icon: <Folders />,
+            },
+          ]
+        : []),
       ...(hasOthers
         ? [
             {
@@ -153,11 +158,15 @@ export function applicationMenus(
         key: "Ctrl O",
         icon: <FileInput />,
       },
-      {
-        label: t("Open folder…"),
-        do: c.pickFolder,
-        icon: <FolderOpen />,
-      },
+      ...(c.showRepositories
+        ? [
+            {
+              label: t("Open folder…"),
+              do: c.pickFolder,
+              icon: <FolderOpen />,
+            },
+          ]
+        : []),
       {
         label: t("Download file"),
         do: () => c.exportFile(),
@@ -187,20 +196,34 @@ export function applicationMenus(
         ...openInApp(c, w),
         disabled: !w.files.length && !w.folders?.length,
       },
-      {
-        label: t("Saved work and storage…"),
-        do: () => c.showDialog({ type: "storage" }),
-      },
-      {
-        label: t("Open GitHub repository…"),
-        icon: <FolderGit2 />,
-        do: c.showRepositories,
-      },
-      {
-        label: t("Sync with GitHub…"),
-        icon: <Cloud />,
-        do: () => c.showDialog({ type: "sync" }),
-      },
+      ...(c.codeTogether
+        ? [
+            {
+              label: t("Code together…"),
+              icon: <Users />,
+              do: c.codeTogether,
+            },
+          ]
+        : []),
+      // All about the user's own work, which rests during a visit.
+      ...(c.showRepositories
+        ? [
+            {
+              label: t("Saved work and storage…"),
+              do: () => c.showDialog({ type: "storage" }),
+            },
+            {
+              label: t("Open GitHub repository…"),
+              icon: <FolderGit2 />,
+              do: c.showRepositories,
+            },
+            {
+              label: t("Sync with GitHub…"),
+              icon: <Cloud />,
+              do: () => c.showDialog({ type: "sync" }),
+            },
+          ]
+        : []),
       {
         label: t("Save snapshot"),
         do: () => file && c.snapshot([file]),
@@ -486,8 +509,12 @@ export function paletteActions(c: Commands, s: Settings): Action[] {
       key: "Ctrl Shift F",
       do: c.searchWorkspace,
     },
-    { label: "GitHub", do: c.showRepositories },
-    { label: t("Commit"), do: () => c.showSide("Commit") },
+    ...(c.showRepositories
+      ? [
+          { label: "GitHub", do: c.showRepositories },
+          { label: t("Commit"), do: () => c.showSide("Commit") },
+        ]
+      : []),
     { label: t("Variables"), do: () => c.showSide("Variables") },
     { label: t("Debugger"), do: () => c.showSide("Debugger") },
     { label: t("TODO Explorer"), do: () => c.showSide("TODO Explorer") },
@@ -595,7 +622,9 @@ export function workspaceActions(
     ...newItems(c, ""),
     pasteInto(c, state.canPaste, ""),
     { label: t("Open files…"), icon: <FileInput />, do: c.pickFiles },
-    { label: t("Open folder…"), icon: <FolderOpen />, do: c.pickFolder },
+    ...(c.showRepositories
+      ? [{ label: t("Open folder…"), icon: <FolderOpen />, do: c.pickFolder }]
+      : []),
     ...allFolderItems(c, state),
     {
       label: t("Download workspace ZIP"),
@@ -607,11 +636,15 @@ export function workspaceActions(
       ...openInApp(c, w),
       disabled: !w.files.length && !w.folders?.length,
     },
-    {
-      label: t("Rename workspace"),
-      icon: <Pencil />,
-      do: () => c.create("Rename workspace"),
-    },
+    ...(c.showRepositories
+      ? [
+          {
+            label: t("Rename workspace"),
+            icon: <Pencil />,
+            do: () => c.create("Rename workspace"),
+          },
+        ]
+      : []),
   ];
 }
 
@@ -708,7 +741,7 @@ export const accountActions = (
     do: () => {},
     content: <ConnectedAs account={account} />,
   },
-  ...(from === "bar"
+  ...(from === "bar" && c.showRepositories
     ? [
         {
           label: t("Your repositories"),

@@ -57,7 +57,7 @@ export function FileTree({
   fileMenu: (e: MouseEvent, files: Doc[]) => void;
   paste?: () => void;
   switchWorkspace?: () => void;
-  renameWorkspace: () => void;
+  renameWorkspace?: () => void;
 }) {
   const { checked, toggle, selecting } = selection;
   const dragged = useRef<Dragged | null>(null);
@@ -137,13 +137,15 @@ export function FileTree({
             <Folders />
           </IconButton>
         )}
-        <IconButton
-          label={t("Rename workspace")}
-          textLabel={t("Rename")}
-          onClick={renameWorkspace}
-        >
-          <MoreHorizontal />
-        </IconButton>
+        {renameWorkspace && (
+          <IconButton
+            label={t("Rename workspace")}
+            textLabel={t("Rename")}
+            onClick={renameWorkspace}
+          >
+            <MoreHorizontal />
+          </IconButton>
+        )}
       </div>
       <div
         className={selecting ? "files-scroll selecting" : "files-scroll"}

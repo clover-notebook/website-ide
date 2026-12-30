@@ -7,6 +7,7 @@ import { askClang, parameterHints } from "../editor/hints";
 import { inlineMessages } from "../editor/inline";
 import { fixActions, fixHere } from "../editor/quickFixes";
 import type { Fix } from "../fixes/fixes";
+import { otherCarets } from "../editor/otherCarets";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Compartment,
@@ -354,6 +355,10 @@ export type EditorProps = {
   completionScope: { file: Doc; files: Doc[]; libraries: UserLibrary[] };
   identity: string;
   text: string;
+  // The text as it is now, which can be newer than `text` while others write.
+  latest: () => string | undefined;
+  // Whether only others can write here.
+  readOnly?: boolean;
   name: string;
   mini?: boolean;
   coverage?: CoverageLine[];
@@ -401,6 +406,7 @@ export function Editor(p: EditorProps) {
   const changes = useRef(new Compartment());
   const authors = useRef(new Compartment());
   const vimKeys = useRef(new Compartment());
+  const locked = useRef(new Compartment());
   const sleeping = useRef<SleepingCode>(null);
   // Changes when the editor is created, so that everything below reaches it.
   const [created, setCreated] = useState(0);
@@ -435,6 +441,8 @@ export function Editor(p: EditorProps) {
       lineNumbers(),
       coverageMarks,
       conflictActions,
+      otherCarets,
+      locked.current.of([]),
       highlightSpecialChars(),
       history(),
       rectangularSelection(),
@@ -576,7 +584,8 @@ export function Editor(p: EditorProps) {
       stopWaiting?.();
       sleeping.current?.remove();
       sleeping.current = null;
-      const { text, settings, mini, onReady } = props.current;
+      const { settings, mini, onReady, latest } = props.current;
+      const text = latest() ?? props.current.text;
       const extensions = [...parts, conf.current.of(configure(settings, mini))];
       const saved = recent.get(p.identity);
       const restore = saved?.state.doc === text;
@@ -622,9 +631,16 @@ export function Editor(p: EditorProps) {
     const v = view.current;
     if (!v) return sleeping.current?.update(p.text, p.settings);
     const current = v.state.doc.toString();
-    if (current !== p.text)
-      v.dispatch({ changes: lineChanges(current, p.text) });
+    const text = props.current.latest() ?? p.text;
+    if (current !== text) v.dispatch({ changes: lineChanges(current, text) });
   }, [p.text]);
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: locked.current.reconfigure(
+        EditorState.readOnly.of(!!p.readOnly),
+      ),
+    });
+  }, [p.readOnly, p.identity, p.name, created]);
   useEffect(() => {
     if (view.current) closeCompletion(view.current);
   }, [p.settings.standard, p.settings.cppStandard]);

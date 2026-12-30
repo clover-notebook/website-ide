@@ -5,6 +5,7 @@ import type { RenamePlan, Target } from "../editor/symbols";
 import type { ImportBatch } from "../imports";
 import type { Language } from "../language";
 import type { RepositoryLink } from "../links/link";
+import type { Invitation } from "../together/link";
 import type { Doc, SetAside, Settings, Workspace } from "../model";
 import type { TutorialKind } from "../tutorial/tutorial";
 import type { Location, Side } from "../ui/Sidebar";
@@ -73,12 +74,15 @@ export type Dialog =
         | "project"
         | "storage"
         | "sync"
+        | "together"
         | "tour"
         | "workspaces";
     }
   | { type: "guide"; id: string }
   // While a repository from a link downloads.
   | { type: "open-link"; link: RepositoryLink }
+  // From a link to code together.
+  | { type: "join"; invitation: Invitation }
   // About code from a link. `run` is what the user wanted to run, if anything.
   | { type: "trust"; run?: WantedRun }
   // Starts at the update with this id, or at the newest one.
@@ -184,11 +188,15 @@ export type Commands = {
   stop: () => void;
 
   showDialog: (dialog: Dialog) => void;
+  // Shares the workspace, or shows who is here. Missing without a relay.
+  codeTogether?: () => void;
   showSettings: (tab?: number) => void;
   showSide: (side: Side) => void;
   // Shows it, or closes it if it is on show already.
   toggleSide: (side: Side) => void;
-  showRepositories: () => void;
+  // Missing in the workspace of someone else, like all that is about the
+  // user's own work.
+  showRepositories?: () => void;
   searchWorkspace: () => void;
   toggleSidebar: () => void;
   // Without a name: closes whichever is open, or opens the terminal.

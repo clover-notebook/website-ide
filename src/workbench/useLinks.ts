@@ -7,6 +7,7 @@ import {
 } from "../links/link";
 import { isOfficialExample } from "../links/official";
 import { addSnippet, takesSnippet } from "../links/place";
+import { readInvitation, type Invitation } from "../together/link";
 import type { Doc, Workspace } from "../model";
 import type { Notify } from "../notice";
 import type { Project } from "../storage";
@@ -15,7 +16,10 @@ import { t } from "../i18n/translate";
 import type { RepositoryState } from "./useRepository";
 
 type OpenedLink =
-  RepositoryLink | (SnippetLink & { official: boolean }) | { type: "damaged" };
+  | RepositoryLink
+  | (SnippetLink & { official: boolean })
+  | { type: "together"; invitation: Invitation }
+  | { type: "damaged" };
 
 // The link that Clover was opened with, or that the same tab was sent to later.
 // It lives above the workbench, which starts over with every link.
@@ -24,7 +28,8 @@ export function useOpenedLink() {
   useEffect(() => {
     let latest = 0;
     async function read() {
-      const found = readCodeLink(location.hash);
+      const invitation = readInvitation(location.hash);
+      const found = invitation ?? readCodeLink(location.hash);
       if (!found) return;
       const id = ++latest;
       // Otherwise the same link would do nothing when it is clicked again.
@@ -34,6 +39,8 @@ export function useOpenedLink() {
         location.pathname + location.search,
       );
       if (found === "damaged") return setLink({ type: "damaged" });
+      if ("room" in found)
+        return setLink({ type: "together", invitation: found });
       if (found.type === "repository") return setLink(found);
       const official = await isOfficialExample(found.name, found.code);
       if (id === latest) setLink({ ...found, official });
@@ -55,6 +62,8 @@ export function useLinks({
   ready,
   repository,
   busy,
+  blocked,
+  askToJoin,
   projects,
   showSnippet,
   showOpening,
@@ -65,6 +74,10 @@ export function useLinks({
   ready: boolean;
   repository: RepositoryState;
   busy: boolean;
+  // Why nothing else can open now.
+  blocked?: string;
+  // Missing where people can't code together.
+  askToJoin?: (invitation: Invitation) => void;
   // All of them as they are now, the current one first.
   projects: () => Project[];
   showSnippet: (project: Project, replaces?: Project) => void;
@@ -82,8 +95,16 @@ export function useLinks({
 
   function open(link: OpenedLink) {
     if (link.type === "damaged") return damaged();
+    if (blocked) return notify(blocked, "hint");
     if (link.type === "repository") return void openRepository(link);
     if (busy) return notify(t("Finish or stop the current run first."), "hint");
+    if (link.type === "together") {
+      if (askToJoin) return askToJoin(link.invitation);
+      return notify(
+        t("This version of Clover Notebook can’t open links to code together."),
+        "error",
+      );
+    }
     const all = projects();
     const name = link.official ? t("Examples") : t("Shared code");
     const found = all.find(({ workspace }) =>

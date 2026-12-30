@@ -35,7 +35,8 @@ export function TabBar({
 }: {
   workspace: Workspace;
   file?: Doc;
-  save: Autosave;
+  // Missing where this browser saves nothing.
+  save?: Autosave;
   menus: Menus;
   menuAt: MenuAt;
   fileMenu: (e: MouseEvent, files: Doc[]) => void;
@@ -145,24 +146,26 @@ export function TabBar({
           <span>{textOnly ? t("Map||code") : t("Code map")}</span>
         </button>
       )}
-      <button
-        ref={save.badgeRef}
-        className={
-          "saved" + (save.healthy ? (save.low ? " low" : "") : " error")
-        }
-        aria-busy={save.dirty && save.healthy}
-        title={
-          save.isSaved && !save.low
-            ? t("Changes are saved automatically in this browser")
-            : save.status
-        }
-        onClick={() => c.showDialog({ type: "storage" })}
-      >
-        {save.healthy && !save.low ? <CloudCheck /> : <TriangleAlert />}
-        <span>
-          {textOnly && save.isSaved && !save.low ? t("Saved") : save.status}
-        </span>
-      </button>
+      {save && (
+        <button
+          ref={save.badgeRef}
+          className={
+            "saved" + (save.healthy ? (save.low ? " low" : "") : " error")
+          }
+          aria-busy={save.dirty && save.healthy}
+          title={
+            save.isSaved && !save.low
+              ? t("Changes are saved automatically in this browser")
+              : save.status
+          }
+          onClick={() => c.showDialog({ type: "storage" })}
+        >
+          {save.healthy && !save.low ? <CloudCheck /> : <TriangleAlert />}
+          <span>
+            {textOnly && save.isSaved && !save.low ? t("Saved") : save.status}
+          </span>
+        </button>
+      )}
       <IconButton
         label={t("Download file")}
         textLabel={t("Download")}

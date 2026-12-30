@@ -1,0 +1,195 @@
+/* The colors of people are in src/editor/otherCarets.css. */
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--bg);
+  border-radius: 50%;
+  background: var(--person);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.face.away {
+  opacity: 0.45;
+}
+.top .together.live {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: auto;
+  padding-inline: 5px;
+}
+.top .together .face + .face {
+  margin-left: -7px;
+}
+.top .together small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+/* The search is as wide as the bar allows with one symbol here. */
+@container page (max-width: 1400px) {
+  .top:has(.together.live) .quick {
+    width: 20vw;
+    min-width: 0;
+  }
+  .top:has(.together.live) .quick kbd {
+    display: none;
+  }
+}
+.top .together .asking {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.together-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 38px;
+  padding: 4px 8px 4px 16px;
+  border-bottom: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--fg);
+  font-size: 12px;
+}
+.together-bar.over {
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+.together-bar span {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.together-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.together-bar button svg {
+  width: 14px;
+  height: 14px;
+}
+.together-bar code {
+  font: 600 13px var(--mono);
+  letter-spacing: 0.08em;
+}
+.together-name {
+  display: grid;
+  gap: 6px;
+}
+.together-facts {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.together-link {
+  display: flex;
+  gap: 8px;
+}
+.together-link input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.together-link button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.together-link svg,
+.together-people .icon svg {
+  width: 15px;
+  height: 15px;
+}
+.together-people {
+  display: grid;
+  gap: 2px;
+  max-height: 300px;
+  margin: 14px 0 6px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.together-people li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+}
+.together-people span:not(.face) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.together-people b {
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.together-people small,
+.together-wait {
+  color: var(--muted);
+  font-size: 12px;
+}
+.together-people select {
+  width: auto;
+  flex: none;
+}
+.together-closed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.together-closed input {
+  width: auto;
+  margin: 0;
+}
+.together-note {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.together-note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.together-code {
+  text-align: center;
+}
+.together-code strong {
+  display: block;
+  margin: 10px 0 4px;
+  color: var(--fg);
+  font: 600 34px var(--mono);
+  letter-spacing: 0.16em;
+}
+.together-bar b,
+.together-people b {
+  unicode-bidi: isolate;
+}

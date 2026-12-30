@@ -1,0 +1,27 @@
+// What Cloudflare needs to run relay.js. See docs/together-relay.md.
+{
+  "name": "clover-together",
+  "main": "relay.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Nothing about the people who use it may be kept.
+  "observability": { "enabled": false },
+  "vars": {
+    // The websites that may use the relay, with a space between them.
+    "SITES": "https://ide.clover-notebook.net",
+    // Rooms run in the European Union only.
+    "REGION": "eu",
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // New connections from one internet address. A classroom shares one.
+  "ratelimits": [
+    {
+      "name": "CONNECTIONS",
+      "namespace_id": "4631",
+      "simple": { "limit": 120, "period": 60 },
+    },
+  ],
+}

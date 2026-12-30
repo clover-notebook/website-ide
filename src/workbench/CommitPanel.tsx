@@ -42,7 +42,7 @@ export function CommitPanel({
   showChange: (change: Change) => void;
   // The path of the file whose committed version is on its way.
   loading?: string;
-  chooseRepository: () => void;
+  chooseRepository?: () => void;
   showDialog: (dialog: Dialog) => void;
 }) {
   const [showBranches, setShowBranches] = useState(false);

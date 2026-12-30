@@ -71,7 +71,7 @@ type Props = {
   menuOpen: boolean;
   selectionMenu: (e: React.MouseEvent, files: Doc[]) => void;
   switchWorkspace?: () => void;
-  renameWorkspace: () => void;
+  renameWorkspace?: () => void;
   userLibraries: UserLibraryCommands;
   insert: (name: string) => void;
   example: (name: string, text: string) => void;
