@@ -77,6 +77,9 @@
   "{count} lines removed": {
     "other": "{count} 行を削除"
   },
+  "{count} lit windows": {
+    "other": "明かりのついた窓 {count} 個"
+  },
   "{count} matches": {
     "other": "{count} 件の一致"
   },
@@ -139,6 +142,7 @@
   },
   "{file} · Code map": "{file} · コードマップ",
   "{file} is missing. {name} reads its input from it. Choose another file in Project settings.": "{file} がありません。{name} はここから入力を読み取ります。プロジェクト設定で別のファイルを選んでください。",
+  "{file}, line {line}": "{file}、{line} 行目",
   "{files} and {more} more": "{files} ほか {more} 個",
   "{files} defines it in C. Write extern \"C\" before its declaration, so that C++ finds it.": "{files} が C で定義しています。C++ から見つけられるように、宣言の前に extern \"C\" を書いてください。",
   "{files} defines it in C++. Write extern \"C\" before the function, so that C can call it.": "{files} が C++ で定義しています。C から呼び出せるように、関数の前に extern \"C\" を書いてください。",
@@ -253,6 +257,7 @@
   "A file from GitHub arrived incomplete.": "GitHub から届いたファイルが不完全です。",
   "A folder already uses this name.": "その名前のフォルダーがすでにあります。",
   "A folder can't be moved into itself.": "フォルダーをその中に移動することはできません。",
+  "A house for each file. Arrow keys move along the street and through the lit windows.": "ファイルごとに 1 軒の家があります。矢印キーで通りと明かりのついた窓を移動します。",
   "A key lets Clover open your own repositories and commit your changes.": "キーがあれば、Clover でリポジトリを開いてコミットできます。",
   "A library is a folder with one or more headers (<code>.h</code> or <code>.hpp</code>) and usually source files. Clover Notebook compiles it once and links it into programs that include it. <link>What a library needs{icon}</link>": "ライブラリとは、1 つ以上のヘッダー（<code>.h</code>、<code>.hpp</code>）と、たいていは ソースファイルが入ったフォルダーです。Clover Notebook は一度だけコンパイルし、インクルードするプログラムにリンクします。<link>ライブラリに必要なもの{icon}</link>",
   "a link that starts with https://": "https:// で始まるリンク",
@@ -549,6 +554,7 @@
   "Choose a compatible value.": "互換性のある値を選んでください。",
   "Choose a destination for this block.": "ブロックの移動先を選んでください。",
   "Choose a folder": "フォルダーを選ぶ",
+  "Choose a house. Its lit windows are your functions.": "家を選んでください。明かりのついた窓があなたの関数です。",
   "Choose a name from this board.": "このキャンバスの名前を選んでください。",
   "Choose a name up to {maxWorkspaceName} characters.": "{maxWorkspaceName} 文字以内の名前を選んでください。",
   "Choose a shorter filename without < > : \" \\ | ? * or a dot or space at the end.": "< > : \" \\ | ? * を使わず、末尾に点や空白のない、もっと短いファイル名にしてください。",
@@ -1129,6 +1135,7 @@
   "Go to page": "ページへ移動",
   "Go to the error": "エラーへ移動",
   "Go to the linked page": "リンク先のページへ移動",
+  "Go to this function": "この関数へ移動",
   "Go to where {name} is": "{name} さんのいる場所へ移動",
   "go||to a line": "移動",
   "Graphics": "画面",
@@ -1484,6 +1491,7 @@
   "Nobody else is here yet. You will be asked when someone comes.": "まだ他の人はいません。誰かが来ると確認が表示されます。",
   "Nobody gets in before you say yes, and you can remove anyone.": "あなたが許可するまで誰も入れず、いつでも誰でも外せます。",
   "Nobody is sharing at this link now. Ask for a new link, or try again once the other person is back.": "このリンクでは現在誰も共有していません。新しいリンクをもらうか、相手が戻ってからもう一度お試しください。",
+  "Nobody lives here yet. Create a file to build a house.": "まだ誰も住んでいません。ファイルを作成すると家が建ちます。",
   "Non-local jumps": "非局所ジャンプ",
   "None": "なし",
   "None yet. <link>Become the first sponsor</link>": "まだいません。<link>最初のスポンサーになる</link>",
@@ -1570,7 +1578,7 @@
   "Open beside": "横に並べて開く",
   "Open Clover Notebook account": "Clover Notebook アカウントを開く",
   "Open example": "サンプルを開く",
-  "Open file": "開いているファイル",
+  "Open file": "ファイルを開く",
   "Open files": "ファイルを開く",
   "Open files…": "ファイルを開く…",
   "Open folder": "フォルダーを開く",
@@ -2063,6 +2071,7 @@
   "Some syntax is incomplete or unrecognized. Check source blocks in the review.": "不完全または未認識の構文があります。確認画面でソースブロックを確認してください。",
   "Someone changed {branch} on GitHub since you opened it: {files}. Nothing was committed. Get the changes first, then commit.": "開いた後に、誰かが GitHub で {branch} を変更しました: {files}。何もコミットしていません。先に変更を取得してからコミットしてください。",
   "Someone invited you to write code with them. Their files open beside your own work, which stays as it is.": "一緒にコードを書くよう招待されています。相手のファイルはあなたの作業とは別に開き、あなたの作業はそのまま残ります。",
+  "Something is broken": "何かが壊れています",
   "Something went wrong while reading it. You can still download it and open it in another program.": "読み取り中に問題が発生しました。ダウンロードして別のプログラムで開くことはできます。",
   "Sorted keys and values in arrays": "配列に入った整列済みのキーと値",
   "Sorted keys with values": "整列済みのキーと値",
@@ -2618,6 +2627,7 @@
   "Your name could grow here. <b>Become the first sponsor</b>": "ここにあなたの名前が育つかもしれません。<b>最初のスポンサーになる</b>",
   "Your name, for the others": "他の人に表示する名前",
   "Your newest changes are not saved. The last save is still there. Export the workspace before you close this tab.": "最新の変更は保存されていません。前回保存した内容は残っています。このタブを閉じる前にワークスペースをエクスポートしてください。",
+  "Your project at night": "夜のプロジェクト",
   "Your repositories": "自分のリポジトリ",
   "Your system asks for reduced motion, so nothing moves.": "システムで動きを減らす設定になっているため、何も動きません。",
   "Your theme, font, editor and compiler choices, the same in every browser and in the desktop app.": "テーマ、フォント、エディターとコンパイラーの設定が、どのブラウザーでもデスクトップアプリでも同じになります。",

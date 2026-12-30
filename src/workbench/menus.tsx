@@ -31,6 +31,7 @@ import {
   LogOut,
   Maximize,
   Minimize,
+  MoonStar,
   Pencil,
   Printer,
   SlidersHorizontal,
@@ -351,6 +352,12 @@ export function applicationMenus(
             },
           ]
         : []),
+      {
+        label: t("Your project at night"),
+        icon: <MoonStar />,
+        do: () => c.showDialog({ type: "city" }),
+        disabled: !w.files.length,
+      },
       { label: t("Zoom"), zoomRow: true, do: () => {} },
       {
         label: focused ? t("Exit focus view") : t("Focus view"),
