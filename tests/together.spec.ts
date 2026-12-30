@@ -76,9 +76,16 @@ async function join(
 }
 
 test("nothing of it shows without a relay", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(globalThis, { cloverRelay: "" });
+  });
   await page.goto("./");
   await expect(page.locator(".top .run")).toBeVisible();
-  const button = page.getByRole("button", { name: "Code together" });
+  // The update that announced it is on the start page and stays.
+  const button = page.getByRole("button", {
+    name: "Code together",
+    exact: true,
+  });
   await expect(button).toHaveCount(0);
   await page.getByRole("button", { name: "File", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: /Sync/ })).toBeVisible();

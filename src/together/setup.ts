@@ -1,6 +1,6 @@
-// Where the relay for coding together is. While the address is empty, nothing
-// of it shows. docs/together-relay.md says how to put one online.
-const published = "";
+// Where the relay for coding together is. With an empty address, nothing of it
+// shows. docs/together-relay.md says how the relay is put online.
+const published = "wss://clover-together.slaker.workers.dev";
 
 // The browser tests bring their own.
 const testing = (globalThis as { cloverRelay?: string }).cloverRelay;
