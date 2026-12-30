@@ -1361,6 +1361,7 @@ function Workbench({
       id = c?.id ?? f.id;
     return {
       identity: id,
+      onLeave: navigation.leaveHere,
       onDefinition: (offset) => symbols.goToDefinition(id, offset),
       onReferences: (offset) => symbols.findReferences(id, offset),
       onFix: applyFix,

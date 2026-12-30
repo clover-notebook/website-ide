@@ -211,6 +211,8 @@ export type Settings = ThemeSettings & {
   // What a name is, when the pointer rests on it.
   hoverInfo: boolean;
   wrap: boolean;
+  /** The first lines of the functions and loops around the code stay visible. */
+  stickyLines: boolean;
   minimap: boolean;
   minimapLook: MinimapLook;
   dock: Dock;
@@ -258,6 +260,7 @@ export const defaults: Settings = {
   parameterHelp: "Hold Ctrl",
   hoverInfo: true,
   wrap: false,
+  stickyLines: true,
   minimap: true,
   minimapLook: defaultMinimapLook,
   dock: "Bottom",

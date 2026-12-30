@@ -4,6 +4,7 @@ import { lineChanges } from "../editor/lineChanges";
 import { coverageMarks, displayCoverage } from "../editor/coverage";
 import type { CoverageLine } from "../runtime/coverage";
 import { askClang, parameterHints } from "../editor/hints";
+import { beforeLeaving, firstLines, roomAbove } from "../editor/firstLines";
 import { inlineMessages } from "../editor/inline";
 import { fixActions, fixHere } from "../editor/quickFixes";
 import type { Fix } from "../fixes/fixes";
@@ -305,7 +306,7 @@ async function completions(context: CompletionContext) {
   const own = ownNames(file, files, identity, written);
   return ownFirst(from, options, own, before.text);
 }
-function configure(s: Settings, mini = false) {
+function configure({ settings: s, mini, md, name }: EditorProps) {
   return [
     editorPhrases(),
     EditorState.tabSize.of(s.indent),
@@ -315,6 +316,7 @@ function configure(s: Settings, mini = false) {
     s.hoverInfo ? informationOnHover : [],
     s.wrap ? EditorView.lineWrapping : [],
     s.minimap && !mini ? editorMinimap : [],
+    s.stickyLines && !md && isCodeFile(name) ? firstLines : [],
     // Here, because it only places the cursor again for a new configuration.
     // Characters of another font can have another width.
     drawSelection(),
@@ -381,6 +383,8 @@ export type EditorProps = {
   md?: boolean;
   settings: Settings;
   problems: Problem[];
+  // Before a click moves the cursor to a line at the top.
+  onLeave: () => void;
   onDefinition: (offset: number) => void;
   onReferences: (offset: number) => void;
   onFix: (fix: Fix) => void;
@@ -429,6 +433,7 @@ export function Editor(p: EditorProps) {
         id: props.current.identity,
         valueOf: props.current.valueOf,
       })),
+      beforeLeaving.of(() => props.current.onLeave()),
       askClang.of((...query) => props.current.complete(...query)),
       authors.current.of([]),
       p.breakpoints
@@ -584,9 +589,9 @@ export function Editor(p: EditorProps) {
       stopWaiting?.();
       sleeping.current?.remove();
       sleeping.current = null;
-      const { settings, mini, onReady, latest } = props.current;
+      const { onReady, latest } = props.current;
       const text = latest() ?? props.current.text;
-      const extensions = [...parts, conf.current.of(configure(settings, mini))];
+      const extensions = [...parts, conf.current.of(configure(props.current))];
       const saved = recent.get(p.identity);
       const restore = saved?.state.doc === text;
       const state =
@@ -647,9 +652,8 @@ export function Editor(p: EditorProps) {
   // A font can arrive after the editor has measured its text in another one.
   useEffect(() => {
     const measureAgain = () => {
-      const { settings, mini } = props.current;
       view.current?.dispatch({
-        effects: conf.current.reconfigure(configure(settings, mini)),
+        effects: conf.current.reconfigure(configure(props.current)),
       });
     };
     document.fonts.addEventListener("loadingdone", measureAgain);
@@ -659,7 +663,7 @@ export function Editor(p: EditorProps) {
   useEffect(() => {
     if (!view.current) return sleeping.current?.update(p.text, p.settings);
     view.current.dispatch({
-      effects: conf.current.reconfigure(configure(p.settings, p.mini)),
+      effects: conf.current.reconfigure(configure(p)),
     });
   }, [p.settings, p.mini, currentLanguage()]);
   // A layout effect, so that Vim has the first key too once it was downloaded.
@@ -725,7 +729,10 @@ export function Editor(p: EditorProps) {
         playback.current.reconfigure(
           EditorView.decorations.of(Decoration.set([mark])),
         ),
-        EditorView.scrollIntoView(pos, { y: "nearest" }),
+        EditorView.scrollIntoView(pos, {
+          y: "nearest",
+          yMargin: 5 + roomAbove(v, pos),
+        }),
       ],
     });
     return () => {

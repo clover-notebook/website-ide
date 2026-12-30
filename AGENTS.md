@@ -170,6 +170,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 **How suggestions are divided:** `editor/ownNames.ts` finds the names that the project itself declares, and `editor/ownFirst.ts` puts them above all others, with a line between. It decides again for each letter, because only names with a word that begins with the typed text go above. The desktop app follows the same rule: change both together.
 
+**How first lines stay at the top:** `editor/blocks.ts` finds what has braces from the text alone and decides which lines to keep, and `editor/firstLines.ts` draws them over the editor. In a notebook they stick to the notebook, because a cell does not scroll. Code that scrolls to a place without moving the cursor there has to leave `roomAbove` for them. The desktop app has the same in `sticky.rs`.
+
 **How information on hover works:** `editor/hover.ts` asks Clang what could be written at the start of the name, which is quick and gives exact types. `hoverInfo.ts` combines the answer with what `declarations.ts` reads from the syntax of the file and its headers: the declaration as it was written, and its comment. When they don’t agree on which declaration it is, only Clang’s answer shows.
 
 **How mistakes show while typing:** `useLiveCheck.ts` asks for them after a pause and decides whether those of the last build or these are on show. `editor/liveCheck.ts` picks the program to check: a notebook in the order its cells ran, or for a header a program that includes it. The worker answers with the same warnings as a build. A run always goes first.
