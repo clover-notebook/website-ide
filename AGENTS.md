@@ -98,6 +98,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/editor/`                        | Code intelligence and CodeMirror extensions: symbols, completion, signatures, diagnostics |
 | `src/editor/vim/`                    | Vim controls: the keys and commands that Clover adds, and where the package differs       |
 | `src/codeMap/`, `src/ui/codeMap/`    | Static source analysis and graph layout, then the interactive diagram and SVG export     |
+| `src/city/`, `src/ui/city/`          | The project as a town of characters: the plan of its houses, then the picture             |
 | `src/visual/`, `src/ui/visual/`      | Lossless block model, source generation and editing operations, then the visual editor     |
 | `src/runtime/`                       | Compiling, running, sessions, coverage, profiler, variables, visualizer                   |
 | `src/runtime/debugger/`              | The debugger: where a program can stop, its variables, watches and steps                  |

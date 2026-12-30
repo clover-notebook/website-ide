@@ -111,6 +111,8 @@ export type Dialog =
   | { type: "add-library"; update?: UserLibrary }
   | { type: "remove-library"; library: UserLibrary }
   | { type: "code-map"; unit: string; offset?: number; edit?: boolean }
+  // The project as a town of characters.
+  | { type: "city" }
   | { type: "remove-repository"; workspace: Workspace }
   // Takes this workspace over to the desktop app.
   | { type: "desktop"; workspace: Workspace }

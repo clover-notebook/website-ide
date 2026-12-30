@@ -17,6 +17,7 @@ import {
   Suspense,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -289,6 +290,7 @@ type Visit = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const City = lazy(() => import("./ui/city/City"));
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
@@ -919,6 +921,21 @@ function Workbench({
     });
   }
   const shownProblems = useLiveCheck(w, file, s, r);
+  // The files with errors, for the city.
+  const broken = useMemo(() => {
+    const names = new Set(
+      shownProblems.problems
+        .filter(({ severity }) => severity === "error")
+        .map((problem) => problem.file),
+    );
+    return new Set(
+      w.files
+        .filter(({ id, name, cells }) =>
+          cells ? names.size && id === shownProblems.owner : names.has(name),
+        )
+        .map(({ id }) => id),
+    );
+  }, [shownProblems, w.files]);
   const applyFix = fixesFor(w, patchFile, notify);
   // The program whose project settings are on show.
   const program =
@@ -2029,6 +2046,20 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "city" && (
+        <Suspense fallback={null}>
+          <City
+            files={w.files}
+            active={file?.id}
+            broken={broken}
+            open={(place) => {
+              close();
+              open(place);
+            }}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "code-map" && file && (
         <Suspense fallback={null}>
           <CodeMap

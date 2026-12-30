@@ -77,6 +77,9 @@
   "{count} lines removed": {
     "other": "删除 {count} 行"
   },
+  "{count} lit windows": {
+    "other": "{count} 扇亮着的窗户"
+  },
   "{count} matches": {
     "other": "{count} 个匹配项"
   },
@@ -139,6 +142,7 @@
   },
   "{file} · Code map": "{file} · 代码图",
   "{file} is missing. {name} reads its input from it. Choose another file in Project settings.": "缺少 {file}，{name} 从中读取输入。请在项目设置中选择其他文件。",
+  "{file}, line {line}": "{file}，第 {line} 行",
   "{files} and {more} more": "{files} 及另外 {more} 个",
   "{files} defines it in C. Write extern \"C\" before its declaration, so that C++ finds it.": "{files} 用 C 定义了它。请在声明前写上 extern \"C\"，以便 C++ 找到它。",
   "{files} defines it in C++. Write extern \"C\" before the function, so that C can call it.": "{files} 用 C++ 定义了它。请在函数前写上 extern \"C\"，以便 C 调用它。",
@@ -253,6 +257,7 @@
   "A file from GitHub arrived incomplete.": "从 GitHub 收到的文件不完整。",
   "A folder already uses this name.": "已有文件夹使用该名称。",
   "A folder can't be moved into itself.": "文件夹不能移动到自身内部。",
+  "A house for each file. Arrow keys move along the street and through the lit windows.": "每个文件一座房子。使用方向键沿街道和亮着的窗户移动。",
   "A key lets Clover open your own repositories and commit your changes.": "有了密钥，Clover 就能打开您的仓库并向其提交。",
   "A library is a folder with one or more headers (<code>.h</code> or <code>.hpp</code>) and usually source files. Clover Notebook compiles it once and links it into programs that include it. <link>What a library needs{icon}</link>": "库是一个文件夹，包含一个或多个头文件（<code>.h</code> 或 <code>.hpp</code>），通常还有 源文件。Clover Notebook 只编译一次，并将其链接到包含它的程序。<link>库需要什么{icon}</link>",
   "a link that starts with https://": "以 https:// 开头的链接",
@@ -549,6 +554,7 @@
   "Choose a compatible value.": "选择兼容的值。",
   "Choose a destination for this block.": "选择此块的目标位置。",
   "Choose a folder": "选择文件夹",
+  "Choose a house. Its lit windows are your functions.": "选择一座房子。亮着的窗户就是您的函数。",
   "Choose a name from this board.": "选择此画布上的名称。",
   "Choose a name up to {maxWorkspaceName} characters.": "请选择不超过 {maxWorkspaceName} 个字符的名称。",
   "Choose a shorter filename without < > : \" \\ | ? * or a dot or space at the end.": "请选择更短的文件名，不能包含 < > : \" \\ | ? *，末尾不能是点或空格。",
@@ -1129,6 +1135,7 @@
   "Go to page": "转到页",
   "Go to the error": "转到错误处",
   "Go to the linked page": "转到链接的页面",
+  "Go to this function": "转到此函数",
   "Go to where {name} is": "转到 {name} 所在的位置",
   "go||to a line": "转到",
   "Graphics": "显示",
@@ -1484,6 +1491,7 @@
   "Nobody else is here yet. You will be asked when someone comes.": "这里还没有其他人。有人来时会询问你。",
   "Nobody gets in before you say yes, and you can remove anyone.": "未经你同意，谁也进不来，你也可以移除任何人。",
   "Nobody is sharing at this link now. Ask for a new link, or try again once the other person is back.": "目前没有人通过此链接共享。请索取新链接，或等对方回来后重试。",
+  "Nobody lives here yet. Create a file to build a house.": "这里还没有人住。创建一个文件来建造房子。",
   "Non-local jumps": "非局部跳转",
   "None": "无",
   "None yet. <link>Become the first sponsor</link>": "暂无。<link>成为第一位赞助者</link>",
@@ -1570,7 +1578,7 @@
   "Open beside": "在旁边打开",
   "Open Clover Notebook account": "打开 Clover Notebook 账户",
   "Open example": "打开示例",
-  "Open file": "打开的文件",
+  "Open file": "打开文件",
   "Open files": "打开文件",
   "Open files…": "打开文件…",
   "Open folder": "打开文件夹",
@@ -2063,6 +2071,7 @@
   "Some syntax is incomplete or unrecognized. Check source blocks in the review.": "部分语法不完整或无法识别。请在审查时检查源代码块。",
   "Someone changed {branch} on GitHub since you opened it: {files}. Nothing was committed. Get the changes first, then commit.": "您打开 {branch} 后，有人在 GitHub 上更改了它：{files}。未提交任何内容。请先获取更改，然后再提交。",
   "Someone invited you to write code with them. Their files open beside your own work, which stays as it is.": "有人邀请你一起写代码。对方的文件会在你自己的工作旁边打开，你的工作保持不变。",
+  "Something is broken": "有东西坏了",
   "Something went wrong while reading it. You can still download it and open it in another program.": "读取时出错。您仍可下载并在其他程序中打开。",
   "Sorted keys and values in arrays": "数组中有序的键和值",
   "Sorted keys with values": "有序的键和值",
@@ -2618,6 +2627,7 @@
   "Your name could grow here. <b>Become the first sponsor</b>": "您的名字可以在这里生长。<b>成为第一位赞助者</b>",
   "Your name, for the others": "你的名字，供其他人查看",
   "Your newest changes are not saved. The last save is still there. Export the workspace before you close this tab.": "最新的更改尚未保存。上次保存的内容仍然保留。请在关闭此标签页之前导出工作区。",
+  "Your project at night": "夜晚的项目",
   "Your repositories": "您的仓库",
   "Your system asks for reduced motion, so nothing moves.": "您的系统要求减少动态效果，因此不会有动画。",
   "Your theme, font, editor and compiler choices, the same in every browser and in the desktop app.": "您的主题、字体、编辑器和编译器选项，在每个浏览器和桌面应用中都保持一致。",
