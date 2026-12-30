@@ -107,6 +107,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/together/`                      | Coding together: encryption, messages, shared files, the host's and the guest's side      |
 | `src/workbench/together/`            | Its windows and bars, and how the workspace follows the shared files                      |
 | `helper/together/`                   | Its relay at Cloudflare, which passes on what it can't read                               |
+| `helper/status/`                     | Tells the status page what works and what is used. See docs/status.md.                    |
 | `helper/sign-in.js`                  | Exchanges a GitHub sign-in code for a token, at Cloudflare                                |
 | `src/repositories/`                  | Opening a GitHub repository, committing to it, getting changes and merging them           |
 | `src/links/`                         | Links that open code: reading and making them, what is official, where the code goes      |
