@@ -237,6 +237,14 @@ export function Preferences({
           >
             {check("vim")}
           </Row>
+          <Row
+            name={t("First lines stay at the top")}
+            detail={t(
+              "While you scroll, you see which function, class and loop the code belongs to.",
+            )}
+          >
+            {check("stickyLines")}
+          </Row>
           <MinimapControls
             look={s.minimapLook}
             change={(minimapLook) => change({ minimapLook })}

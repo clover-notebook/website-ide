@@ -11,6 +11,7 @@ Themes, fonts, sizes and motion. Nearly all of it is in **Settings**.
 
 - **Code font** — Choose one of nine open source fonts in **Settings → Editor → Code font**: JetBrains Mono, Fira Code, Cascadia Code, Maple Mono, Victor Mono, Geist Mono, IBM Plex Mono, Source Code Pro or Atkinson Hyperlegible Mono. It applies to code, the terminal and outputs. Your browser downloads a font when it is first shown.
 - **Font ligatures** — Turn them on in **Settings → Editor** to draw pairs such as `!=`, `<=` and `->` as one symbol. The code itself does not change.
+- **First lines at the top** — While you scroll through a long function, its first line stays at the top, with those of the class, loops and conditions around the code you see. Click one to go there. It works in files and notebooks, and **Settings → Editor → First lines stay at the top** turns it off.
 - **Minimap** — A small colored preview of the whole file sits beside the scrollbar, with TODO, FIXME and BUG in their colors. A notebook has one for all of its cells, outputs and charts. Click it or drag it to move. Right-click it to choose its transparency and size, also under **Settings → Editor**. It hides when the code has little room, and **View → Minimap** turns it off.
 
 ## Size
