@@ -62,10 +62,15 @@ test("the function and the loop stay at the top of a file", async ({
         range.selectNodeContents(texts.nextNode()!);
         return range.getBoundingClientRect().left;
       });
-  expect(await x(".cm-first-line > :last-child", "for")).toBeCloseTo(
-    await x(".cm-line", "step 30"),
-    0,
-  );
+  // They are drawn again once their colors are known, so one can be gone by now.
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await x(".cm-first-line > :last-child", "for")) -
+          (await x(".cm-line", "step 30")),
+      ),
+    )
+    .toBeLessThan(0.5);
   const right = (selector: string) =>
     page
       .locator(selector)
@@ -75,10 +80,14 @@ test("the function and the loop stay at the top of a file", async ({
         range.selectNodeContents(element);
         return range.getBoundingClientRect().right;
       });
-  expect(await right(".cm-first-line > :first-child")).toBeCloseTo(
-    await right(".cm-lineNumbers .cm-gutterElement"),
-    0,
-  );
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await right(".cm-first-line > :first-child")) -
+          (await right(".cm-lineNumbers .cm-gutterElement")),
+      ),
+    )
+    .toBeLessThan(0.5);
 
   await scroll(page, ".cm-scroller", 80);
   await expect(code(page)).toHaveText(["int add_up(int count) {"]);
@@ -107,9 +116,9 @@ test("the cursor never moves behind the first lines", async ({ page }) => {
   for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowUp");
   await expect
     .poll(async () => {
-      const last = (await kept(page).last().boundingBox())!;
-      const cursor = (await page.locator(".cm-cursor-primary").boundingBox())!;
-      return cursor.y - last.y - last.height;
+      const last = await kept(page).last().boundingBox();
+      const cursor = await page.locator(".cm-cursor-primary").boundingBox();
+      return last && cursor ? cursor.y - last.y - last.height : -Infinity;
     })
     .toBeGreaterThan(-1);
   await page.keyboard.type("x");
@@ -141,10 +150,11 @@ test("they stay in a long notebook cell, and can be turned off", async ({
       .locator(selector)
       .first()
       .evaluate((element) => element.getBoundingClientRect().top);
-  expect(await top(".cm-first-line")).toBeCloseTo(
-    await top(".notebook-scroll"),
-    0,
-  );
+  await expect
+    .poll(async () =>
+      Math.abs((await top(".cm-first-line")) - (await top(".notebook-scroll"))),
+    )
+    .toBeLessThan(0.5);
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("First lines stay at the top").uncheck();
