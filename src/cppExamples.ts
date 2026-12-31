@@ -1784,7 +1784,7 @@ int main() {
 `,
   },
   "nlohmann/json.hpp": {
-    file: "settings.cpp",
+    file: "preferences.cpp",
     example: `#include <iostream>
 #include <string>
 #include <vector>
@@ -1824,7 +1824,7 @@ int main() {
 `,
   },
   "fmt/format.h": {
-    file: "report.cpp",
+    file: "receipt.cpp",
     example: `#include <chrono>
 #include <map>
 #include <string>
@@ -1983,7 +1983,7 @@ int main() {
 `,
   },
   "doctest/doctest.h": {
-    file: "tests.cpp",
+    file: "checks.cpp",
     example: `#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <stdexcept>
 #include <vector>

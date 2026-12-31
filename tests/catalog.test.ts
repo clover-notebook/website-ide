@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { catalog, catalogOf, includeLine, included } from "../src/catalog.ts";
+import { cppExamples } from "../src/cppExamples.ts";
+import { libraries } from "../src/libraries.ts";
 import { cell, newDoc } from "../src/model.ts";
 test("catalog contains unique ISO headers through C23 and flags unavailable targets", () => {
   const iso = catalog.filter((e) => e.edition);
@@ -20,6 +22,15 @@ test("catalog contains unique ISO headers through C23 and flags unavailable targ
   assert.equal(includeLine("stdbool.h"), "#include <stdbool.h>");
   assert.equal(includeLine("plot.h"), '#include "plot.h"');
   assert.equal(includeLine("Eigen/Dense"), "#include <Eigen/Dense>");
+});
+test("no two examples of a language have the same file name", () => {
+  for (const examples of [libraries, Object.values(cppExamples)]) {
+    const files = examples.map(({ file }) => file);
+    assert.deepEqual(
+      files.filter((file, index) => files.indexOf(file) !== index),
+      [],
+    );
+  }
 });
 test("header detection accepts spacing and ignores comments, strings and Markdown", () => {
   const doc = newDoc("app.ccnb");
