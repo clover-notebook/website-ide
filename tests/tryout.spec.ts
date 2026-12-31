@@ -24,12 +24,22 @@ const show = (page: Page, path: string) =>
     .locator(".file-row")
     .filter({ has: page.getByTitle(path, { exact: true }) })
     .click();
-const tryIt = async (page: Page, line: string) => {
+const choose = async (page: Page, line: string) => {
   await page
     .locator(".cm-line", { hasText: line })
     .first()
     .click({ button: "right", position: { x: 60, y: 8 } });
   await page.getByRole("menuitem", { name: "Try this function" }).click();
+};
+/** The panel of the function before stays until this one was read. */
+const tryIt = async (page: Page, line: string) => {
+  await choose(page, line);
+  await expect(
+    page
+      .getByRole("region", { name: "Try this function" })
+      .locator("header b")
+      .first(),
+  ).toHaveText(line.split(" ").at(-1)!);
 };
 const answer = (page: Page) => page.getByTestId("answer");
 const curve = (page: Page) =>
@@ -159,7 +169,7 @@ test("true and false, structures and crashes have answers too", async ({
   await page.getByRole("menuitem", { name: "Try this function" }).click();
   await expect(answer(page)).toHaveText("false");
 
-  await tryIt(page, "int main");
+  await choose(page, "int main");
   await expect(page.getByText(/whole program/)).toBeVisible();
   await page.keyboard.press("Escape");
   await panel.getByRole("button", { name: "Close" }).click();
