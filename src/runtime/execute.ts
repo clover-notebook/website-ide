@@ -463,6 +463,7 @@ export async function execute(job: Execute, host: Host) {
   debug?.start();
   if (debug) host.listen?.(debug.receive);
   let code = 0;
+  const began = performance.now();
   try {
     await turns.run(instance.exports._start as () => void);
   } catch (e) {
@@ -478,6 +479,7 @@ export async function execute(job: Execute, host: Host) {
     finishCell();
     if (recording) send({ type: "recording", data: recording.data });
   }
+  const took = performance.now() - began;
   if (profile) send({ type: "profile", ...profile.finish() });
   if (coverage) send({ type: "coverage", hits: coverage.hits });
   const files = writtenFiles(root.dir, job.files);
@@ -485,6 +487,7 @@ export async function execute(job: Execute, host: Host) {
   send({
     type: "exit",
     code,
+    took,
     files,
     traces: session?.result,
     captures: watches?.values,

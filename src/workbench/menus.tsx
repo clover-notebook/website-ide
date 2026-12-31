@@ -16,6 +16,7 @@ import {
   EyeOff,
   FilePlus2,
   ExternalLink,
+  Flag,
   FolderCog,
   FolderGit2,
   FolderInput,
@@ -410,6 +411,12 @@ export function applicationMenus(
               disabled: !hasCode,
             },
           ]),
+      {
+        label: t("Race"),
+        icon: <Flag />,
+        do: () => program && c.showDialog({ type: "race", file: program }),
+        disabled: r.busy || !canRun || !!program?.cells,
+      },
       {
         label: t("Run with checks"),
         checked: s.runChecks,

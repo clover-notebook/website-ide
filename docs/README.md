@@ -28,6 +28,7 @@ Clover Notebook is a local-first C and C++ workspace for the browser. Edit a C o
 **Look inside a program**
 
 - [Debugger, checks, visualizer, coverage and profiler](debugging.md)
+- [Race](race.md): programs run against each other, to see which is faster
 - [Code map and visual editor](visual.md)
 
 **Notebooks**

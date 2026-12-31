@@ -290,6 +290,7 @@ type Visit = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const Race = lazy(() => import("./ui/race/Race"));
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
@@ -1200,7 +1201,11 @@ function Workbench({
         );
     },
     stop: () => r.stop(),
-    showDialog,
+    showDialog: (next) =>
+      // Its programs run with one click.
+      showDialog(
+        next.type === "race" && w.untrusted ? { type: "trust" } : next,
+      ),
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
     showSide: setSide,
     toggleSide: (item) => setSide(side === item ? null : item),
@@ -2031,6 +2036,18 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "race" && (
+        <Suspense fallback={null}>
+          <Race
+            file={dialog.file}
+            workspace={w}
+            settings={s}
+            args={chosen?.doc.id === dialog.file.id ? chosen.args : s.args}
+            build={r.buildAlone}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "code-map" && file && (
         <Suspense fallback={null}>
           <CodeMap
