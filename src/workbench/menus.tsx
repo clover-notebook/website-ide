@@ -31,6 +31,7 @@ import {
   LogOut,
   Maximize,
   Minimize,
+  Music,
   Pencil,
   Printer,
   SlidersHorizontal,
@@ -410,6 +411,12 @@ export function applicationMenus(
               disabled: !hasCode,
             },
           ]),
+      {
+        label: t("Hear your program"),
+        icon: <Music />,
+        do: () => program && c.showDialog({ type: "music", file: program }),
+        disabled: r.busy || !canRun || !!program?.cells,
+      },
       {
         label: t("Run with checks"),
         checked: s.runChecks,
