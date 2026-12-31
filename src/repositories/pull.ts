@@ -8,6 +8,7 @@ import { GitHubError, type Repository } from "../sync/github.ts";
 import {
   applyMerge,
   planMerge,
+  receiveDoc,
   type Incoming,
   type Merged,
 } from "../sync/merge.ts";
@@ -29,7 +30,11 @@ export type PullReport = {
 export type Pull = {
   // The files it was made for. It is wrong for any others.
   files: Workspace["files"];
-  apply: (w: Workspace) => Workspace;
+  // Files that both sides changed in the same place.
+  clashes: string[];
+  // `both` keeps the two versions of those files, so that the user can choose.
+  // `theirs` takes GitHub's.
+  apply: (w: Workspace, clashing?: "both" | "theirs") => Workspace;
   report: PullReport;
 };
 
@@ -92,7 +97,7 @@ export async function pullChanges(
       folders: [...new Set(Object.keys(opened.files).flatMap(parents))],
       files: opened.files,
     };
-    const merge = (old: Workspace) =>
+    const merge = (old: Workspace, replaced?: Set<string>) =>
       applyMerge(old, {
         steps,
         remote,
@@ -100,7 +105,9 @@ export async function pullChanges(
         base,
         repository: opened.id,
         combine: (doc, theirs) =>
-          mergeDoc(doc, incoming.get(opened.files[doc.name]), theirs),
+          replaced?.has(doc.name)
+            ? receiveDoc(doc, theirs)
+            : mergeDoc(doc, incoming.get(opened.files[doc.name]), theirs),
       });
     const next: OpenedRepository = {
       ...opened,
@@ -112,13 +119,19 @@ export async function pullChanges(
       rewritten,
       skipped: [...blocked],
     };
-    const { received, conflicts } = merge(w);
+    const { workspace: merged, received, conflicts } = merge(w);
+    const clashes = [
+      ...conflicts.map(({ path }) => path),
+      ...filesWithConflicts(merged.files).map(({ doc }) => doc.name),
+    ];
     const both = steps.filter(({ path }) => Object.hasOwn(opened.files, path));
     return {
       files: w.files,
-      apply(old) {
+      clashes,
+      apply(old, clashing = "both") {
+        const replaced = clashing === "theirs" ? new Set(clashes) : undefined;
         // `sync` is for workspaces that are synced, which this one is not.
-        const { sync: _, ...workspace } = merge(old).workspace;
+        const { sync: _, ...workspace } = merge(old, replaced).workspace;
         return { ...workspace, repository: next };
       },
       report: {

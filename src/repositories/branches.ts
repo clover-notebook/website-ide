@@ -27,6 +27,7 @@ export async function switchBranch(
   const { branch } = repository.connection;
   return {
     files: current().files,
+    clashes: [],
     apply: (w) => ({ ...w, repository: { ...opened, branch } }),
     report: { received: [], copies: [], deletedThere: [], deletedHere: [] },
   };

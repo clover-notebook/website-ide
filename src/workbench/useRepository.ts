@@ -44,6 +44,7 @@ import {
 import { useNewerVersion } from "./useNewerVersion";
 import type { RepositoryKeys } from "./useRepositoryKeys";
 import type { Notify } from "../notice";
+import { basename } from "../paths";
 import { plural, t } from "../i18n/translate.ts";
 
 const noText: CommitText = { title: "", description: "" };
@@ -57,6 +58,7 @@ export function useRepository({
   busy: running,
   setWorkspace,
   changeFiles,
+  snapshot,
   addOther,
   switchTo,
   onReceive,
@@ -71,6 +73,8 @@ export function useRepository({
   setWorkspace: Dispatch<SetStateAction<Workspace>>;
   // The same, for changes that History calls something else.
   changeFiles: ChangeFiles;
+  // Puts files in History as they are, where ordinary edits never push them out.
+  snapshot: (files: Doc[]) => void;
   // Keeps a workspace without showing it.
   addOther: (project: Project) => void;
   // `workspace` replaces the one of the project.
@@ -90,6 +94,7 @@ export function useRepository({
   // Whether the last commit was refused because GitHub has newer changes.
   const [behind, setBehind] = useState(false);
   const [report, setReport] = useState<PullReport>();
+  const [clash, setClash] = useState<Pull>();
   const [error, setError] = useState("");
   const [opening, setOpening] = useState<{
     path: string;
@@ -291,10 +296,43 @@ export function useRepository({
     }
   }
 
-  function receive(pull: Pull) {
-    setReport(pull.report);
-    setWorkspace((old) => (old.files === pull.files ? pull.apply(old) : old));
+  function receive(pull: Pull, clashing?: "both" | "theirs") {
+    const { report } = pull;
+    setReport(clashing === "theirs" ? { ...report, copies: [] } : report);
+    setWorkspace((old) =>
+      old.files === pull.files ? pull.apply(old, clashing) : old,
+    );
     onReceive();
+  }
+
+  // What the user wants where both sides changed the same place. Until then,
+  // nothing has changed.
+  function settleClash(choice: "both" | "theirs" | "ignore") {
+    if (!clash) return;
+    setClash(undefined);
+    if (choice === "ignore") return;
+    // The files changed meanwhile, for example by a program, so look again.
+    if (live.current.workspace.files !== clash.files) return void getChanges();
+    const [first] = clash.clashes;
+    const { length } = clash.clashes;
+    if (choice === "theirs") {
+      snapshot(clash.files.filter(({ name }) => clash.clashes.includes(name)));
+      receive(clash, "theirs");
+      notify(
+        length === 1
+          ? t("{name} is now as on GitHub. History still has your version.", {
+              name: basename(first),
+            })
+          : t(
+              "The files are now as on GitHub. History still has your versions.",
+            ),
+      );
+    } else {
+      receive(clash, "both");
+      setWorkspace((old) => showFile(old, first));
+      notify(t("Choose what to keep in each place that is marked"), "hint");
+    }
+    setBehind(false);
   }
 
   async function getChanges() {
@@ -313,6 +351,10 @@ export function useRepository({
       if (!pull) {
         setReport(undefined);
         return notify(t("You already have the newest version"), "hint");
+      }
+      if (pull.clashes.length) {
+        setBehind(true);
+        return setClash(pull);
       }
       receive(pull);
       const { length } = pull.report.received;
@@ -409,6 +451,9 @@ export function useRepository({
     error,
     // Whether GitHub has something that isn't here, as far as known.
     newer: newer || behind,
+    // Changes from GitHub that wait for a choice of the user.
+    clash,
+    settleClash,
     report,
     conflicts,
     open,

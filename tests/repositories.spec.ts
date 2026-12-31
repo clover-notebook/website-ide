@@ -458,6 +458,12 @@ test("get changes from GitHub and solve a conflict in the editor", async ({
   await write(page, code("11", "40"));
   await github.edit({ "src/main.c": code("12", "40") });
   await get.click();
+  const question = page.getByRole("dialog", {
+    name: "GitHub has a newer version",
+  });
+  await expect(question.getByRole("listitem")).toHaveText("src/main.c");
+  await question.getByRole("button", { name: "See the conflict" }).click();
+  await expect(question).toBeHidden();
   const conflicts = page.getByRole("list", { name: "Files with conflicts" });
   await expect(conflicts).toContainText("main.c");
   await page.getByLabel("Commit title").fill("Solved");
@@ -477,6 +483,44 @@ test("get changes from GitHub and solve a conflict in the editor", async ({
   await commit.click();
   await expect(page.getByText("No changes since")).toBeVisible();
   expect(github.list()["src/main.c"]).toBe("int a = 11;\n" + code("12", "40"));
+});
+
+test("the user can ignore a clash with GitHub, or take its version", async ({
+  page,
+}) => {
+  const github = await engine();
+  await start(page, github);
+  const panel = await openPanel(page);
+  await panel.getByRole("button", { name: "Add a key" }).click();
+  await addKey(page, github.token);
+  await panel.getByRole("button", { name: /^engine/ }).click();
+  await expect(panel).toBeHidden();
+  await rail(page, "Commit").click();
+  await write(page, "int mine;\n");
+  await github.edit({ "src/main.c": "int theirs;\n" });
+
+  const get = page.getByRole("button", { name: "Get changes" });
+  const question = page.getByRole("dialog", {
+    name: "GitHub has a newer version",
+  });
+  await get.click();
+  await question.getByRole("button", { name: "Ignore for now" }).click();
+  await expect(question).toBeHidden();
+  await expect(editor(page)).toHaveText("int mine;");
+  await expect(page.getByTitle("GitHub has a newer version")).toBeVisible();
+
+  await get.click();
+  await question.getByRole("button", { name: "Use GitHub’s version" }).click();
+  await expect(editor(page)).toHaveText("int theirs;");
+  await expect(page.getByText("No changes since")).toBeVisible();
+  await expect(page.getByTitle("GitHub has a newer version")).toBeHidden();
+
+  // The version that was replaced can be brought back.
+  await rail(page, "History").click();
+  const history = page.getByRole("complementary");
+  await expect(history.getByText("Received main.c")).toBeVisible();
+  await history.getByText("Snapshot of main.c").click();
+  await expect(editor(page)).toHaveText("int mine;");
 });
 
 test("a newer version on GitHub is announced, and waits for the user", async ({
@@ -501,6 +545,7 @@ test("a newer version on GitHub is announced, and waits for the user", async ({
   const note = page.getByText("Your own changes stay when you get it.");
   await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Get changes" }).click();
+  await page.getByRole("button", { name: "See the conflict" }).click();
   await expect(note).toBeHidden();
   await expect(page.getByTitle("Changes to commit")).toBeVisible();
   await expect(editor(page)).toContainText("// New");

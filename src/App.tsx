@@ -113,6 +113,7 @@ import {
 } from "./workbench/menus";
 import { CommitPanel } from "./workbench/CommitPanel";
 import { CommitsDialog } from "./workbench/CommitsDialog";
+import { ClashDialog } from "./workbench/ClashDialog";
 import { ForgetAsideDialog } from "./workbench/ForgetAsideDialog";
 import { committedPath, useAuthors } from "./workbench/useAuthors";
 import { takeVersion, versionProblem } from "./repositories/undo";
@@ -658,6 +659,7 @@ function Workbench({
     busy: r.busy || codingTogether,
     setWorkspace: history.because({ kind: "received" }),
     changeFiles: (kind) => history.because({ kind }),
+    snapshot: history.snapshot,
     addOther(project) {
       sync.restart();
       setOthers((old) => [...(old ?? noProjects), project]);
@@ -2384,6 +2386,12 @@ function Workbench({
           repository={repository}
           branch={dialog.branch}
           close={close}
+        />
+      )}
+      {repository.clash && (
+        <ClashDialog
+          files={repository.clash.clashes}
+          choose={repository.settleClash}
         />
       )}
       {dialog?.type === "remove-repository" && (
