@@ -81,6 +81,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/references/`                    | What names a renamed or moved file in other files, and the new paths to write there       |
 | `src/fixes/`                         | What one click can do about a problem: the suggestions of Clang and missing headers       |
 | `src/places.ts`                      | The places that the user jumped away from, to go back to them                             |
+| `src/shell/`, `src/ui/shell/`        | The shell: reading a line, its small tools, and starting programs one after the other     |
 | `src/minimap.ts`                     | The minimap's layout and colored words. `src/ui/Minimap.ts` draws them.                   |
 | `src/tutorial/`                      | The two tutorials: a notebook written as one Markdown file, and a C file                  |
 | `src/workbench/news/`                | The updates under "What’s new", one file each in `entries/`, and their window             |
@@ -156,6 +157,8 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 **How the user's own libraries work:** `read.ts` turns a folder of files into a `UserLibrary`, which says what to compile and what programs can include. Each is one record in IndexedDB, outside the workspaces. For a run, `use.ts` finds the libraries that the program reaches, and `runtime/userLibraries.ts` compiles them in a folder of their own and keeps the compiled files in the browser's cache. [docs/libraries.md](docs/libraries.md) describes the format for users, and `examples/library/` and `examples/library-cpp/` are the examples that the app also offers. Keep them all in step. A C++ file of a library is compiled in the standard that its files need (`neededCpp` in `read.ts`), not in the one of the program.
 
 **How charts, pictures and sound work:** `execute.ts` provides the functions of `plot.h`, `picture.h` and `sound.h`. `chartRecorder.ts` and `mediaRecorder.ts` check and collect the data, and `Plot.tsx` and `Media.tsx` show it. The code that draws charts is `plot/chart.js` in clover-libraries, and `paintChart.ts` adds only types and translations. The web page of other programs uses the same file, and its styles copy ours: when you change how charts, pictures or sounds look, or the Light or Gray theme, change `shared/page.css` or `plot/` there too.
+
+**How the shell works:** `shell/parse.ts` reads a line and `shell/shell.ts` goes through it, one program after the other: each gets everything that the last one wrote. `shell/tools.ts` has the usual tools, without a page. Files that a command writes stay in the shell, over those of the workspace, until the user keeps them, so no command can change the work of someone by mistake.
 
 **How long notebooks stay fast:** `Editor.tsx` creates the editor of a cell when the cell comes near the screen (`nearView.ts`). Until then `SleepingCode.ts` shows its code as plain text of exactly the same size, so keep `sleepingCode.css` in step with the editor's styles. `editors.current.get(id)` creates a missing editor at once, so commands work on every cell. Every key press renders the notebook, so parts with many elements, such as `CellTools`, are memoized.
 

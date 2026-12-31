@@ -66,7 +66,8 @@ const severities: Record<Problem["severity"], string> = {
 };
 export const dockIcons = [PanelBottom, PanelRight, PanelsTopLeft, Maximize2];
 
-function Graphics({ r }: { r: Runner }) {
+/** The window of a program that draws one, with its keys and mouse. */
+export function Graphics({ r }: { r: Pick<Runner, "frame" | "controls"> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = r.frame!;
   const keys = r.controls;

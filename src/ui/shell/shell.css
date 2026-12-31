@@ -1,0 +1,87 @@
+dialog.wide:has(.shell) {
+  width: min(1100px, 94vw);
+  height: min(780px, 86dvh);
+  overflow: hidden;
+}
+dialog:has(.shell) > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+dialog:has(.shell) .modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+
+  & .console {
+    min-height: 0;
+  }
+  & .cmd {
+    margin: 6px 0 2px;
+  }
+  & .stdin input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+  }
+  & .game {
+    margin: 8px 0;
+    padding: 0;
+  }
+}
+.shell-hint {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.shell-mistake {
+  color: var(--bad);
+}
+.shell-asks {
+  color: var(--type);
+}
+.shell-shown {
+  max-width: 640px;
+  padding: 8px 0;
+  white-space: normal;
+}
+.shell-kept {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--edge);
+  font-size: 12.5px;
+
+  & span {
+    flex: 1 1 260px;
+    overflow-wrap: anywhere;
+  }
+  & bdi {
+    font-family: var(--mono);
+  }
+}
+/* A phone hides these signs behind two more keys. */
+.shell-keys {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 16px;
+  border-top: 1px solid var(--edge);
+
+  & button {
+    flex: none;
+    min-width: 32px;
+    border: 1px solid var(--line);
+    color: var(--soft);
+    font: 12px var(--mono);
+  }
+}
