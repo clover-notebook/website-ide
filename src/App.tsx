@@ -97,6 +97,7 @@ import {
   WorkspacesDialog,
 } from "./workbench/dialogs";
 import { isKept } from "./keepFiles";
+import type { ShellSession } from "./shell/session";
 import { pickFolder } from "./ui/pickFolder";
 import { Menu, useMenu } from "./workbench/Menu";
 import {
@@ -290,6 +291,7 @@ type Visit = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const Shell = lazy(() => import("./ui/shell/Shell"));
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
@@ -921,6 +923,8 @@ function Workbench({
     });
   }
   const shownProblems = useLiveCheck(w, file, s, r);
+  // Goes on when its window was closed.
+  const shellSession = useRef<ShellSession>(undefined);
   const applyFix = fixesFor(w, patchFile, notify);
   // The program whose project settings are on show.
   const program =
@@ -1200,7 +1204,11 @@ function Workbench({
         );
     },
     stop: () => r.stop(),
-    showDialog,
+    showDialog: (next) =>
+      // Its commands run programs.
+      showDialog(
+        next.type === "shell" && w.untrusted ? { type: "trust" } : next,
+      ),
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
     showSide: setSide,
     toggleSide: (item) => setSide(side === item ? null : item),
@@ -2031,6 +2039,17 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "shell" && (
+        <Suspense fallback={null}>
+          <Shell
+            session={shellSession}
+            workspace={w}
+            build={r.buildAlone}
+            keep={keepWritten}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "code-map" && file && (
         <Suspense fallback={null}>
           <CodeMap

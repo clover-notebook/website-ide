@@ -1,6 +1,7 @@
 import { redo, toggleComment, undo } from "@codemirror/commands";
 import { gotoLine } from "@codemirror/search";
 import {
+  ChevronsRight,
   Bug,
   BookOpen,
   Blocks,
@@ -454,6 +455,12 @@ export function applicationMenus(
         label: t("Project settings…"),
         do: () => c.showDialog({ type: "project" }),
         icon: <FolderCog />,
+      },
+      {
+        label: t("Shell"),
+        icon: <ChevronsRight />,
+        do: () => c.showDialog({ type: "shell" }),
+        disabled: r.busy,
       },
       {
         label: t("Terminal settings"),
