@@ -290,6 +290,7 @@ type Visit = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const Knobs = lazy(() => import("./ui/knobs/Knobs"));
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
@@ -1200,7 +1201,11 @@ function Workbench({
         );
     },
     stop: () => r.stop(),
-    showDialog,
+    showDialog: (next) =>
+      // Its program runs at once.
+      showDialog(
+        next.type === "knobs" && w.untrusted ? { type: "trust" } : next,
+      ),
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
     showSide: setSide,
     toggleSide: (item) => setSide(side === item ? null : item),
@@ -2042,6 +2047,28 @@ function Workbench({
             busy={r.busy}
             commit={(patch) => patchFile(file.id, patch, { kind: "visual" })}
             open={open}
+            close={close}
+          />
+        </Suspense>
+      )}
+      {dialog?.type === "knobs" && (
+        <Suspense fallback={null}>
+          <Knobs
+            file={dialog.file}
+            workspace={w}
+            args={chosen?.doc.id === dialog.file.id ? chosen.args : s.args}
+            build={r.buildAlone}
+            keep={(source) => {
+              const now = w.files.find(({ id }) => id === dialog.file.id);
+              if (now?.source !== dialog.file.source)
+                return notify(
+                  t("The file changed meanwhile. Open this window again."),
+                  "error",
+                );
+              patchFile(dialog.file.id, (doc) => ({ ...doc, source }));
+              close();
+              notify(t("The new numbers are in your code"));
+            }}
             close={close}
           />
         </Suspense>

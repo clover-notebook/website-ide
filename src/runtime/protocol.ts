@@ -85,6 +85,8 @@ export type Execute = {
   watches?: number;
   checked?: boolean;
   debug?: DebugStart;
+  // The numbers that the program asks for. See knobs/numbers.ts.
+  knobs?: number[];
   notebook?: {
     count: number;
     previous: Trace[];
@@ -147,5 +149,7 @@ export type Answer = {
   input?: string | null;
   controls?: Controls;
   debug?: DebugCommand;
+  // New values for the numbers that the program asks for.
+  knobs?: number[];
 };
 export const err = (e: unknown) => (e instanceof Error ? e.message : String(e));

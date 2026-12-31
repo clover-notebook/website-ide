@@ -248,6 +248,7 @@ export async function execute(job: Execute, host: Host) {
     controls = next;
     typed = [...(next.typed ?? "")];
   };
+  let knobs = job.knobs ?? [];
   const started = performance.now();
   let prev = started,
     dt = 1 / 60;
@@ -263,6 +264,7 @@ export async function execute(job: Execute, host: Host) {
     profile?.pause();
     const capture = (answer: Answer) => {
       profile?.resume();
+      knobs = answer.knobs ?? knobs;
       control(answer.controls ?? { ...controls, typed: "", wheel: 0 });
       const now = performance.now();
       dt = (now - prev) / 1000;
@@ -293,6 +295,7 @@ export async function execute(job: Execute, host: Host) {
     }),
     clover: ending.guard({
       ...turns.imports,
+      knob: (index: number) => knobs[index] ?? 0,
       stack_frames: (at: number, most: number) => {
         const frames = traces.frames().slice(0, most);
         new Uint32Array(mem(), at, frames.length).set(frames);
