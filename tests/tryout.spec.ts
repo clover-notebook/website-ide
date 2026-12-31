@@ -35,6 +35,8 @@ const answer = (page: Page) => page.getByTestId("answer");
 const curve = (page: Page) =>
   page.locator(".try-graph .curve path").last().getAttribute("d");
 
+// A trap and not a wrong address, which ends the headless browser of these tests
+// itself. Other browsers survive both.
 const program = `#include <stdbool.h>
 #include <stdio.h>
 #include "point.h"
@@ -42,7 +44,7 @@ const program = `#include <stdbool.h>
 double half(double x, bool twice) { return twice ? x : x / 2; }
 bool is_big(int n) { return n >= 100; }
 Point swap(Point p) { return (Point){p.y, p.x}; }
-int careful(int n) { if (n > 7) *(volatile int *)-4 = 1; return n; }
+int careful(int n) { if (n > 7) __builtin_trap(); return n; }
 int endless(int n) { while (n > 7) printf(""); return n; }
 int asks(int n) { int other = 1; scanf("%d", &other); return n + other; }
 int main(void) { puts("not this"); }
