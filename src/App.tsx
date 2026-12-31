@@ -217,6 +217,7 @@ import {
   type RepositoryList,
 } from "./workbench/useRepositoryList";
 import { useShortcuts } from "./workbench/useShortcuts";
+import { useTrial } from "./workbench/useTrial";
 import { useVim } from "./workbench/useVim";
 import { useGitHubAccount } from "./workbench/useGitHubAccount";
 import { useSignIn, type SignInState } from "./workbench/useSignIn";
@@ -291,6 +292,7 @@ type Visit = {
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
+const TryFunction = lazy(() => import("./ui/tryout/TryFunction"));
 const noMarks: Mark[] = [];
 
 export default function App({
@@ -990,6 +992,10 @@ function Workbench({
       file.cells.findIndex((c) => c.id === currentId()),
     );
   };
+  const trial = useTrial(w, {
+    notify,
+    askTrust: () => showDialog({ type: "trust" }),
+  });
   async function format(id = currentId()) {
     const view = editors.current.get(id);
     if (!view || !file || !isCEditor(file, id))
@@ -1183,6 +1189,8 @@ function Workbench({
     findReferences: () => symbols.findReferences(),
     codeMap: (unit = currentId(), offset, edit = false) =>
       showDialog({ type: "code-map", unit, offset, edit }),
+    tryFunction: (offset = currentEditor()?.state.selection.main.head) =>
+      void trial.start(file, offset),
     format: () => void format(),
     run,
     runCurrent,
@@ -1374,6 +1382,7 @@ function Workbench({
           references: () => symbols.findReferences(id, offset),
           codeMap: () => commands.codeMap(id, offset),
           editVisually: () => commands.codeMap(id, offset, true),
+          tryFunction: () => commands.tryFunction(offset),
           find: () => searchEditor(view),
           format: () => format(id),
           authors: lineAuthors.toggle(f),
@@ -1995,17 +2004,37 @@ function Workbench({
             }}
           >
             {file ? (
-              <SideBySide
-                shown={shownFiles}
-                active={file.id}
-                activate={(doc) => {
-                  setWorkspace((old) => openTabs(old, doc));
-                  navigation.showPosition(doc.id);
-                }}
-                close={(doc) => setWorkspace((old) => closeSide(old, doc))}
-              >
-                {fileContents}
-              </SideBySide>
+              <div className="beside-trial">
+                <SideBySide
+                  shown={shownFiles}
+                  active={file.id}
+                  activate={(doc) => {
+                    setWorkspace((old) => openTabs(old, doc));
+                    navigation.showPosition(doc.id);
+                  }}
+                  close={(doc) => setWorkspace((old) => closeSide(old, doc))}
+                >
+                  {fileContents}
+                </SideBySide>
+                {trial.trial && trial.file && !w.untrusted && (
+                  <Suspense fallback={null}>
+                    <TryFunction
+                      key={trial.trial.key}
+                      name={trial.trial.name}
+                      parameters={trial.trial.parameters}
+                      file={trial.file}
+                      workspace={w}
+                      settings={s}
+                      busy={r.busy}
+                      build={r.buildAlone}
+                      close={() => {
+                        trial.close();
+                        currentEditor()?.focus();
+                      }}
+                    />
+                  </Suspense>
+                )}
+              </div>
             ) : (
               <StartPage
                 workspace={w}

@@ -1,0 +1,364 @@
+.tryout {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(390px, 45%);
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--side);
+  color: var(--fg);
+  font-size: 13px;
+
+  & > header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 8px 0 14px;
+    border-bottom: 1px solid var(--edge);
+
+    & > svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--accent);
+    }
+    & > b {
+      overflow: hidden;
+      font-family: var(--mono);
+      font-weight: 550;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & > small {
+      flex: 1;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+  }
+  & .bad {
+    color: var(--bad);
+    overflow-wrap: anywhere;
+  }
+  & p {
+    margin: 0;
+  }
+  & .note {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  & .faded {
+    opacity: 0.45;
+  }
+  /* The usual fields fill their row, which a slider beside them must not. */
+  & input:is([type="text"], [type="range"]) {
+    min-width: 0;
+    width: auto;
+    flex: 1;
+  }
+  & input[type="text"] {
+    padding: 4px 7px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+
+    &[aria-invalid="true"] {
+      border-color: var(--bad);
+      box-shadow: none;
+      color: var(--bad);
+    }
+  }
+  & input[type="range"] {
+    padding: 0;
+    border: 0;
+    background: none;
+    accent-color: var(--accent);
+  }
+}
+.try-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+}
+.try-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 34px;
+  font-family: var(--mono);
+
+  & > output {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 34px;
+    overflow-wrap: anywhere;
+
+    &.is-true {
+      color: var(--accent);
+    }
+    &.is-false {
+      color: var(--muted);
+    }
+  }
+  & > .bad {
+    font-family: Inter, sans-serif;
+    line-height: 24px;
+  }
+  & dl {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+
+    & > div {
+      display: flex;
+      gap: 9px;
+    }
+    & dt {
+      flex: none;
+      color: var(--muted);
+    }
+    & dd {
+      min-width: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    & .word {
+      color: var(--muted);
+      font-family: Inter, sans-serif;
+    }
+  }
+}
+.try-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  & button {
+    display: block;
+    padding: 4px 9px;
+    border-left: 2px solid transparent;
+    border-radius: 0 5px 5px 0;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--fg);
+    opacity: 1;
+
+    & span {
+      color: var(--muted);
+    }
+    & b {
+      font-weight: 600;
+    }
+    &[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--hover);
+    }
+  }
+}
+/* All sliders begin at the same place. */
+.try-values {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: 6px 9px;
+
+  & > .note {
+    grid-column: 1 / -1;
+  }
+}
+.try-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 28px;
+
+  & > :nth-child(2) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  & .try-name {
+    display: block;
+    padding: 3px 7px;
+    overflow: hidden;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg);
+  }
+  & button.try-name:hover {
+    background: var(--hover);
+  }
+  & button.try-name[aria-pressed="true"] {
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  & input[type="text"].short {
+    flex: 0 0 86px;
+  }
+  & select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.try-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  & input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+.try-graph {
+  flex: none;
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+
+  & svg {
+    display: block;
+  }
+  & line {
+    stroke: var(--edge);
+
+    &.zero {
+      stroke: var(--line);
+      stroke-width: 1.5;
+    }
+    &.now {
+      stroke: var(--accent);
+      stroke-dasharray: 3 3;
+      opacity: 0.6;
+    }
+  }
+  & text {
+    fill: var(--muted);
+    font-size: 11px;
+
+    &.below {
+      text-anchor: middle;
+    }
+    &.beside {
+      text-anchor: end;
+      dominant-baseline: central;
+    }
+  }
+  & path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .true {
+    fill: var(--accent);
+    opacity: 0.18;
+  }
+  & .curve circle {
+    fill: var(--accent);
+  }
+  & .before {
+    opacity: 0.3;
+
+    & path {
+      stroke: var(--soft);
+    }
+    & circle,
+    & .true {
+      fill: var(--soft);
+    }
+  }
+  & circle.now {
+    fill: var(--accent);
+    stroke: var(--side);
+    stroke-width: 2;
+  }
+}
+.try-axis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  & > header {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & b {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  & label {
+    display: flex;
+    flex: 1 1 54px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  & label input[type="text"] {
+    flex: none;
+    width: 100%;
+  }
+  & button {
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+}
+/* The code and the panel share the space. Alone, the code is laid out as if
+   this were not here. */
+.beside-trial {
+  display: contents;
+
+  &:has(> .tryout) {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  &:has(> .tryout) > .sides:not(.two) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+@container page (max-width: 800px) {
+  .beside-trial:has(> .tryout) {
+    flex-direction: column;
+  }
+  .tryout {
+    width: 100%;
+    max-height: 58%;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}

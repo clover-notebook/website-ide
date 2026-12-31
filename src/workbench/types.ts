@@ -176,6 +176,8 @@ export type Commands = {
   goForward: () => void;
   findReferences: () => void;
   codeMap: (unit?: string, offset?: number, edit?: boolean) => void;
+  // Calls the function at the caret with values that the user changes.
+  tryFunction: (offset?: number) => void;
   format: () => void;
 
   run: () => void;
