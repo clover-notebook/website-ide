@@ -119,3 +119,30 @@ test("a big project finds its tasks, and a long file its functions", async ({
     page.getByRole("region", { name: "Workspace tasks" }).getByRole("status"),
   ).toHaveText("700 tasks · Showing first 500");
 });
+
+test("a big project builds with large C++ libraries", async ({ page }) => {
+  test.slow();
+  // The file system of Clang has room for about 4,000 names. The C++ library,
+  // these headers and the project need more.
+  const headers = Object.fromEntries(
+    Array.from({ length: 990 }, (_, i) => [
+      `src/part${i}.h`,
+      `#pragma once\ninline int part${i}() { return ${i}; }\n`,
+    ]),
+  );
+  const libraries =
+    "iostream Eigen/Dense glm/glm.hpp nlohmann/json.hpp fmt/format.h toml++/toml.hpp";
+  await openProject(page, {
+    ...headers,
+    "main.cpp":
+      `${libraries} src/part0.h src/part989.h`
+        .split(" ")
+        .map((name) => `#include <${name}>\n`)
+        .join("") +
+      'int main() { std::cout << "sum " << part0() + part989() << "\\n"; }\n',
+  });
+  await page.getByTitle("Run (F8)").click();
+  await expect(page.locator(".terminal")).toContainText("sum 989", {
+    timeout: 150000,
+  });
+});

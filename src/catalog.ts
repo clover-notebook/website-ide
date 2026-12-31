@@ -1,6 +1,7 @@
 import { cppLanguage } from "@codemirror/lang-cpp";
 import { cppExamples } from "./cppExamples.ts";
 import { cHeader, cppFromC, cppHeaders } from "./cppHeaders.ts";
+import { cppLibraries } from "./cppLibraries.ts";
 import type { Language } from "./language.ts";
 import { libraries } from "./libraries.ts";
 import type { Doc } from "./model.ts";
@@ -214,7 +215,37 @@ const extras: [string, Group, string, string?][] = [
     "Visuals & games",
     "mu_raylib_draw gui ui interface window button slider",
   ],
+  [
+    "FastNoiseLite.h",
+    "Visuals & games",
+    "fnlCreateState fnlGetNoise2D noise perlin simplex cellular terrain clouds random",
+  ],
+  [
+    "chipmunk/chipmunk.h",
+    "Visuals & games",
+    "cpSpaceNew cpBodyNew physics gravity collision joint spring box2d rigid body",
+  ],
+  [
+    "nanosvg.h",
+    "Visuals & games",
+    "nsvgParse nsvgRasterize nanosvgrast.h svg vector drawing icon image picture",
+  ],
+  [
+    "qrcodegen.h",
+    "Visuals & games",
+    "qrcodegen_encodeText qr code barcode link scan phone",
+  ],
   ["raymath.h", "Mathematics", "vector matrix quaternion"],
+  [
+    "tinyexpr.h",
+    "Mathematics",
+    "te_interp te_compile te_eval formula expression calculator parse evaluate",
+  ],
+  [
+    "tommath.h",
+    "Mathematics",
+    "mp_int mp_init mp_mul mp_exptmod big numbers bignum integer prime gmp rsa",
+  ],
   [
     "kiss_fft.h",
     "Mathematics",
@@ -242,6 +273,36 @@ const extras: [string, Group, string, string?][] = [
   ],
   ["cJSON.h", "Data & formats", "json parse serialize"],
   ["stb_ds.h", "Data & formats", "arrays hashmap arrput hmput"],
+  [
+    "uthash.h",
+    "Data & formats",
+    "HASH_ADD HASH_FIND HASH_DEL hash table map dictionary",
+  ],
+  [
+    "utlist.h",
+    "Data & formats",
+    "LL_APPEND DL_APPEND DL_FOREACH linked list queue stack",
+  ],
+  [
+    "utarray.h",
+    "Data & formats",
+    "utarray_new utarray_push_back dynamic array vector",
+  ],
+  [
+    "miniz.h",
+    "Data & formats",
+    "mz_compress mz_zip_reader_init_file zip zlib deflate inflate gzip archive crc32",
+  ],
+  [
+    "monocypher.h",
+    "Data & formats",
+    "crypto_aead_lock crypto_blake2b crypto_argon2 encrypt decrypt sign hash password secret",
+  ],
+  [
+    "utf8proc.h",
+    "Data & formats",
+    "utf8proc_iterate utf8proc_NFC unicode utf-8 normalize grapheme emoji uppercase lowercase",
+  ],
   [
     "sqlite3.h",
     "Data & formats",
@@ -326,6 +387,7 @@ const cppCatalog = [
       const known = cppNames.get(entry.header);
       return known ? { ...entry, ...known, name: known.header } : entry;
     }),
+  ...cppLibraries.map((library): Entry => ({ ...library })),
   ...cppHeaders
     .map(([header, edition, description, keywords]): Entry => ({
       header,
@@ -348,7 +410,7 @@ export const catalogOf = (language: Language, c23 = false) =>
   language === "c++" ? cppCatalog : c23 ? c23Catalog : catalog;
 
 export function includeLine(header: string) {
-  return header === "SDL3/SDL.h" ||
+  return header.includes("/") ||
     !header.endsWith(".h") ||
     catalog.some((e) => e.header === header && e.edition)
     ? `#include <${header}>`

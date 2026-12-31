@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { createToolchain } from "@live-codes/clang-wasm/toolchain";
-import { zipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { libraryFile, prepareSources } from "./libraries.mjs";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -45,6 +45,38 @@ function cLinkage(source) {
   return lines.join("\n");
 }
 
+// Libraries with many small files are one ZIP file each: their files, by path.
+const packed = new Map();
+function filesIn(path) {
+  if (!packed.has(path))
+    packed.set(
+      path,
+      Object.entries(unzipSync(readFileSync(libraryFile(path)))).map(
+        ([name, bytes]) => [name, strFromU8(bytes)],
+      ),
+    );
+  return packed.get(path);
+}
+// The headers of a folder there, as programs include them.
+const headersIn = (path, folder, skip = /^$/) =>
+  Object.fromEntries(
+    filesIn(path)
+      .filter(
+        ([name]) =>
+          name.startsWith(folder) &&
+          /(\.(h|hpp|inl|inc)|\/\w+)$/.test(name) &&
+          !skip.test(name),
+      )
+      .map(([name, text]) => [name.slice(folder.length), text]),
+  );
+// Several headers from one folder of the repository
+const headersFrom = (folder, names, prefix = "") =>
+  Object.fromEntries(
+    names
+      .split(" ")
+      .map((name) => [prefix + name, read(libraryFile(`${folder}/${name}`))]),
+  );
+
 // Programs must see the same options as the compiled library.
 const audioOptions = `#define MA_NO_DEVICE_IO
 #define MA_NO_THREADING
@@ -61,8 +93,10 @@ const unityOptions = `#ifndef UNITY_EXCLUDE_SETJMP_H
 #endif
 `;
 
+// language: "c++" if only C++ programs can use it. It then has no objects.
 // headers: what programs can include.
 // objects: C files to compile. They can use the headers and the sources.
+// files: more that these need, by path, for a library that is a ZIP file.
 // notice: the license text shown with the site's other notices.
 export const nativeLibraries = [
   ...["image", "image_write", "image_resize"].map((name) => {
@@ -223,6 +257,239 @@ export const nativeLibraries = [
     ],
     notice: () => read(libraryFile("unity/LICENSE.txt")),
   },
+  {
+    id: "qrcodegen",
+    headers: () => headersFrom("qrcodegen", "qrcodegen.h"),
+    objects: () => headersFrom("qrcodegen", "qrcodegen.c"),
+    sources: [],
+    notice: () =>
+      read(libraryFile("qrcodegen/qrcodegen.h")).split("*/")[0] + "*/",
+  },
+  {
+    id: "fastnoiselite",
+    headers: () => ({
+      // The implementation is inside of extern "C", whose end comes after it.
+      "FastNoiseLite.h": declarations(
+        "fastnoiselite/FastNoiseLite.h",
+        "FNL_IMPL",
+      ).replace(/#endif\n$/, "#ifdef __cplusplus\n}\n#endif\n#endif\n"),
+    }),
+    objects: () => ({
+      "fastnoiselite.c": implement(["FNL_IMPL"], "FastNoiseLite.h"),
+    }),
+    sources: [libraryFile("fastnoiselite/FastNoiseLite.h")],
+    notice: () => read(libraryFile("fastnoiselite/LICENSE")),
+  },
+  {
+    id: "tinyexpr",
+    headers: () => headersFrom("tinyexpr", "tinyexpr.h"),
+    objects: () => headersFrom("tinyexpr", "tinyexpr.c"),
+    sources: [],
+    notice: () => read(libraryFile("tinyexpr/LICENSE")),
+  },
+  {
+    id: "uthash",
+    headers: () =>
+      headersFrom(
+        "uthash",
+        "uthash.h utlist.h utarray.h utstring.h utringbuffer.h utstack.h",
+      ),
+    objects: () => ({}),
+    sources: [],
+    notice: () => read(libraryFile("uthash/LICENSE")),
+  },
+  {
+    id: "miniz",
+    headers: () => ({
+      ...headersFrom(
+        "miniz",
+        "miniz.h miniz_common.h miniz_tdef.h miniz_tinfl.h miniz_zip.h",
+      ),
+      // Its own build makes this file, for shared libraries.
+      "miniz_export.h": "#pragma once\n#define MINIZ_EXPORT\n",
+    }),
+    objects: () =>
+      headersFrom("miniz", "miniz.c miniz_tdef.c miniz_tinfl.c miniz_zip.c"),
+    sources: [],
+    notice: () => read(libraryFile("miniz/LICENSE")),
+  },
+  {
+    id: "monocypher",
+    headers: () => headersFrom("monocypher", "monocypher.h"),
+    objects: () => headersFrom("monocypher", "monocypher.c"),
+    sources: [],
+    notice: () => read(libraryFile("monocypher/LICENCE.md")),
+  },
+  {
+    id: "nanosvg",
+    headers: () => ({
+      "nanosvg.h": declarations("nanosvg/nanosvg.h", "NANOSVG_IMPLEMENTATION"),
+      "nanosvgrast.h": declarations(
+        "nanosvg/nanosvgrast.h",
+        "NANOSVGRAST_IMPLEMENTATION",
+      ),
+    }),
+    objects: () => ({
+      "nanosvg.c": implement(
+        ["NANOSVG_ALL_COLOR_KEYWORDS", "NANOSVG_IMPLEMENTATION"],
+        "nanosvg.h",
+      ),
+      "nanosvgrast.c":
+        '#include "nanosvg.h"\n' +
+        implement(["NANOSVGRAST_IMPLEMENTATION"], "nanosvgrast.h"),
+    }),
+    sources: [
+      libraryFile("nanosvg/nanosvg.h"),
+      libraryFile("nanosvg/nanosvgrast.h"),
+    ],
+    notice: () => read(libraryFile("nanosvg/LICENSE.txt")),
+  },
+  {
+    id: "utf8proc",
+    headers: () => ({
+      "utf8proc.h":
+        "#undef UTF8PROC_STATIC\n#define UTF8PROC_STATIC\n" +
+        read(libraryFile("utf8proc/utf8proc.h")),
+    }),
+    objects: () => headersFrom("utf8proc", "utf8proc.c"),
+    sources: [libraryFile("utf8proc/utf8proc_data.c")],
+    notice: () => read(libraryFile("utf8proc/LICENSE.md")),
+  },
+  {
+    id: "libtommath",
+    headers: () => ({
+      "tommath.h": headersIn("libtommath/libtommath.zip", "")["tommath.h"],
+    }),
+    // Its files are made to be one, which is much quicker to compile. Random
+    // numbers come from the browser, because there is no /dev/urandom.
+    objects: () => ({
+      "libtommath.c": `#define __STDC_IEC_559__ 1
+#include "tommath_private.h"
+#include <unistd.h>
+mp_err s_mp_rand_platform(void *to, size_t size) {
+  for (size_t done = 0, part; done < size; done += part) {
+    part = size - done < 256 ? size - done : 256;
+    if (getentropy((char *)to + done, part)) return MP_ERR;
+  }
+  return MP_OKAY;
+}
+${filesIn("libtommath/libtommath.zip")
+  .filter(([name]) => /(?<!rand_platform)\.c$/.test(name))
+  .map(([name]) => `#include "${name}"\n`)
+  .sort()
+  .join("")}`,
+    }),
+    files: () => Object.fromEntries(filesIn("libtommath/libtommath.zip")),
+    sources: [],
+    notice: () => read(libraryFile("libtommath/LICENSE")),
+  },
+  {
+    id: "chipmunk",
+    // cpHastySpace shares the work between threads of the system.
+    headers: () => {
+      const { "chipmunk/cpHastySpace.h": _, ...headers } = headersIn(
+        "chipmunk/chipmunk.zip",
+        "include/",
+      );
+      return headers;
+    },
+    objects: () =>
+      Object.fromEntries(
+        filesIn("chipmunk/chipmunk.zip")
+          .filter(([name]) => /^src\/.*(?<!cpHastySpace)\.c$/.test(name))
+          .map(([name, text]) => [
+            fileName(name),
+            // Without it, every mistake of a program would be a message twice.
+            "#define NDEBUG\n" + text,
+          ]),
+      ),
+    files: () => headersIn("chipmunk/chipmunk.zip", "src/"),
+    sources: [],
+    notice: () => read(libraryFile("chipmunk/LICENSE.txt")),
+  },
+  {
+    id: "json",
+    language: "c++",
+    headers: () => headersFrom("json", "json.hpp json_fwd.hpp", "nlohmann/"),
+    notice: () => read(libraryFile("json/LICENSE.MIT")),
+  },
+  {
+    id: "fmt",
+    language: "c++",
+    headers: () => {
+      const headers = headersFrom(
+        "fmt",
+        "args.h base.h chrono.h color.h compile.h core.h format-inl.h format.h os.h ostream.h printf.h ranges.h std.h xchar.h",
+        "fmt/",
+      );
+      headers["fmt/base.h"] =
+        "#ifndef FMT_HEADER_ONLY\n#define FMT_HEADER_ONLY\n#endif\n" +
+        headers["fmt/base.h"];
+      return headers;
+    },
+    notice: () => read(libraryFile("fmt/LICENSE")),
+  },
+  {
+    id: "toml",
+    language: "c++",
+    headers: () => headersFrom("tomlplusplus", "toml.hpp", "toml++/"),
+    notice: () => read(libraryFile("tomlplusplus/LICENSE")),
+  },
+  {
+    id: "magic_enum",
+    language: "c++",
+    headers: () =>
+      headersFrom(
+        "magic_enum",
+        ["", "_all", "_containers", "_flags", "_format", "_fuse"]
+          .concat(["_iostream", "_switch", "_utility", "_bitwise"])
+          .map((part) => `magic_enum${part}.hpp`)
+          .join(" "),
+        "magic_enum/",
+      ),
+    notice: () => read(libraryFile("magic_enum/LICENSE")),
+  },
+  {
+    id: "glm",
+    language: "c++",
+    headers: () => headersIn("glm/glm.zip", ""),
+    notice: () => read(libraryFile("glm/copying.txt")),
+  },
+  {
+    id: "eigen",
+    language: "c++",
+    headers: () => {
+      const headers = headersIn(
+        "eigen/eigen.zip",
+        "",
+        // Code for one kind of processor, and for libraries that aren't here
+        /\/arch\/(?!Default|GPU)|\w(MKL|LAPACKE|BLAS|Support)\b/,
+      );
+      // The compiler package imitates SSE, but not exactly. See baseArgs.
+      headers["Eigen/Core"] =
+        "#ifndef EIGEN_DONT_VECTORIZE\n#define EIGEN_DONT_VECTORIZE\n#endif\n" +
+        headers["Eigen/Core"];
+      return headers;
+    },
+    notice: () =>
+      ["README", "MPL2", "BSD", "MINPACK", "APACHE"]
+        .map((name) => read(libraryFile("eigen/COPYING." + name)))
+        .join("\n"),
+  },
+  {
+    id: "doctest",
+    language: "c++",
+    headers: () => ({
+      "doctest/doctest.h":
+        "#ifndef DOCTEST_CONFIG_NO_POSIX_SIGNALS\n#define DOCTEST_CONFIG_NO_POSIX_SIGNALS\n#endif\n" +
+        // It expects no exceptions here, which our C++ library has.
+        read(libraryFile("doctest/doctest.h")).replace(
+          " || defined(__wasi__)",
+          "",
+        ),
+    }),
+    notice: () => read(libraryFile("doctest/LICENSE.txt")),
+  },
 ];
 
 const fileName = (path) => path.slice(path.lastIndexOf("/") + 1);
@@ -256,10 +523,11 @@ function fingerprint(library) {
       forPrograms(""),
       baseArgs(library),
       library.headers(),
-      library.objects(),
+      library.objects?.(),
+      library.files?.(),
     ]),
   );
-  for (const path of library.sources) hash.update(readFileSync(path));
+  for (const path of library.sources ?? []) hash.update(readFileSync(path));
   return hash.digest("hex");
 }
 
@@ -274,11 +542,12 @@ async function compile(library) {
     // The complete files replace the headers that only keep declarations.
     const workspaceFiles = Object.entries({
       ...library.headers(),
+      ...library.files?.(),
       ...Object.fromEntries(
-        library.sources.map((path) => [fileName(path), read(path)]),
+        (library.sources ?? []).map((path) => [fileName(path), read(path)]),
       ),
     }).map(([path, content]) => ({ path, content }));
-    for (const [name, code] of Object.entries(library.objects())) {
+    for (const [name, code] of Object.entries(library.objects?.() ?? {})) {
       const object = name.replace(/\.c$/, ".o");
       const { error, raw } = await toolchain.captureCompilerOutput(() =>
         runtime.compile({

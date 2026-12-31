@@ -1,7 +1,6 @@
 // Libraries compiled in advance by scripts/native-libraries.mjs. A program gets
 // the headers and compiled objects of those it includes, and only those.
 import { strFromU8, unzipSync } from "fflate";
-import { basename } from "../paths.ts";
 import type { Source } from "./protocol.ts";
 
 export type LibraryInfo = {
@@ -29,7 +28,12 @@ export function neededLibraries(
       ),
     ),
   );
-  const own = new Set(workspacePaths.map(basename));
+  // "lib/fmt/core.h" is a copy of <fmt/core.h>, and "core.h" is not.
+  const own = new Set(
+    workspacePaths.flatMap((path) =>
+      path.split("/").map((_, i, parts) => parts.slice(i).join("/")),
+    ),
+  );
   return Object.keys(manifest).filter((id) => {
     const { headers } = manifest[id];
     return (

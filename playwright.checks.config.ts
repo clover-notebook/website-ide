@@ -7,5 +7,5 @@ export default defineConfig({
   ...base,
   testDir: "./tests/checks",
   testMatch: "*.check.ts",
-  timeout: 300000,
+  timeout: 660000,
 });
