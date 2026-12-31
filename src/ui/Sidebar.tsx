@@ -67,6 +67,7 @@ type Props = {
   paste?: () => void;
   selection: ReturnType<typeof useFileSelection>;
   onFileKey: (e: React.KeyboardEvent) => void;
+  functionMenu: (e: React.MouseEvent, offset: number) => void;
   sidebarRef: React.RefObject<HTMLElement | null>;
   menuOpen: boolean;
   selectionMenu: (e: React.MouseEvent, files: Doc[]) => void;
@@ -238,6 +239,7 @@ export function Sidebar(p: Props) {
             open={p.open}
             shown={outline}
             show={setOutline}
+            functionMenu={p.functionMenu}
           />
         </>
       )}

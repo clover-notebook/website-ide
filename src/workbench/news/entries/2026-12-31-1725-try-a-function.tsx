@@ -6,7 +6,7 @@ const update: Update = {
   text: "Call one function with sliders and see its answers as a graph, without writing a main for it.",
   details: [
     <>
-      Right-click in a function and choose <b>Try this function</b>. The answer
+      Right-click a function and choose <b>Try this function</b>. The answer
       follows while you move a slider or change the code.
     </>,
     <>

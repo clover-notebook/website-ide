@@ -150,6 +150,13 @@ test("true and false, structures and crashes have answers too", async ({
     await expect(answer(page)).toHaveText(sum);
   }
 
+  // The outline offers it too.
+  await page
+    .getByRole("button", { name: "is_big()" })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Try this function" }).click();
+  await expect(answer(page)).toHaveText("false");
+
   await tryIt(page, "int main");
   await expect(page.getByText(/whole program/)).toBeVisible();
   await page.keyboard.press("Escape");

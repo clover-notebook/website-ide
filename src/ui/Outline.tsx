@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, type MouseEvent } from "react";
 import {
   Braces,
   ChevronDown,
@@ -69,6 +69,15 @@ function headingItems(source: string): Item[] {
   }));
 }
 
+/** Where the name of this function begins. */
+function nameAt(source: string, line: number, label: string) {
+  const lines = source.split("\n");
+  const name = label.slice(0, -2).split("::").pop()!;
+  const before =
+    lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+  return before + Math.max(0, lines[line - 1].indexOf(name));
+}
+
 // Shorter files are read at once, without a flicker.
 const longSource = 100_000;
 
@@ -79,11 +88,14 @@ export function Outline({
   open,
   shown,
   show,
+  functionMenu,
 }: {
   file?: Doc;
   open: (where: Location) => void;
   shown: boolean;
   show: (shown: boolean) => void;
+  /** Opens a menu for the function whose name is at this place of the file. */
+  functionMenu: (event: MouseEvent, offset: number) => void;
 }) {
   // Reading a long file takes time, so typing and opening it go first. Another
   // file must not show the outline of the last one.
@@ -126,6 +138,9 @@ export function Outline({
                     : { paddingInlineStart: rem(10 + depth * 12) }
                 }
                 onClick={() => open({ doc: file, line, cell, heading })}
+                onContextMenu={(event) => {
+                  if (code) functionMenu(event, nameAt(source, line, label));
+                }}
               >
                 <Icon />
                 <bdi>{label}</bdi>

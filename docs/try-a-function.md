@@ -1,6 +1,6 @@
 # Try a function
 
-Put the cursor in a function of a C or C++ file and choose **Try this function**, with a right click or in the **Run** menu. A panel beside the code calls only this function, with values that you change, and draws its answers. You don't need to write a `main` for it.
+Right-click a function in a C or C++ file and choose **Try this function**. It works where the function is written, where it is called, even if it is in another file, and on its name in the **Outline**. The **Run** menu has it too, for the function with the cursor. A panel beside the code calls only this function, with values that you change, and draws its answers. You don't need to write a `main` for it.
 
 - Move a slider, type a value or drag on the graph. The answer follows at once.
 - Change the code, and the function is built again after a short pause. The graph from before stays behind the new one, so you see what your change did.

@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { functionsIn, type FunctionNode } from "../editor/functions.ts";
 import { includedNames } from "../editor/expand.ts";
 import { t } from "../i18n/translate.ts";
-import { isHeader, languageOf } from "../language.ts";
+import { isCodeFile, isHeader, languageOf } from "../language.ts";
 import type { Doc } from "../model.ts";
 import { resolveInclude } from "../paths.ts";
 import { includeFolders } from "../project/projectOptions.ts";
@@ -64,15 +64,60 @@ function around(node: SyntaxNode, name: RegExp) {
     if (name.test(up.name)) return up;
 }
 
-/** The function that the caret is in. */
-export function functionAt(file: Doc, files: Doc[], offset: number): Reading {
-  const cpp = languageOf(file) === "c++";
-  const inside = functionsIn(parse(file.source, cpp), file.source).find(
+const defined = (file: Doc) =>
+  functionsIn(parse(file.source, languageOf(file) === "c++"), file.source);
+
+/** The name of the function that is called or defined here. */
+function calledAt(source: string, offset: number) {
+  const before = /[A-Za-z_]\w*$|$/.exec(source.slice(0, offset))![0];
+  const after = /^\w*/.exec(source.slice(offset))![0];
+  const start = offset - before.length;
+  // One of an object isn't a function that can be tried.
+  if (/(\.|->)\s*$/.test(source.slice(0, start))) return;
+  return /^\s*\(/.test(source.slice(offset + after.length))
+    ? before + after
+    : undefined;
+}
+
+/**
+ * The function that is called at the caret, also when it is in another file, or
+ * else the one that the caret is in.
+ */
+export function functionAt(
+  file: Doc,
+  files: Doc[],
+  offset: number,
+): { file: Doc; reading: Reading } {
+  const own = defined(file);
+  const name = calledAt(file.source, offset);
+  const inside = own.find(
     ({ definition: { from, to } }) => from <= offset && offset <= to,
   );
-  return inside
-    ? readFunction(inside, file, files, cpp)
-    : { problem: t("Put the cursor inside of a function first.") };
+  if (name && !(inside && inside.id.from <= offset && offset <= inside.id.to)) {
+    const others = files.filter(
+      (doc) =>
+        doc.id !== file.id &&
+        !doc.cells &&
+        isCodeFile(doc.name) &&
+        doc.source.includes(name),
+    );
+    for (const doc of [file, ...others]) {
+      const called = (doc === file ? own : defined(doc)).find(
+        ({ id, body }) => body && textOf(id, doc.source) === name,
+      );
+      if (called)
+        return {
+          file: doc,
+          reading: readFunction(called, doc, files, languageOf(doc) === "c++"),
+        };
+    }
+  }
+  return {
+    file,
+    reading: inside
+      ? readFunction(inside, file, files, languageOf(file) === "c++")
+      : { problem: t("Put the cursor inside of a function first.") },
+  };
 }
 
 /** The same function after its file changed. Overloads differ in their names. */

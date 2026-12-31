@@ -31,11 +31,11 @@ export function useTrial(
     // It runs with each change, without another click.
     if (workspace.untrusted) return askTrust();
     const { functionAt } = await import("../tryout/read");
-    const reading = functionAt(file, workspace.files, offset);
+    const { file: place, reading } = functionAt(file, workspace.files, offset);
     if ("problem" in reading) return notify(reading.problem, "hint");
     setTrial({
       key: count.current++,
-      file: file.id,
+      file: place.id,
       name: reading.fn.fullName,
       parameters: reading.fn.parameters.map(({ name }) => name),
     });

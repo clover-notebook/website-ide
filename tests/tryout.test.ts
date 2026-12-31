@@ -317,12 +317,36 @@ test("a function is found at the caret, and its types in the headers", () => {
     "src/p.h",
     "typedef struct pair Pair;\nstruct pair { int a, b; };",
   );
-  const fn = fnOf(functionAt(file, [file, header], 25));
+  const fn = fnOf(functionAt(file, [file, header], 25).reading);
   assert.deepEqual(
     linesOf(fn.parameters).map(({ path }) => path),
     ["p.a", "p.b"],
   );
-  assert.ok("problem" in functionAt(file, [file, header], file.source.length));
+  assert.ok(
+    "problem" in functionAt(file, [file, header], file.source.length).reading,
+  );
+});
+
+test("a call leads to its function, also in another file", () => {
+  const other = doc("b.c", "int twice(int b) { return 2 * b; }");
+  const file = doc(
+    "a.c",
+    "int one(int a) { return a; }\nint main(void) { return one(1) + twice(2) + size (3); }",
+  );
+  const at = (text: string) => {
+    const found = functionAt(
+      file,
+      [file, other],
+      file.source.lastIndexOf(text) + 1,
+    );
+    return "fn" in found.reading
+      ? `${found.file.name}: ${found.reading.fn.name}`
+      : found.reading.problem;
+  };
+  assert.equal(at("one(1)"), "a.c: one");
+  assert.equal(at("twice"), "b.c: twice");
+  // Nobody knows this one, so it is about the function around it.
+  assert.match(at("size"), /whole program/);
 });
 
 test("the axis shows what the function compares its value with", () => {

@@ -21,7 +21,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { CloudCheck, LoaderCircle, Minimize } from "lucide-react";
+import { ChartSpline, CloudCheck, LoaderCircle, Minimize } from "lucide-react";
 import { included, includeLine } from "./catalog";
 import { clangFormat } from "./editor/clangFormat";
 import { onSymbol } from "./editor/symbols";
@@ -1325,7 +1325,7 @@ function Workbench({
     fileActions(commands, files, explorerState);
   function contextMenu(
     e: React.MouseEvent,
-    id: "doc" | "explorer" | "terminal",
+    id: "doc" | "explorer" | "outline" | "terminal",
     items: Action[],
   ) {
     e.preventDefault();
@@ -1818,6 +1818,15 @@ function Workbench({
                 if (problem) notify(problem, "error");
               },
             }}
+            functionMenu={(e, offset) =>
+              contextMenu(e, "outline", [
+                {
+                  label: t("Try this function"),
+                  icon: <ChartSpline />,
+                  do: () => commands.tryFunction(offset),
+                },
+              ])
+            }
             importFiles={commands.pickFiles}
             sidebarRef={sidebarRef}
             selection={selection}
