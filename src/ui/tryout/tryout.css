@@ -332,29 +332,7 @@
     font-size: 12px;
   }
 }
-/* The code and the panel share the space. Alone, the code is laid out as if
-   this were not here. */
-.beside-trial {
-  display: contents;
-
-  &:has(> .tryout) {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-  }
-  &:has(> .tryout) > .sides:not(.two) {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-}
 @container page (max-width: 800px) {
-  .beside-trial:has(> .tryout) {
-    flex-direction: column;
-  }
   .tryout {
     width: 100%;
     max-height: 58%;
