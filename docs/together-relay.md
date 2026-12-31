@@ -19,7 +19,7 @@ People who are coding together lose their connection for a moment, so choose a q
 ## Good to know
 
 - **Costs:** none on the free plan. It has [a daily allowance](https://developers.cloudflare.com/durable-objects/platform/pricing/) of 100,000 requests, where 20 messages from a browser count as one. When it is used up, coding together pauses until midnight UTC. There is no bill. It is shared with everything else in the same Cloudflare account, also the sign-in helper.
-- **Who may use it:** only the websites in `SITES` in [wrangler.jsonc](../helper/together/wrangler.jsonc). Browsers respect that. Other programs can pretend, so the relay also limits how many connections and messages it takes from each.
+- **Who may use it:** only the website and the [desktop app](https://github.com/clover-notebook/desktop-ide), as `SITES` in [wrangler.jsonc](../helper/together/wrangler.jsonc) says. The app calls itself `clover-notebook://desktop`. Browsers respect that. Other programs can pretend, so the relay also limits how many connections and messages it takes from each.
 - **Where it runs:** `REGION` keeps every room in the European Union.
 - **Turning it off:** empty `published`. Nothing of it shows then.
 - **Tests:** `tests/together-relay.test.ts` runs the real relay in Cloudflare's own program on your computer.

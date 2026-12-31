@@ -7,8 +7,9 @@
   // Nothing about the people who use it may be kept.
   "observability": { "enabled": false },
   "vars": {
-    // The websites that may use the relay, with a space between them.
-    "SITES": "https://ide.clover-notebook.net",
+    // Who may use the relay, with a space between them: the website, and the
+    // name that the desktop app gives itself.
+    "SITES": "https://ide.clover-notebook.net clover-notebook://desktop",
     // Rooms run in the European Union only.
     "REGION": "eu",
   },
