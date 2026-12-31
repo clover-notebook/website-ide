@@ -1333,4 +1333,688 @@ void descend(int level) {
 int main() { descend(1); }
 `,
   },
+  "qrcodegen.h": {
+    file: "qr.cpp",
+    example: `#include <iostream>
+#include <string>
+#include <vector>
+#include "picture.h"
+#include "qrcodegen.h"
+
+// Upper and lower half of a letter, so that the squares are square.
+void print(const std::vector<std::vector<bool>> &dark) {
+    const char *blocks[] = {"\\u2588", "\\u2580", "\\u2584", " "};
+    for (size_t y = 0; y < dark.size(); y += 2) {
+        for (size_t x = 0; x < dark[y].size(); x++)
+            std::cout << blocks[2 * dark[y][x] + (y + 1 < dark.size() && dark[y + 1][x])];
+        std::cout << '\\n';
+    }
+}
+
+int main() {
+    std::string text = "https://clover-notebook.net";
+    std::vector<uint8_t> code(qrcodegen_BUFFER_LEN_MAX), work(code.size());
+    if (!qrcodegen_encodeText(text.c_str(), work.data(), code.data(), qrcodegen_Ecc_LOW,
+                              qrcodegen_VERSION_MIN, qrcodegen_VERSION_MAX, qrcodegen_Mask_AUTO, true)) {
+        std::cout << "This text is too long for a QR code.\\n";
+        return 1;
+    }
+    const int border = 2, size = qrcodegen_getSize(code.data()) + 2 * border, scale = 8;
+    std::vector dark(size, std::vector<bool>(size));
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+            dark[y][x] = qrcodegen_getModule(code.data(), x - border, y - border);
+    print(dark);
+
+    std::vector<unsigned char> pixels;
+    for (int y = 0; y < size * scale; y++)
+        for (int x = 0; x < size * scale; x++)
+            pixels.push_back(dark[y / scale][x / scale] ? 0 : 255);
+    show_picture("Scan me", pixels.data(), size * scale, size * scale, 1);
+}
+`,
+  },
+  "FastNoiseLite.h": {
+    file: "marble.cpp",
+    example: `#include <algorithm>
+#include <cmath>
+#include <vector>
+#include "FastNoiseLite.h"
+#include "picture.h"
+
+int main() {
+    const int width = 480, height = 320;
+    fnl_state bend = fnlCreateState();
+    bend.domain_warp_type = FNL_DOMAIN_WARP_OPENSIMPLEX2;
+    bend.fractal_type = FNL_FRACTAL_DOMAIN_WARP_PROGRESSIVE;
+    bend.domain_warp_amp = 90;
+    bend.frequency = 0.006f;
+    bend.octaves = 4;
+
+    fnl_state veins = fnlCreateState();
+    veins.fractal_type = FNL_FRACTAL_RIDGED;
+    veins.frequency = 0.008f;
+    veins.octaves = 4;
+
+    std::vector<unsigned char> pixels;
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) {
+            FNLfloat u = x, v = y;
+            fnlDomainWarp2D(&bend, &u, &v);
+            float vein = std::pow(std::clamp(fnlGetNoise2D(&veins, u, v) * 0.5f + 0.5f, 0.0f, 1.0f), 4.0f);
+            for (float channel : {20 + 215 * vein, 48 + 150 * vein, 58 + 70 * vein})
+                pixels.push_back((unsigned char)channel);
+        }
+    show_picture("Marble", pixels.data(), width, height, 3);
+}
+`,
+  },
+  "tinyexpr.h": {
+    file: "formula.cpp",
+    example: `#include <iostream>
+#include <memory>
+#include <string>
+#include "tinyexpr.h"
+
+class Formula {
+public:
+    explicit Formula(const std::string &text) {
+        te_variable names[] = {{"x", x.get(), TE_VARIABLE, nullptr}};
+        int mistake;
+        compiled.reset(te_compile(text.c_str(), names, 1, &mistake));
+        if (!compiled) throw std::invalid_argument("mistake at character " + std::to_string(mistake));
+    }
+    double operator()(double value) const {
+        *x = value;
+        return te_eval(compiled.get());
+    }
+
+private:
+    std::unique_ptr<double> x = std::make_unique<double>(0);
+    std::unique_ptr<te_expr, decltype(&te_free)> compiled{nullptr, te_free};
+};
+
+int main() {
+    for (std::string text : {"x^2 - 2", "sin(pi * x)", "3 * (x + "})
+        try {
+            Formula f(text);
+            std::cout << text << " is " << f(0.5) << " for x = 0.5\\n";
+        } catch (const std::invalid_argument &error) {
+            std::cout << text << " has a " << error.what() << '\\n';
+        }
+}
+`,
+  },
+  "uthash.h": {
+    file: "phones.cpp",
+    example: `#include <iostream>
+#include <string>
+#include "uthash.h"
+
+struct Person {
+    std::string name;
+    int phone;
+    UT_hash_handle hh{};
+};
+
+int main() {
+    // For new C++ code, std::unordered_map does the same. This is for C code
+    // that you share, and for objects that are in several tables at once.
+    Person people[] = {{"Ada", 1815}, {"Alan", 1912}, {"Grace", 1906}};
+    Person *table = nullptr;
+    for (Person &person : people)
+        HASH_ADD_KEYPTR(hh, table, person.name.data(), person.name.size(), &person);
+
+    for (std::string name : {"Grace", "Linus"}) {
+        Person *found = nullptr;
+        HASH_FIND(hh, table, name.data(), name.size(), found);
+        std::cout << name << ": " << (found ? std::to_string(found->phone) : "not there") << '\\n';
+    }
+    HASH_CLEAR(hh, table);
+}
+`,
+  },
+  "utlist.h": {
+    file: "playlist.cpp",
+    example: `#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+#include "utlist.h"
+
+struct Song {
+    std::string title;
+    Song *prev = nullptr, *next = nullptr;
+};
+
+int main() {
+    // The objects belong to the vector, and the list only puts them in order.
+    std::vector<std::unique_ptr<Song>> songs;
+    Song *playlist = nullptr, *song;
+    for (const char *title : {"Clair de lune", "Blue in Green", "Here Comes the Sun"}) {
+        songs.push_back(std::make_unique<Song>(Song{title}));
+        DL_APPEND(playlist, songs.back().get());
+    }
+    Song *last = songs.back().get();
+    DL_DELETE(playlist, last);
+    DL_PREPEND(playlist, last);
+
+    DL_FOREACH(playlist, song) std::cout << song->title << '\\n';
+}
+`,
+  },
+  "utarray.h": {
+    file: "names.cpp",
+    example: `#include <iostream>
+#include <memory>
+#include "utarray.h"
+
+struct Free {
+    void operator()(UT_array *array) const { utarray_free(array); }
+};
+
+int main() {
+    // For new C++ code, std::vector does the same. Here a C array gets an owner.
+    UT_array *made;
+    utarray_new(made, &ut_str_icd);
+    std::unique_ptr<UT_array, Free> names(made);
+
+    for (const char *name : {"Ada", "Alan", "Grace"}) utarray_push_back(names.get(), &name);
+    utarray_erase(names.get(), 1, 1);
+    for (auto name = (char **)utarray_front(names.get()); name;
+         name = (char **)utarray_next(names.get(), name))
+        std::cout << *name << '\\n';
+}
+`,
+  },
+  "miniz.h": {
+    file: "squeeze.cpp",
+    example: `#include <iostream>
+#include <stdexcept>
+#include <string>
+#include "miniz.h"
+
+std::string squeeze(const std::string &text) {
+    mz_ulong size = mz_compressBound(text.size());
+    std::string result(size, '\\0');
+    if (mz_compress2((unsigned char *)result.data(), &size, (const unsigned char *)text.data(),
+                     text.size(), MZ_BEST_COMPRESSION) != MZ_OK)
+        throw std::runtime_error("Could not compress");
+    result.resize(size);
+    return result;
+}
+
+std::string unfold(const std::string &data, mz_ulong size) {
+    std::string result(size, '\\0');
+    if (mz_uncompress((unsigned char *)result.data(), &size, (const unsigned char *)data.data(),
+                      data.size()) != MZ_OK)
+        throw std::runtime_error("This is not compressed data");
+    return result;
+}
+
+int main() {
+    std::string text;
+    for (int i = 0; i < 100; i++) text += "Row, row, row your boat. ";
+    std::string small = squeeze(text);
+    std::cout << text.size() << " bytes became " << small.size() << '\\n'
+              << "The same afterwards: " << std::boolalpha << (unfold(small, text.size()) == text) << '\\n';
+    try {
+        unfold("Hello", 100);
+    } catch (const std::runtime_error &error) {
+        std::cout << error.what() << '\\n';
+    }
+}
+`,
+  },
+  "monocypher.h": {
+    file: "signature.cpp",
+    example: `#include <array>
+#include <iostream>
+#include <random>
+#include <string>
+#include "monocypher.h"
+
+const uint8_t *bytes(const std::string &text) { return (const uint8_t *)text.data(); }
+
+int main() {
+    // Only the owner has the secret key. Everyone may have the public one.
+    std::array<uint8_t, 32> seed, publicKey;
+    std::array<uint8_t, 64> secretKey, signature;
+    std::random_device random;
+    for (uint8_t &byte : seed) byte = random();
+    crypto_eddsa_key_pair(secretKey.data(), publicKey.data(), seed.data());
+
+    std::string letter = "I owe Ada 5 euros.";
+    crypto_eddsa_sign(signature.data(), secretKey.data(), bytes(letter), letter.size());
+
+    for (std::string text : {letter, std::string("I owe Ada 500 euros.")}) {
+        bool real = crypto_eddsa_check(signature.data(), publicKey.data(), bytes(text), text.size()) == 0;
+        std::cout << text << (real ? "  signed\\n" : "  not what was signed\\n");
+    }
+    crypto_wipe(secretKey.data(), secretKey.size());
+}
+`,
+  },
+  "nanosvg.h": {
+    file: "flower.cpp",
+    example: `#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+#include "nanosvg.h"
+#include "nanosvgrast.h"
+#include "picture.h"
+
+std::string flower(int petals) {
+    std::ostringstream svg;
+    svg << "<svg width='200' height='200'><rect width='200' height='200' fill='#14222b'/>";
+    for (int i = 0; i < petals; i++)
+        svg << "<ellipse cx='100' cy='52' rx='17' ry='44' fill='#f2789f' fill-opacity='0.55' "
+               "stroke='#ffd9e4' transform='rotate(" << 360.0 * i / petals << " 100 100)'/>";
+    svg << "<circle cx='100' cy='100' r='16' fill='#ffd166'/></svg>";
+    return svg.str();
+}
+
+int main() {
+    std::unique_ptr<NSVGrasterizer, decltype(&nsvgDeleteRasterizer)> painter(
+        nsvgCreateRasterizer(), nsvgDeleteRasterizer);
+    for (int petals : {5, 12}) {
+        std::string svg = flower(petals);
+        std::unique_ptr<NSVGimage, decltype(&nsvgDelete)> image(nsvgParse(svg.data(), "px", 96), nsvgDelete);
+        if (!image) return 1;
+        const int size = 400;
+        std::vector<unsigned char> pixels(size * size * 4);
+        nsvgRasterize(painter.get(), image.get(), 0, 0, size / image->width, pixels.data(), size, size, size * 4);
+        show_picture((std::to_string(petals) + " petals").c_str(), pixels.data(), size, size, 4);
+    }
+}
+`,
+  },
+  "tommath.h": {
+    file: "fibonacci.cpp",
+    example: `#include <iostream>
+#include <stdexcept>
+#include <string>
+#include "tommath.h"
+
+// A number of any size that behaves like the ones of the language
+class Large {
+public:
+    explicit Large(unsigned long value = 0) { check(mp_init_ul(&number, value)); }
+    Large(const Large &other) { check(mp_init_copy(&number, &other.number)); }
+    Large &operator=(const Large &other) {
+        check(mp_copy(&other.number, &number));
+        return *this;
+    }
+    ~Large() { mp_clear(&number); }
+
+    friend Large operator+(const Large &a, const Large &b) {
+        Large sum;
+        check(mp_add(&a.number, &b.number, &sum.number));
+        return sum;
+    }
+    std::string text() const {
+        int size;
+        check(mp_radix_size(&number, 10, &size));
+        std::string result(size, '\\0');
+        check(mp_to_radix(&number, result.data(), size, nullptr, 10));
+        result.pop_back(); // the end of a text in C
+        return result;
+    }
+
+private:
+    static void check(mp_err error) {
+        if (error != MP_OKAY) throw std::runtime_error(mp_error_to_string(error));
+    }
+    mp_int number;
+};
+
+int main() {
+    Large a(0), b(1);
+    for (int i = 1; i <= 300; i++) {
+        if (i % 100 == 0) std::cout << "Fibonacci " << i << ": " << b.text() << '\\n';
+        Large next = a + b;
+        a = b;
+        b = next;
+    }
+}
+`,
+  },
+  "utf8proc.h": {
+    file: "letters.cpp",
+    example: `#include <iostream>
+#include <string>
+#include <vector>
+#include "utf8proc.h"
+
+// Splits a text into what people see as letters.
+std::vector<std::string> letters(const std::string &text) {
+    std::vector<std::string> result;
+    utf8proc_int32_t before = 0, character, state = 0;
+    for (size_t at = 0; at < text.size();) {
+        auto size = utf8proc_iterate((const utf8proc_uint8_t *)&text[at], text.size() - at, &character);
+        if (size < 0) throw std::runtime_error(utf8proc_errmsg(size));
+        if (result.empty() || utf8proc_grapheme_break_stateful(before, character, &state)) result.emplace_back();
+        result.back() += text.substr(at, size);
+        before = character;
+        at += size;
+    }
+    return result;
+}
+
+int main() {
+    std::string word = "nai\\u0308ve \\U0001F1EB\\U0001F1F7";
+    auto parts = letters(word);
+    std::cout << word << " has " << parts.size() << " letters and " << word.size() << " bytes\\nBackwards: ";
+    for (auto letter = parts.rbegin(); letter != parts.rend(); ++letter) std::cout << *letter;
+    std::cout << '\\n';
+}
+`,
+  },
+  "chipmunk/chipmunk.h": {
+    file: "boxes.cpp",
+    example: `#include <memory>
+#include <vector>
+#include "chipmunk/chipmunk.h"
+#include "raylib.h"
+
+class World {
+public:
+    World() {
+        cpSpaceSetGravity(space.get(), cpv(0, 500));
+        cpSpaceSetIterations(space.get(), 20);
+        cpShape *floor = cpSegmentShapeNew(cpSpaceGetStaticBody(space.get()), cpv(-200, 350), cpv(840, 350), 4);
+        cpShapeSetFriction(cpSpaceAddShape(space.get(), floor), 1);
+        for (int row = 0; row < 8; row++)
+            for (int column = 0; column <= row; column++)
+                add(cpBoxShapeNew, cpv(360 + 34 * column - 17 * row, 60 + 34 * row), 30);
+    }
+    void shoot(cpVect target) {
+        cpBody *ball = add([](cpBody *body, double size, double, double) {
+            return cpCircleShapeNew(body, size / 2, cpvzero);
+        }, cpv(20, 300), 36, 6);
+        cpBodySetVelocity(ball, cpvmult(cpvnormalize(cpvsub(target, cpv(20, 300))), 900));
+    }
+    void draw() const {
+        cpSpaceEachShape(space.get(), [](cpShape *shape, void *) {
+            cpBody *body = cpShapeGetBody(shape);
+            cpVect at = cpBodyGetPosition(body);
+            if (cpBodyGetType(body) != CP_BODY_TYPE_DYNAMIC) return;
+            if (cpBodyGetMass(body) > 5) return DrawCircle(at.x, at.y, 18, Color{240, 190, 110, 255});
+            for (int i = 0; i < 4; i++) {
+                cpVect a = cpBodyLocalToWorld(body, cpPolyShapeGetVert(shape, i));
+                cpVect b = cpBodyLocalToWorld(body, cpPolyShapeGetVert(shape, (i + 1) % 4));
+                DrawLine(a.x, a.y, b.x, b.y, Color{104, 232, 183, 255});
+            }
+        }, nullptr);
+    }
+    void step() { cpSpaceStep(space.get(), 1 / 60.0); }
+
+private:
+    template <class Shape>
+    cpBody *add(Shape shape, cpVect at, double size, double mass = 1) {
+        cpBody *body = cpSpaceAddBody(space.get(), cpBodyNew(mass, cpMomentForBox(mass, size, size)));
+        cpBodySetPosition(body, at);
+        cpShapeSetFriction(cpSpaceAddShape(space.get(), shape(body, size, size, 0)), 0.6);
+        return body;
+    }
+    std::unique_ptr<cpSpace, decltype(&cpSpaceFree)> space{cpSpaceNew(), cpSpaceFree};
+};
+
+int main() {
+    World world;
+    InitWindow(640, 400, "Click to shoot");
+    SetTargetFPS(60);
+    for (int frame = 0, last = 0; !WindowShouldClose(); frame++) {
+        if (frame == 60) world.shoot(cpv(360, 200));
+        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && frame - last > 20) {
+            world.shoot(cpv(GetMouseX(), GetMouseY()));
+            last = frame;
+        }
+        world.step();
+        BeginDrawing();
+        ClearBackground(Color{18, 24, 35, 255});
+        DrawLine(0, 350, 640, 350, RAYWHITE);
+        world.draw();
+        DrawText("Click to shoot", 18, 18, 16, GRAY);
+        EndDrawing();
+    }
+    CloseWindow();
+}
+`,
+  },
+  "nlohmann/json.hpp": {
+    file: "settings.cpp",
+    example: `#include <iostream>
+#include <string>
+#include <vector>
+#include <nlohmann/json.hpp>
+
+using nlohmann::json;
+
+struct Player {
+    std::string name;
+    int level = 1;
+    std::vector<std::string> items;
+};
+// This line lets JSON become a Player and the other way around.
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Player, name, level, items)
+
+int main() {
+    auto data = json::parse(R"({
+        "title": "Clover Quest",
+        "players": [
+            {"name": "Ada", "level": 7, "items": ["map", "lantern"]},
+            {"name": "Alan"}
+        ]
+    })");
+    std::cout << data["title"].get<std::string>() << '\\n';
+    for (Player player : data["players"]) {
+        player.level++;
+        player.items.push_back("key");
+        std::cout << json(player).dump() << '\\n';
+    }
+
+    try {
+        auto broken = json::parse("{\\"name\\": }");
+    } catch (const json::parse_error &error) {
+        std::cout << "Not JSON: mistake at byte " << error.byte << '\\n';
+    }
+}
+`,
+  },
+  "fmt/format.h": {
+    file: "report.cpp",
+    example: `#include <chrono>
+#include <map>
+#include <string>
+#include <vector>
+#include <fmt/chrono.h>
+#include <fmt/color.h>
+#include <fmt/ranges.h>
+
+int main() {
+    fmt::print(fg(fmt::color::medium_sea_green) | fmt::emphasis::bold, "{:=^34}\\n", " Stock ");
+    std::map<std::string, double> prices = {{"Apples", 2.5}, {"Bread", 3.2}, {"Tea", 11.95}};
+    for (const auto &[name, price] : prices) fmt::print("{:<20}{:>12.2f} €\\n", name, price);
+
+    std::vector primes = {2, 3, 5, 7, 11};
+    fmt::print("A list: {}\\n", primes);
+    fmt::print("Joined: {}\\n", fmt::join(primes, " < "));
+    fmt::print("A time: {:%M:%S}\\n", std::chrono::seconds(754));
+    fmt::print("{0} in hex is {0:#x}, in binary {0:#b}\\n", 42);
+
+    // The compiler checks the pattern. This one comes later, so it can fail.
+    try {
+        fmt::print(fmt::runtime("{:d}\\n"), "text");
+    } catch (const fmt::format_error &error) {
+        fmt::print("Wrong pattern: {}\\n", error.what());
+    }
+}
+`,
+  },
+  "toml++/toml.hpp": {
+    file: "config.cpp",
+    example: `#include <iostream>
+#include <string>
+#include <toml++/toml.hpp>
+
+int main() {
+    const char *text = R"(
+        title = "Weather station"
+        [sensor]
+        port = 8080
+        places = ["roof", "garden"]
+        started = 2026-12-24
+    )";
+    try {
+        toml::table config = toml::parse(text);
+        // A value that isn't there, or is of another type, has a default.
+        std::cout << config["title"].value_or("no title") << '\\n'
+                  << "Port " << config["sensor"]["port"].value_or(80) << '\\n'
+                  << "Every " << config["sensor"]["minutes"].value_or(5) << " minutes\\n";
+        if (auto places = config["sensor"]["places"].as_array())
+            for (const auto &place : *places) std::cout << "- " << place.value_or(std::string()) << '\\n';
+
+        config.insert("version", 2);
+        std::cout << "\\nAs JSON:\\n" << toml::json_formatter(config) << '\\n';
+        (void)toml::parse("port = eighty");
+    } catch (const toml::parse_error &error) {
+        std::cout << "\\nLine " << error.source().begin.line << ": " << error.description() << '\\n';
+    }
+}
+`,
+  },
+  "magic_enum/magic_enum.hpp": {
+    file: "colors.cpp",
+    example: `#include <iostream>
+#include <string_view>
+#include <magic_enum/magic_enum.hpp>
+
+enum class Color { red, green, blue };
+
+int main() {
+    // The names come from the code itself, without a list to keep in step.
+    std::cout << "There are " << magic_enum::enum_count<Color>() << " colors:";
+    for (auto [value, name] : magic_enum::enum_entries<Color>())
+        std::cout << ' ' << name << '=' << magic_enum::enum_integer(value);
+    std::cout << '\\n';
+
+    for (std::string_view word : {"green", "purple"})
+        if (auto color = magic_enum::enum_cast<Color>(word))
+            std::cout << word << " is number " << magic_enum::enum_integer(*color) << '\\n';
+        else
+            std::cout << word << " is not one of them\\n";
+    static_assert(magic_enum::enum_name(Color::blue) == "blue");
+}
+`,
+  },
+  "glm/glm.hpp": {
+    file: "cube.cpp",
+    example: `#include <vector>
+#include <glm/glm.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include "raylib.h"
+
+int main() {
+    std::vector<glm::vec4> corners;
+    for (float x : {-1, 1})
+        for (float y : {-1, 1})
+            for (float z : {-1, 1}) corners.emplace_back(x, y, z, 1);
+
+    // The same steps as on a graphics card: turn, look from a place, project.
+    glm::mat4 camera = glm::lookAt(glm::vec3(0, 2, 6), glm::vec3(0), glm::vec3(0, 1, 0));
+    glm::mat4 lens = glm::perspective(glm::radians(45.0f), 640.0f / 360, 0.1f, 100.0f);
+
+    InitWindow(640, 360, "Cube");
+    SetTargetFPS(60);
+    while (!WindowShouldClose()) {
+        glm::mat4 turn = glm::rotate(glm::mat4(1), (float)GetTime(), glm::normalize(glm::vec3(0.3f, 1, 0.2f)));
+        std::vector<glm::vec2> points;
+        for (glm::vec4 corner : corners) {
+            glm::vec4 point = lens * camera * turn * corner;
+            points.push_back((glm::vec2(point.x, -point.y) / point.w * 0.5f + 0.5f) * glm::vec2(640, 360));
+        }
+        BeginDrawing();
+        ClearBackground(Color{18, 24, 35, 255});
+        for (size_t a = 0; a < points.size(); a++)
+            for (size_t bit : {1, 2, 4})
+                if (!(a & bit))
+                    DrawLine(points[a].x, points[a].y, points[a | bit].x, points[a | bit].y, Color{104, 232, 183, 255});
+        for (glm::vec2 point : points) DrawCircle(point.x, point.y, 5, RAYWHITE);
+        EndDrawing();
+    }
+    CloseWindow();
+}
+`,
+  },
+  "Eigen/Dense": {
+    file: "fit.cpp",
+    example: `#include <iostream>
+#include <random>
+#include <Eigen/Dense>
+#include "plot.h"
+
+int main() {
+    Eigen::Matrix3d a{{2, 1, -1}, {-3, -1, 2}, {-2, 1, 2}};
+    Eigen::Vector3d b(8, -11, -3);
+    std::cout << "a * x = b for x = " << a.lu().solve(b).transpose() << '\\n'
+              << "Determinant " << a.determinant() << "\\nInverse\\n" << a.inverse() << '\\n';
+
+    // Finds the curve y = p0 + p1 x + p2 x² that fits measured points best.
+    const int count = 40;
+    std::mt19937 random(3);
+    std::normal_distribution<> error(0, 1.2);
+    Eigen::VectorXd x = Eigen::VectorXd::LinSpaced(count, -4, 4), y(count);
+    for (int i = 0; i < count; i++) y[i] = 3 - 2 * x[i] + 0.8 * x[i] * x[i] + error(random);
+    Eigen::MatrixXd powers(count, 3);
+    powers << Eigen::VectorXd::Ones(count), x, x.cwiseAbs2();
+    Eigen::Matrix3d left = powers.transpose() * powers;
+    Eigen::Vector3d right = powers.transpose() * y, p = left.lu().solve(right);
+    std::cout << "Best curve: " << p.transpose() << '\\n';
+
+    plot_chart("Least squares", "x", "y");
+    for (int i = 0; i < count; i++) {
+        plot("Measured", x[i], y[i]);
+        plot("Best curve", x[i], powers.row(i) * p);
+    }
+}
+`,
+  },
+  "doctest/doctest.h": {
+    file: "tests.cpp",
+    example: `#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include <stdexcept>
+#include <vector>
+#include <doctest/doctest.h>
+
+int largest(const std::vector<int> &numbers) {
+    if (numbers.empty()) throw std::invalid_argument("no numbers");
+    int result = numbers[0];
+    for (int number : numbers)
+        if (number > result) result = number;
+    return result;
+}
+
+TEST_CASE("the largest number") {
+    std::vector<int> numbers = {3, 9, 4};
+    CHECK(largest(numbers) == 9);
+
+    // Each part starts again from the top, with fresh numbers.
+    SUBCASE("at the end") {
+        numbers.push_back(12);
+        CHECK(largest(numbers) == 12);
+    }
+    SUBCASE("all negative") {
+        for (int &number : numbers) number = -number;
+        CHECK(largest(numbers) == -3);
+    }
+}
+
+TEST_CASE("without numbers there is no largest one") {
+    CHECK_THROWS_AS(largest({}), std::invalid_argument);
+}
+`,
+  },
 };

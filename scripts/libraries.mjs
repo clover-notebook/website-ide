@@ -12,9 +12,9 @@ import { setTimeout } from "node:timers/promises";
 const repositories = [
   {
     name: "web-ide-libraries",
-    commit: "18328c3226e16ececb13d4ae02e130c62d0d75c5d057fae4812cb7e91fdb7b0f",
+    commit: "150fbec159143521c1f741582c0925963b49da7752fe526bdfb30f844111ac50",
     listHash:
-      "73820dca6ca63e4997a28ecfec554223fc26b73f2edad4fe95d34c4e43ddd85b",
+      "e95cd911994b656691702137252d162b1c9c875590cb082d82614a2169b080a0",
     folder: "",
   },
   // plot.h and the others that people can also use outside Clover Notebook.

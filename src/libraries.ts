@@ -833,4 +833,525 @@ int main(void) {
 }
 `,
   },
+  {
+    name: "QR Code generator",
+    header: "qrcodegen.h",
+    description: msg(
+      "Turns any text or link into a QR code that phones can read. Ask for each square whether it is dark, and draw it as you like. Version 1.8.0.",
+    ),
+    file: "qr.c",
+    example: `#include <stdio.h>
+#include "picture.h"
+#include "qrcodegen.h"
+
+int main(void) {
+    const char *link = "https://clover-notebook.net";
+    static uint8_t code[qrcodegen_BUFFER_LEN_MAX], work[qrcodegen_BUFFER_LEN_MAX];
+    if (!qrcodegen_encodeText(link, work, code, qrcodegen_Ecc_MEDIUM, qrcodegen_VERSION_MIN,
+                              qrcodegen_VERSION_MAX, qrcodegen_Mask_AUTO, true)) {
+        puts("This text is too long for a QR code.");
+        return 1;
+    }
+
+    // Each square is 8 pixels wide. Phones need the light border.
+    enum { SCALE = 8, BORDER = 4, LARGEST = (177 + 2 * BORDER) * SCALE };
+    static unsigned char pixels[LARGEST * LARGEST];
+    int size = qrcodegen_getSize(code), width = (size + 2 * BORDER) * SCALE;
+    for (int y = 0; y < width; y++)
+        for (int x = 0; x < width; x++)
+            pixels[y * width + x] =
+                qrcodegen_getModule(code, x / SCALE - BORDER, y / SCALE - BORDER) ? 0 : 255;
+    show_picture("Scan me", pixels, width, width, 1);
+    printf("%d x %d squares for %s\\n", size, size, link);
+    return 0;
+}
+`,
+  },
+  {
+    name: "FastNoise Lite",
+    header: "FastNoiseLite.h",
+    description: msg(
+      "Random patterns that look natural, for landscapes, clouds, marble and caves. Version 1.1.1.",
+    ),
+    file: "island.c",
+    example: `#include <math.h>
+#include "FastNoiseLite.h"
+#include "picture.h"
+
+int main(void) {
+    enum { WIDTH = 480, HEIGHT = 320 };
+    static unsigned char pixels[HEIGHT][WIDTH][3];
+    // From deep water to snow
+    const struct { float height; unsigned char color[3]; } lands[] = {
+        {-0.25f, {24, 68, 118}}, {-0.05f, {45, 116, 168}}, {0.02f, {226, 206, 150}},
+        {0.25f, {92, 158, 84}},  {0.45f, {56, 110, 66}},   {0.62f, {122, 112, 104}},
+        {2, {240, 244, 248}},
+    };
+
+    fnl_state noise = fnlCreateState();
+    noise.seed = 11; // Another number makes another island.
+    noise.noise_type = FNL_NOISE_OPENSIMPLEX2;
+    noise.fractal_type = FNL_FRACTAL_FBM;
+    noise.octaves = 6;
+    noise.frequency = 0.006f;
+
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) {
+            float dx = 2.0f * x / WIDTH - 1, dy = 2.0f * y / HEIGHT - 1;
+            float height = fnlGetNoise2D(&noise, x, y) + 0.55f - 1.1f * (dx * dx + dy * dy);
+            float slope = height - fnlGetNoise2D(&noise, x + 2, y + 2) - 0.55f +
+                          1.1f * (dx * dx + dy * dy);
+            int land = 0;
+            while (height > lands[land].height) land++;
+            float light = land < 2 ? 1 : fminf(fmaxf(1 + 2.5f * slope, 0.6f), 1.05f);
+            for (int i = 0; i < 3; i++)
+                pixels[y][x][i] = fminf(lands[land].color[i] * light, 255);
+        }
+    show_picture("Island", pixels[0][0], WIDTH, HEIGHT, 3);
+    return 0;
+}
+`,
+  },
+  {
+    name: "TinyExpr",
+    header: "tinyexpr.h",
+    description: msg(
+      "Works out formulas that people type, such as sin(x) + 2^3, with your own variables and functions. Version 1.1.1.",
+    ),
+    file: "formula.c",
+    example: `#include <stdio.h>
+#include "plot.h"
+#include "tinyexpr.h"
+
+int main(void) {
+    printf("sqrt(3^2 + 4^2) = %g\\n", te_interp("sqrt(3^2 + 4^2)", NULL));
+
+    // Compiled once, a formula is quick to work out for many values.
+    const char *formula = "sin(x) * exp(-x / 6) + a * cos(3 * x)";
+    double x, a = 0.2;
+    te_variable names[] = {{"x", &x, TE_VARIABLE, NULL}, {"a", &a, TE_VARIABLE, NULL}};
+    int mistake;
+    te_expr *compiled = te_compile(formula, names, 2, &mistake);
+    if (!compiled) {
+        printf("There is a mistake at character %d.\\n", mistake);
+        return 1;
+    }
+    plot_chart(formula, "x", NULL);
+    for (x = 0; x <= 20; x += 0.05) plot("y", x, te_eval(compiled));
+    te_free(compiled);
+    return 0;
+}
+`,
+  },
+  {
+    name: "uthash",
+    header: "uthash.h",
+    description: msg(
+      "Hash tables for C structures. Add one field to a structure, then find it by any of its fields. Version 2.4.0.",
+    ),
+    file: "words.c",
+    example: `#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "uthash.h"
+
+struct word {
+    char text[16];
+    int count;
+    UT_hash_handle hh; // makes this structure a part of a hash table
+};
+
+static int most_first(struct word *a, struct word *b) { return b->count - a->count; }
+
+int main(void) {
+    const char *text = "the cat saw the dog and the dog saw the cat run";
+    struct word *words = NULL, *word, *next;
+
+    while (*text) {
+        char name[16] = "";
+        for (int i = 0; isalpha((unsigned char)*text); text++)
+            if (i < 15) name[i++] = *text;
+        while (*text && !isalpha((unsigned char)*text)) text++;
+
+        HASH_FIND_STR(words, name, word);
+        if (!word) {
+            word = calloc(1, sizeof *word);
+            if (!word) return 1;
+            snprintf(word->text, sizeof word->text, "%s", name);
+            HASH_ADD_STR(words, text, word);
+        }
+        word->count++;
+    }
+
+    HASH_SORT(words, most_first);
+    printf("%u different words\\n", HASH_COUNT(words));
+    HASH_ITER(hh, words, word, next) {
+        printf("%-4s %d\\n", word->text, word->count);
+        HASH_DEL(words, word);
+        free(word);
+    }
+    return 0;
+}
+`,
+  },
+  {
+    name: "utlist",
+    header: "utlist.h",
+    description: msg(
+      "Linked lists for C structures: add, remove, sort and search. Part of uthash. Version 2.4.0.",
+    ),
+    file: "tasks.c",
+    example: `#include <stdio.h>
+#include <stdlib.h>
+#include "utlist.h"
+
+struct task {
+    const char *name;
+    int minutes;
+    struct task *prev, *next; // utlist.h only needs these two
+};
+
+static int shortest_first(struct task *a, struct task *b) { return a->minutes - b->minutes; }
+
+int main(void) {
+    struct task *tasks = NULL, *task, *next;
+    const char *names[] = {"Water the plants", "Fix the bike", "Call Ada", "Bake bread"};
+    int minutes[] = {10, 45, 15, 90}, count;
+
+    for (int i = 0; i < 4; i++) {
+        task = calloc(1, sizeof *task);
+        if (!task) return 1;
+        task->name = names[i];
+        task->minutes = minutes[i];
+        DL_APPEND(tasks, task);
+    }
+    DL_SORT(tasks, shortest_first);
+    DL_COUNT(tasks, task, count);
+    printf("%d tasks, the shortest first:\\n", count);
+    DL_FOREACH(tasks, task) printf("%3d min  %s\\n", task->minutes, task->name);
+
+    DL_FOREACH_SAFE(tasks, task, next) {
+        DL_DELETE(tasks, task);
+        free(task);
+    }
+    return 0;
+}
+`,
+  },
+  {
+    name: "utarray",
+    header: "utarray.h",
+    description: msg(
+      "Arrays that grow, for elements of any type. Part of uthash. Version 2.4.0.",
+    ),
+    file: "numbers.c",
+    example: `#include <stdio.h>
+#include "utarray.h"
+
+static int by_value(const void *a, const void *b) {
+    return *(const int *)a - *(const int *)b;
+}
+
+int main(void) {
+    UT_array *numbers;
+    utarray_new(numbers, &ut_int_icd);
+    for (int i = 1; i <= 10; i++) {
+        int number = i * 7 % 11;
+        utarray_push_back(numbers, &number);
+    }
+    utarray_sort(numbers, by_value);
+    utarray_erase(numbers, 0, 2);
+
+    printf("%u numbers:", utarray_len(numbers));
+    for (int *n = utarray_front(numbers); n; n = utarray_next(numbers, n)) printf(" %d", *n);
+    puts("");
+    utarray_free(numbers);
+    return 0;
+}
+`,
+  },
+  {
+    name: "miniz",
+    header: "miniz.h",
+    description: msg(
+      "Compresses data and reads and writes ZIP files. Its functions work like those of zlib. Version 3.1.2.",
+    ),
+    file: "archive.c",
+    example: `#include <stdio.h>
+#include <string.h>
+#include "miniz.h"
+
+int main(void) {
+    // A text with a lot of repetition becomes much smaller.
+    static char poem[4000];
+    for (int i = 0; i < 60; i++) strcat(poem, "A rose is a rose is a rose. ");
+
+    mz_zip_archive zip = {0};
+    if (!mz_zip_writer_init_file(&zip, "poems.zip", 0) ||
+        !mz_zip_writer_add_mem(&zip, "rose.txt", poem, strlen(poem), MZ_BEST_COMPRESSION) ||
+        !mz_zip_writer_add_mem(&zip, "short.txt", "Hello!", 6, MZ_BEST_COMPRESSION) ||
+        !mz_zip_writer_finalize_archive(&zip)) {
+        puts(mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
+        return 1;
+    }
+    mz_zip_writer_end(&zip);
+
+    // Read it again. The Files panel has it too.
+    memset(&zip, 0, sizeof zip);
+    if (!mz_zip_reader_init_file(&zip, "poems.zip", 0)) return 1;
+    for (mz_uint i = 0; i < mz_zip_reader_get_num_files(&zip); i++) {
+        mz_zip_archive_file_stat file;
+        if (!mz_zip_reader_file_stat(&zip, i, &file)) continue;
+        printf("%-10s %5d bytes, %3d in the ZIP\\n", file.m_filename, (int)file.m_uncomp_size,
+               (int)file.m_comp_size);
+    }
+    mz_zip_reader_end(&zip);
+    return 0;
+}
+`,
+  },
+  {
+    name: "Monocypher",
+    header: "monocypher.h",
+    description: msg(
+      "Modern encryption that is easy to use: lock messages, sign them, exchange keys and hash passwords. Version 4.0.3.",
+    ),
+    file: "secret.c",
+    example: `#include <stdio.h>
+#include <string.h>
+#include <sys/random.h>
+#include "monocypher.h"
+
+static void show(const char *name, const uint8_t *bytes, size_t size) {
+    printf("%-9s", name);
+    for (size_t i = 0; i < size; i++) printf("%02x", bytes[i]);
+    puts("");
+}
+
+int main(void) {
+    const char message[] = "Meet me at noon.";
+    enum { SIZE = sizeof message };
+    uint8_t key[32], nonce[24], mac[16], locked[SIZE], opened[SIZE];
+    // Random bytes that nobody can guess. Never use rand() for a key.
+    if (getentropy(key, sizeof key) || getentropy(nonce, sizeof nonce)) return 1;
+
+    crypto_aead_lock(locked, mac, key, nonce, NULL, 0, (const uint8_t *)message, SIZE);
+    show("Locked:", locked, SIZE);
+    if (crypto_aead_unlock(opened, mac, key, nonce, NULL, 0, locked, SIZE) == 0)
+        printf("%-9s%s\\n", "Opened:", (char *)opened);
+
+    // Someone changes one bit on the way.
+    locked[0] ^= 1;
+    if (crypto_aead_unlock(opened, mac, key, nonce, NULL, 0, locked, SIZE) != 0)
+        puts("A changed message is refused.");
+
+    uint8_t hash[32];
+    crypto_blake2b(hash, sizeof hash, (const uint8_t *)message, strlen(message));
+    show("BLAKE2b:", hash, sizeof hash);
+    crypto_wipe(key, sizeof key);
+    return 0;
+}
+`,
+  },
+  {
+    name: "NanoSVG",
+    header: "nanosvg.h",
+    description: msg(
+      "Reads SVG drawings as curves. With nanosvgrast.h it also turns them into pixels of any size. Version 2026-07-10.",
+    ),
+    file: "badge.c",
+    example: `#include <stdio.h>
+#include <stdlib.h>
+#include "nanosvg.h"
+#include "nanosvgrast.h"
+#include "picture.h"
+
+int main(void) {
+    // nsvgParse changes the text, so it needs one that can be written.
+    char svg[] =
+        "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>"
+        "<defs><linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'>"
+        "<stop offset='0' stop-color='#1b2a4a'/><stop offset='1' stop-color='#e58f7b'/>"
+        "</linearGradient></defs>"
+        "<circle cx='50' cy='50' r='46' fill='url(#sky)' stroke='#f4e3c1' stroke-width='4'/>"
+        "<circle cx='66' cy='36' r='9' fill='#ffe9a8'/>"
+        "<path d='M12 74 L36 40 L50 60 L62 46 L88 74 Q50 104 12 74 Z' fill='#22384f'/>"
+        "<path d='M36 40 L29 50 L36 48 L42 51 Z M62 46 L55 54 L62 53 L70 55 Z' fill='white'/>"
+        "</svg>";
+    NSVGimage *image = nsvgParse(svg, "px", 96);
+    NSVGrasterizer *painter = nsvgCreateRasterizer();
+    enum { SIZE = 400 };
+    unsigned char *pixels = malloc(SIZE * SIZE * 4);
+    if (!image || !painter || !pixels) return 1;
+
+    int shapes = 0;
+    for (NSVGshape *shape = image->shapes; shape; shape = shape->next) shapes++;
+    printf("%d shapes, sharp at every size\\n", shapes);
+    nsvgRasterize(painter, image, 0, 0, SIZE / image->width, pixels, SIZE, SIZE, SIZE * 4);
+    show_picture("Badge", pixels, SIZE, SIZE, 4);
+
+    free(pixels);
+    nsvgDeleteRasterizer(painter);
+    nsvgDelete(image);
+    return 0;
+}
+`,
+  },
+  {
+    name: "LibTomMath",
+    header: "tommath.h",
+    description: msg(
+      "Whole numbers of any size: calculate with thousands of digits, find large prime numbers and use them for cryptography. Version 1.3.0.",
+    ),
+    file: "large.c",
+    example: `#include <stdio.h>
+#include <stdlib.h>
+#include "tommath.h"
+
+static void check(mp_err error) {
+    if (error == MP_OKAY) return;
+    puts(mp_error_to_string(error));
+    exit(1);
+}
+
+static void show(const char *name, const mp_int *number) {
+    char digits[100];
+    check(mp_to_radix(number, digits, sizeof digits, NULL, 10));
+    printf("%s = %s\\n", name, digits);
+}
+
+int main(void) {
+    mp_int factorial, power, prime;
+    check(mp_init_multi(&factorial, &power, &prime, NULL));
+
+    mp_set(&factorial, 1);
+    for (int i = 2; i <= 50; i++) check(mp_mul_d(&factorial, i, &factorial));
+    show("50!", &factorial);
+
+    check(mp_2expt(&power, 200));
+    show("2^200", &power);
+
+    // The first prime number after 10^30
+    check(mp_read_radix(&prime, "1000000000000000000000000000000", 10));
+    check(mp_prime_next_prime(&prime, mp_prime_rabin_miller_trials(100), 0));
+    show("next prime", &prime);
+
+    mp_clear_multi(&factorial, &power, &prime, NULL);
+    return 0;
+}
+`,
+  },
+  {
+    name: "utf8proc",
+    header: "utf8proc.h",
+    description: msg(
+      "Handles text in every language: letters, accents, upper and lower case, and comparing in Unicode. Version 2.12.0.",
+    ),
+    file: "unicode.c",
+    example: `#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "utf8proc.h"
+
+// What people see as one letter can be several characters and many bytes.
+static void count(const char *text) {
+    const utf8proc_uint8_t *at = (const utf8proc_uint8_t *)text;
+    utf8proc_int32_t character, before = 0, state = 0;
+    int characters = 0, letters = 0;
+    for (utf8proc_ssize_t size; *at; at += size) {
+        size = utf8proc_iterate(at, -1, &character);
+        if (size < 0) return;
+        if (!characters++ || utf8proc_grapheme_break_stateful(before, character, &state)) letters++;
+        before = character;
+    }
+    printf("%s: %d letters, %d characters, %d bytes\\n", text, letters, characters,
+           (int)strlen(text));
+}
+
+int main(void) {
+    count("clover");
+    count("cafe\\u0301");
+    count("\\U0001F469\\u200D\\U0001F680");
+
+    // "é" can be written in two ways. After NFC they are the same.
+    utf8proc_uint8_t *a = utf8proc_NFC((const utf8proc_uint8_t *)"cafe\\u0301");
+    utf8proc_uint8_t *b = utf8proc_NFC((const utf8proc_uint8_t *)"caf\\u00e9");
+    if (!a || !b) return 1;
+    printf("Equal after NFC: %s\\n", strcmp((char *)a, (char *)b) ? "no" : "yes");
+    free(a);
+    free(b);
+
+    utf8proc_uint8_t *folded = utf8proc_NFKC_Casefold((const utf8proc_uint8_t *)"STRASSE = Straße");
+    if (!folded) return 1;
+    printf("Without case: %s\\n", (char *)folded);
+    free(folded);
+    return 0;
+}
+`,
+  },
+  {
+    name: "Chipmunk2D",
+    header: "chipmunk/chipmunk.h",
+    description: msg(
+      "Physics for 2D games: bodies that fall, bounce, roll and hang on joints and springs. Draw them with raylib or SDL. Version 7.0.3.",
+    ),
+    file: "physics.c",
+    example: `#include <math.h>
+#include "chipmunk/chipmunk.h"
+#include "raylib.h"
+
+static cpSpace *space;
+
+static void drop(double x, double y) {
+    double radius = 8 + rand() % 12, mass = radius * radius / 100;
+    cpBody *body = cpSpaceAddBody(space, cpBodyNew(mass, cpMomentForCircle(mass, 0, radius, cpvzero)));
+    cpBodySetPosition(body, cpv(x, y));
+    cpShape *shape = cpSpaceAddShape(space, cpCircleShapeNew(body, radius, cpvzero));
+    cpShapeSetElasticity(shape, 0.6);
+    cpShapeSetFriction(shape, 0.7);
+}
+
+static void draw(cpShape *shape, void *data) {
+    (void)data;
+    cpBody *body = cpShapeGetBody(shape);
+    if (cpBodyGetType(body) != CP_BODY_TYPE_DYNAMIC) return;
+    cpVect at = cpBodyGetPosition(body), edge = cpBodyGetRotation(body);
+    double radius = cpCircleShapeGetRadius(shape);
+    unsigned char green = 120 + (int)(radius * 25) % 130;
+    DrawCircle(at.x, at.y, radius, (Color){90, green, 190, 255});
+    DrawLine(at.x, at.y, at.x + edge.x * radius, at.y + edge.y * radius, RAYWHITE);
+}
+
+int main(void) {
+    space = cpSpaceNew();
+    cpSpaceSetGravity(space, cpv(0, 600));
+    const cpVect lines[][2] = {{{60, 120}, {330, 190}}, {{580, 220}, {290, 290}},
+                               {{0, 380}, {640, 380}},  {{0, 0}, {0, 380}}, {{640, 0}, {640, 380}}};
+    for (int i = 0; i < 5; i++) {
+        cpShape *line = cpSegmentShapeNew(cpSpaceGetStaticBody(space), lines[i][0], lines[i][1], 3);
+        cpSpaceAddShape(space, line);
+        cpShapeSetElasticity(line, 0.7);
+        cpShapeSetFriction(line, 0.8);
+    }
+
+    InitWindow(640, 400, "Click to drop balls");
+    SetTargetFPS(60);
+    for (int frame = 0; !WindowShouldClose(); frame++) {
+        if (frame < 600 && frame % 12 == 0) drop(100 + rand() % 60, -20);
+        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && frame % 4 == 0) drop(GetMouseX(), GetMouseY());
+        cpSpaceStep(space, 1 / 60.0);
+
+        BeginDrawing();
+        ClearBackground((Color){22, 24, 33, 255});
+        for (int i = 0; i < 3; i++)
+            DrawLine(lines[i][0].x, lines[i][0].y, lines[i][1].x, lines[i][1].y, RAYWHITE);
+        cpSpaceEachShape(space, draw, NULL);
+        DrawText("Click to drop more", 18, 18, 16, GRAY);
+        EndDrawing();
+    }
+    CloseWindow();
+    return 0;
+}
+`,
+  },
 ];

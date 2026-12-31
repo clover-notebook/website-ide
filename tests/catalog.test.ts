@@ -19,6 +19,7 @@ test("catalog contains unique ISO headers through C23 and flags unavailable targ
   assert.equal(includeLine("SDL3/SDL.h"), "#include <SDL3/SDL.h>");
   assert.equal(includeLine("stdbool.h"), "#include <stdbool.h>");
   assert.equal(includeLine("plot.h"), '#include "plot.h"');
+  assert.equal(includeLine("Eigen/Dense"), "#include <Eigen/Dense>");
 });
 test("header detection accepts spacing and ignores comments, strings and Markdown", () => {
   const doc = newDoc("app.ccnb");

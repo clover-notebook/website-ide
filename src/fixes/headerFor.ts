@@ -71,6 +71,22 @@ const families: [RegExp, string][] = [
   [/^tml_/, "tml.h"],
   [/^(TEST_|UNITY_|RUN_TEST$)/, "unity.h"],
   [/^stats_|^Stats$/, "stats.h"],
+  [/^qrcodegen_/, "qrcodegen.h"],
+  [/^(fnl[A-Z_]|FNL_)/, "FastNoiseLite.h"],
+  [/^te_[a-z]/, "tinyexpr.h"],
+  [/^(HASH_[A-Z]|UT_hash_handle$)/, "uthash.h"],
+  [/^(LL|DL|CDL)_[A-Z]/, "utlist.h"],
+  [/^(utarray_|UT_array$)/, "utarray.h"],
+  [/^(mz_|MZ_|tdefl_|tinfl_)/, "miniz.h"],
+  [/^crypto_[a-z]/, "monocypher.h"],
+  [/^nsvg(Create|Delete)?Rasteriz/, "nanosvgrast.h"],
+  [/^(nsvg|NSVG)/, "nanosvg.h"],
+  [/^(utf8proc_|UTF8PROC_)/, "utf8proc.h"],
+  [/^(mp_[a-z]|MP_[A-Z])/, "tommath.h"],
+  [
+    /^(cp(v[a-z]*|BB|Body|Shape|Space|Constraint|Arbiter|Moment|Float|Vect|(Circle|Segment|Poly|Box)Shape|\w+(Joint|Spring|Motor))[A-Z]?\w*|CP_[A-Z]\w+)$/,
+    "chipmunk/chipmunk.h",
+  ],
   [/^plot(_|$)/, "plot.h"],
   [/^show_picture$/, "picture.h"],
   [/^play_sound$/, "sound.h"],
@@ -112,6 +128,16 @@ export function loadHeaderNames() {
   ));
 }
 
+// The namespaces of the libraries for C++
+const namespaces: Record<string, string> = {
+  fmt: "fmt/format.h",
+  nlohmann: "nlohmann/json.hpp",
+  toml: "toml++/toml.hpp",
+  magic_enum: "magic_enum/magic_enum.hpp",
+  glm: "glm/glm.hpp",
+  Eigen: "Eigen/Dense",
+};
+
 // Written without std:: often enough to be sure what they mean.
 const wellKnown = /^(cout|cin|cerr|endl|string|vector)$/;
 const inCpp = (header: string) => {
@@ -132,7 +158,13 @@ function ofLibrary(name: string, source: string, cpp: boolean) {
     )
       return header;
   }
-  if (inStd || name.includes("::")) return;
+  if (inStd) return;
+  if (cpp) {
+    const [first] = name.replace(/^::/, "").split("::");
+    if (Object.hasOwn(namespaces, first) && source.includes(first + "::"))
+      return namespaces[first];
+  }
+  if (name.includes("::")) return;
   const header =
     ofC.get(name) ?? families.find(([pattern]) => pattern.test(name))?.[1];
   return header && cpp ? inCpp(header) : header;

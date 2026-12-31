@@ -83,6 +83,68 @@ const links: Record<string, DocumentationLink[]> = {
   "stb_image.h": [all(libraries + "stb/stb_image.h")],
   "stb_image_resize2.h": [all(libraries + "stb/stb_image_resize2.h")],
   "stb_image_write.h": [all(libraries + "stb/stb_image_write.h")],
+  "chipmunk/chipmunk.h": [
+    all("https://chipmunk-physics.net/release/ChipmunkLatest-API-Reference/"),
+    guide("https://chipmunk-physics.net/release/ChipmunkLatest-Docs/"),
+  ],
+  "doctest/doctest.h": [
+    all(
+      "https://github.com/doctest/doctest/blob/master/doc/markdown/assertions.md",
+    ),
+    guide(
+      "https://github.com/doctest/doctest/blob/master/doc/markdown/tutorial.md",
+    ),
+  ],
+  "Eigen/Dense": [
+    all(
+      "https://libeigen.gitlab.io/eigen/docs-nightly/group__QuickRefPage.html",
+    ),
+    guide("https://libeigen.gitlab.io/eigen/docs-nightly/GettingStarted.html"),
+  ],
+  "FastNoiseLite.h": [
+    all(libraries + "fastnoiselite/FastNoiseLite.h"),
+    guide("https://github.com/Auburn/FastNoiseLite/wiki/Documentation"),
+  ],
+  "fmt/format.h": [
+    all("https://fmt.dev/latest/api/"),
+    guide("https://fmt.dev/12.0/syntax/"),
+  ],
+  "glm/glm.hpp": [guide("https://github.com/g-truc/glm/blob/master/manual.md")],
+  "magic_enum/magic_enum.hpp": [
+    all("https://github.com/Neargye/magic_enum/blob/master/doc/reference.md"),
+    guide("https://github.com/Neargye/magic_enum#readme"),
+  ],
+  "miniz.h": [
+    all(libraries + "miniz/miniz_zip.h"),
+    guide("https://github.com/richgel999/miniz#readme"),
+  ],
+  "monocypher.h": [all("https://monocypher.org/manual/")],
+  "nanosvg.h": [
+    all(libraries + "nanosvg/nanosvg.h"),
+    guide("https://github.com/memononen/nanosvg#readme"),
+  ],
+  "nlohmann/json.hpp": [
+    all("https://json.nlohmann.me/api/basic_json/"),
+    guide("https://json.nlohmann.me/"),
+  ],
+  "qrcodegen.h": [
+    all(libraries + "qrcodegen/qrcodegen.h"),
+    guide("https://www.nayuki.io/page/qr-code-generator-library"),
+  ],
+  "tinyexpr.h": [
+    all(libraries + "tinyexpr/tinyexpr.h"),
+    guide("https://github.com/codeplea/tinyexpr#readme"),
+  ],
+  "toml++/toml.hpp": [all("https://marzer.github.io/tomlplusplus/")],
+  "tommath.h": [
+    all("https://github.com/libtom/libtommath/blob/v1.3.0/doc/bn.tex"),
+  ],
+  "utarray.h": [all("https://troydhanson.github.io/uthash/utarray.html")],
+  "utf8proc.h": [
+    all("https://juliastrings.github.io/utf8proc/doc/utf8proc_8h.html"),
+  ],
+  "uthash.h": [all("https://troydhanson.github.io/uthash/userguide.html")],
+  "utlist.h": [all("https://troydhanson.github.io/uthash/utlist.html")],
   "tml.h": [all(libraries + "tinysoundfont/tml.h")],
   "tsf.h": [
     all(libraries + "tinysoundfont/tsf.h"),

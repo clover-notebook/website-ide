@@ -73,6 +73,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 | `src/imports.ts`                     | Reads imported files and ZIPs, plans name conflicts                                       |
 | `src/folderImport.ts`, `src/keepFiles.ts` | Opens a whole folder, and keeps the files that a program wrote                       |
 | `src/libraries.ts`, `src/catalog.ts` | Library examples and the library picker's data                                            |
+| `src/cppLibraries.ts`                | The libraries that only C++ programs can use                                              |
 | `src/documentation.ts`               | Links to the documentation of every library                                               |
 | `src/userLibraries/`                 | The user's own libraries: reading, checking and describing them, and which a program uses |
 | `src/checks/`, `src/webLimits.ts`    | Checks for every library feature, and what the web build cannot offer                     |
@@ -143,7 +144,7 @@ Do not edit or commit generated files. `scripts/prepare.mjs` and `scripts/parame
 
 **How C++ notebooks work:** the name decides, `.cppcnb`, as `languageOf` says. `Doc.language` is only for the first ones, `.ccnb` files that name C++ inside. Rename with `renameDoc`, which keeps both in step. `planNotebook` makes a C++ program of the cells. In Free mode it ends the last step before the objects are destroyed (`livesOn`), and `SessionRun.hidden` drops what they print then.
 
-**How large libraries work:** `scripts/native-libraries.mjs` compiles them once, before a build, into `public/toolchain/lib/`. `nativeLibraries.ts` decides which ones a program includes, and the compiler worker downloads and links only those. The compiled files stay in `.cache/`, so only a library that changed is compiled again.
+**How large libraries work:** `scripts/native-libraries.mjs` compiles them once, before a build, into `public/toolchain/lib/`. `nativeLibraries.ts` decides which ones a program includes, and the compiler worker downloads and links only those. The compiled files stay in `.cache/`, so only a library that changed is compiled again. One that only C++ can use has `language: "c++"` and only headers. Clang’s file system in memory has room for about 4,000 names, which such libraries fill quickly, so `manyFiles.ts` keeps the files outside of it.
 
 **Where the C libraries are:** in [web-ide-libraries](https://github.com/clover-notebook/web-ide-libraries), so that this repository stays small. `scripts/libraries.mjs` downloads them into `libraries/` before the tests and a build, from one fixed commit, and checks every file. Later runs use the files that are there, also offline.
 
@@ -345,14 +346,15 @@ Decide small, reversible things yourself and mention them. Ask when the request 
 - For its icon, extend `FileIcon` in `src/ui/common.tsx`. For syntax colors, add the CodeMirror language in `src/ui/Editor.tsx`, or in `src/editor/buildFiles.ts` for a build tool's files.
 - A file type without any support opens as text, or in the hex viewer (`src/ui/views/hex.tsx`) when it is not text.
 
-### Add a C library
+### Add a C or C++ library
 
 1. Put it in [clover-libraries](https://github.com/clover-notebook/clover-libraries) if it is written for Clover Notebook, where it must work in every other program too, or in [web-ide-libraries](https://github.com/clover-notebook/web-ide-libraries) if it is third-party. Follow the README there, merge it first, then update the commit and checksum in `scripts/libraries.mjs`.
 2. Register it in `headers` in `src/runtime/compiler.worker.ts`. If it has a small `.c` implementation, link it there as cJSON does. For a larger one, leave this file alone and add an entry to `scripts/native-libraries.mjs` instead, with its license notice. Skip step 4 then.
 3. Add an example in C to `src/libraries.ts` and one in C++ to `src/cppExamples.ts`, then its entry to `extras` in `src/catalog.ts` and its documentation to `src/documentation.ts`. Add the same links to `docs/README.md` in web-ide-libraries. A library written for Clover Notebook has its page beside it, in clover-libraries.
 4. For third-party code, add its license notice in `scripts/prepare.mjs`.
 5. Add a check for each feature in `src/checks/c/`, named after the header (`src/checks/plan.ts` lists what a check can expect, such as output or charts), and list its public names in `tests/library-names.ts`. Then run `npm run build` and `npm run check:libraries`, which tries every feature in C and in C++. A C header needs `extern "C"` for C++. If it has none, add it with `cLinkage()` in `scripts/native-libraries.mjs`. List what cannot work in `src/webLimits.ts`.
-6. Add tests and update the library table in `docs/included-libraries.md`.
+6. A library for C++ alone goes in `src/cppLibraries.ts` instead of `extras`, and its checks in `src/checks/cpp/`. One with many files is a ZIP file in web-ide-libraries, which `headersIn` in `scripts/native-libraries.mjs` reads. Add how its names begin to `src/fixes/headerFor.ts`.
+7. Add tests and update the library table in `docs/included-libraries.md`.
 
 ### Make a release
 

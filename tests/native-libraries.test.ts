@@ -40,6 +40,14 @@ test("a workspace that has its own copy of a library keeps using it", () => {
     ),
     ["unity"],
   );
+  // A header inside of a folder is only the library's with that folder.
+  const fmt: LibraryManifest = {
+    fmt: { file: "fmt", headers: ["fmt/core.h"], bytes: 1, hash: "" },
+  };
+  const needed = (path: string) =>
+    neededLibraries(fmt, ["#include <fmt/core.h>"], [path]);
+  assert.deepEqual(needed("src/core.h"), ["fmt"]);
+  assert.deepEqual(needed("lib/fmt/core.h"), []);
 });
 
 test("a library file holds headers and objects with names of their own", () => {

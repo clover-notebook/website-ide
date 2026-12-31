@@ -180,6 +180,21 @@ test("a name of the project gets the header of the project", async () => {
   assert.equal(at("main.c", "other/list.h"), '#include "other/list.h"');
 });
 
+test("a name of an included library gets its header", () => {
+  const cpp = file("main.cpp", "auto data = nlohmann::json::parse(text);");
+  assert.equal(
+    includeFor("nlohmann", cpp, [cpp], cpp.source),
+    "#include <nlohmann/json.hpp>",
+  );
+  assert.equal(includeFor("Eigen", cpp, [cpp], cpp.source), undefined);
+  const c = file("main.c", "");
+  const header = (name: string) => includeFor(name, c, [c], "");
+  assert.equal(header("cpSpaceNew"), "#include <chipmunk/chipmunk.h>");
+  assert.equal(header("cpu_count"), undefined);
+  assert.equal(header("nsvgRasterize"), '#include "nanosvgrast.h"');
+  assert.equal(header("HASH_FIND_INT"), '#include "uthash.h"');
+});
+
 test("fixes are in the right line of the right cell", async () => {
   const notebook: Doc = {
     ...newDoc("note.ccnb"),

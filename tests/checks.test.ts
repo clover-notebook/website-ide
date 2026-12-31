@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { catalog, catalogOf } from "../src/catalog.ts";
 import { checkFiles, checkProgram, parseChecks } from "../src/checks/plan.ts";
 import { cHeader } from "../src/cppHeaders.ts";
+import { isCppLibrary } from "../src/cppLibraries.ts";
 import { count, reportText, summary } from "../src/checks/report.ts";
 import { checkLibrary, type Machine } from "../src/checks/run.ts";
 import type { Event } from "../src/runtime/protocol.ts";
@@ -46,7 +47,8 @@ test("every name of the C++ library is used by a check of its header", () => {
     readFileSync("src/editor/cppNames.generated.json", "utf8"),
   );
   for (const { header } of catalogOf("c++")) {
-    if (header.endsWith(".h") || cHeader(header)) continue;
+    if (header.endsWith(".h") || cHeader(header) || isCppLibrary(header))
+      continue;
     const path = "src/checks/cpp/std/" + header + ".cpp";
     assert.ok(existsSync(path), `Add ${path}`);
     const source = readFileSync(path, "utf8");

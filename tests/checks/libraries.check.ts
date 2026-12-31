@@ -32,7 +32,7 @@ for (const [language, name, c23] of [
       .click();
     await page.getByRole("button", { name: "Check libraries" }).click();
     await expect(page.getByRole("status")).toContainText("Check complete.", {
-      timeout: 240000,
+      timeout: 600000,
     });
     const report = await saveReport(page);
     await info.attach("library-check.txt", { body: report });

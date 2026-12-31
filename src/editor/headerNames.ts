@@ -1,5 +1,6 @@
 import { catalogOf } from "../catalog.ts";
 import { cppEdition, cppYear } from "../cppHeaders.ts";
+import { cppLibraries } from "../cppLibraries.ts";
 import { isHeader } from "../language.ts";
 import { msg } from "../i18n/translate.ts";
 import type { Doc } from "../model.ts";
@@ -39,6 +40,10 @@ export function headerNames(
     for (const [name, since] of cppEdition)
       if (cppYear(since) <= year)
         own.push({ name, detail: msg("Standard C++"), likely: true });
+  if (cpp)
+    for (const { header, name } of cppLibraries)
+      if (!taken.has(header))
+        own.push({ name: header, detail: name, likely: false });
   const libraries = catalogOf("c", !cpp && year >= 2023)
     .filter(
       ({ header, edition, blocked }) =>

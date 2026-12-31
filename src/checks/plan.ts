@@ -8,6 +8,7 @@
 // describe what happens outside the C program, such as `// prints: text`.
 import type { Chart } from "../charts.ts";
 import { cHeader } from "../cppHeaders.ts";
+import { isCppLibrary } from "../cppLibraries.ts";
 import type { Language } from "../language.ts";
 import type { CppStandard, Series } from "../model.ts";
 import type { Controls } from "../runtime/protocol.ts";
@@ -157,6 +158,8 @@ export function checkFiles(
   known: Record<string, unknown>,
   c23 = false,
 ) {
+  if (isCppLibrary(header))
+    return [`cpp/${header.replace(/^.*\//, "").replace(/\.\w+$/, "")}.cpp`];
   const fromC = cHeader(header);
   if (!header.endsWith(".h") && !fromC) return [`cpp/std/${header}.cpp`];
   if (fromC) header = fromC;

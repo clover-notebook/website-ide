@@ -36,7 +36,7 @@ const workspaceFiles = [
     content: readFileSync(path, "utf8"),
   };
 });
-for (const { headers } of nativeLibraries)
+for (const { headers } of nativeLibraries.filter((l) => l.language !== "c++"))
   for (const [path, content] of Object.entries(headers())) {
     if (!workspaceFiles.some((file) => file.path === path))
       workspaceFiles.push({ path, content });
@@ -317,10 +317,23 @@ function tableOf(output, known = new Map()) {
 }
 
 const table = tableOf(
-  await completions(standard.concat(workspaceFiles.map((f) => f.path)), {
-    files: workspaceFiles,
-    args: ["-DCLOVER_NOTEBOOK", "-std=gnu17", "-I.", "-DRAYMATH_STATIC_INLINE"],
-  }),
+  // Chipmunk's main header brings the others, which don't work alone.
+  await completions(
+    standard.concat(
+      workspaceFiles
+        .map((f) => f.path)
+        .filter((path) => !/^chipmunk\/(?!chipmunk\.h$)/.test(path)),
+    ),
+    {
+      files: workspaceFiles,
+      args: [
+        "-DCLOVER_NOTEBOOK",
+        "-std=gnu17",
+        "-I.",
+        "-DRAYMATH_STATIC_INLINE",
+      ],
+    },
+  ),
 );
 // What only programs in C23 have.
 const c23 = tableOf(
