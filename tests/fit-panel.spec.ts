@@ -25,6 +25,12 @@ const width = (page: Page) =>
 async function fit(page: Page) {
   await page.locator(".side-size").dblclick();
   await expect(page.locator(".sidebar")).not.toHaveAttribute("data-easing");
+  // On a busy computer the panel can still be moving after that.
+  await page
+    .locator(".sidebar")
+    .evaluate((panel) =>
+      Promise.allSettled(panel.getAnimations().map((move) => move.finished)),
+    );
 }
 // How many pixels of a name are missing.
 const cutOff = (page: Page, path: string) =>
