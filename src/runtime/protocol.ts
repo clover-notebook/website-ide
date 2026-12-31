@@ -135,6 +135,8 @@ export type Event =
   | {
       type: "exit";
       code: number;
+      // How long the program itself took, in milliseconds.
+      took?: number;
       files: { name: string; data: Uint8Array }[];
       traces?: Trace[];
       captures?: Captures;
