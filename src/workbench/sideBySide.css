@@ -93,3 +93,28 @@
 .side-file[data-drop]:after {
   width: 100%;
 }
+/* The code and the panel that tries a function share the space. Alone, the code
+   is laid out as if this were not here. That must hold before the styles of
+   the panel arrive. */
+.beside-trial {
+  display: contents;
+
+  &:has(> .tryout) {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  &:has(> .tryout) > .sides:not(.two) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+@container page (max-width: 800px) {
+  .beside-trial:has(> .tryout) {
+    flex-direction: column;
+  }
+}

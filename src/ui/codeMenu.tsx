@@ -6,6 +6,7 @@ import type { EditorView } from "@codemirror/view";
 import {
   ArrowRightToLine,
   Blocks,
+  ChartSpline,
   ClipboardPaste,
   Copy,
   Lightbulb,
@@ -25,6 +26,7 @@ type Commands = {
   references: () => void;
   codeMap: () => void;
   editVisually: () => void;
+  tryFunction: () => void;
   find: () => void;
   format: () => void;
   // Shows who last changed each line. Missing where nobody could know.
@@ -121,6 +123,11 @@ export function codeActions(
       do: commands.codeMap,
     },
     { label: t("Visual editor"), icon: <Blocks />, do: commands.editVisually },
+    {
+      label: t("Try this function"),
+      icon: <ChartSpline />,
+      do: commands.tryFunction,
+    },
     {
       label: t("Cut"),
       key: "Ctrl X",

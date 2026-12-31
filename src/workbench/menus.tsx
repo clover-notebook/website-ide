@@ -2,6 +2,7 @@ import { redo, toggleComment, undo } from "@codemirror/commands";
 import { gotoLine } from "@codemirror/search";
 import {
   Bug,
+  ChartSpline,
   BookOpen,
   Blocks,
   Camera,
@@ -402,6 +403,12 @@ export function applicationMenus(
               key: "Ctrl F8",
               do: c.debug,
               disabled: r.busy || !canRun,
+            },
+            {
+              label: t("Try this function"),
+              icon: <ChartSpline />,
+              do: () => c.tryFunction(),
+              disabled: !hasCode,
             },
             {
               label: t("Add or remove a breakpoint"),
