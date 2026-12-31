@@ -272,6 +272,68 @@ export function useRunner(
       getCompiler().postMessage(query, [port2]);
     });
   }
+  /**
+   * Builds a source file for a part of the app that runs it by itself, with the
+   * files that it needs. `code` replaces its text.
+   */
+  async function buildAlone(
+    file: Doc,
+    { code = file.source, settings = s }: Partial<Build> = {},
+  ): Promise<Extract<Compiled, { type: "compiled" }>> {
+    if (running.current) throw Error(t("Wait for the current run to finish."));
+    let linked: Doc[] = [];
+    for (;;) {
+      const { port1, port2 } = new MessageChannel();
+      const query: TrialBuild = {
+        ...inProject({
+          base: base(),
+          settings,
+          code,
+          fileName: programPath(file),
+          files: workspace.files
+            .filter(
+              (doc) =>
+                doc.id !== file.id &&
+                !doc.cells &&
+                (isHeader(doc.name) ||
+                  (settings.project && isSource(doc.name)) ||
+                  linked.includes(doc)),
+            )
+            .map((doc) => ({ path: doc.name, content: doc.source })),
+        }),
+        trial: { reply: port2 },
+      };
+      getCompiler().postMessage(query, [port2]);
+      const built = await new Promise<Extract<Compiled, { type: "compiled" }>>(
+        (resolve, reject) => {
+          const timer = window.setTimeout(
+            () => reject(Error(t("The compiler did not answer. Try again."))),
+            120_000,
+          );
+          port1.onmessage = ({ data }: MessageEvent<Compiled>) => {
+            if (data.type === "failed")
+              reject(Error(translateMessage(data.message)));
+            else if (data.type === "compiled") resolve(data);
+            else return;
+            clearTimeout(timer);
+          };
+        },
+      ).finally(() => port1.close());
+      if (built.bytes || settings.project) return built;
+      const { needed } = explainLinks(
+        built.problems,
+        built.text,
+        [file, ...linked],
+        sources,
+      );
+      const more = sources.filter(
+        (doc) =>
+          needed.some(({ id }) => id === doc.id) && !linked.includes(doc),
+      );
+      if (!more.length) return built;
+      linked = [...linked, ...more];
+    }
+  }
   async function complete(
     file: Doc,
     index: number,
@@ -1185,6 +1247,7 @@ export function useRunner(
     check,
     understand,
     tryLibrary,
+    buildAlone,
     clear: () => setLog([]),
     clearProblems: () => {
       revision.current++;

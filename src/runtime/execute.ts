@@ -1,5 +1,6 @@
 import { watchCollector } from "./watch.ts";
 import { profiler } from "./profiler.ts";
+import { callRecorder } from "../music/calls.ts";
 import { coverageCounters } from "./coverage.ts";
 import { recorder } from "./recording.ts";
 import { fileTree, writtenFiles } from "./fileTree.ts";
@@ -57,6 +58,12 @@ export async function execute(job: Execute, host: Host) {
   const { send, exchange } = host;
   const watches = job.watches ? watchCollector(job.watches) : undefined;
   const profile = job.profile ? profiler(job.profile) : undefined;
+  // With the first calls there is enough to hear, and the page stops it.
+  const music = job.music
+    ? callRecorder(job.music, () =>
+        send({ type: "calls", calls: music!.finish() }),
+      )
+    : undefined;
   const session = job.notebook && new SessionRun(job.notebook);
   const root = new PreopenDirectory(
     ".",
@@ -317,6 +324,7 @@ export async function execute(job: Execute, host: Host) {
       }),
       ...recording?.imports,
       ...profile?.imports,
+      ...music?.imports,
       ...watches?.imports,
       ...(coverage && { cover: coverage.cover }),
       cell: (index: number) => {
@@ -476,6 +484,7 @@ export async function execute(job: Execute, host: Host) {
     else throw reason;
   } finally {
     finishCell();
+    if (music) send({ type: "calls", calls: music.finish() });
     if (recording) send({ type: "recording", data: recording.data });
   }
   if (profile) send({ type: "profile", ...profile.finish() });

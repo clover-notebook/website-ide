@@ -1,5 +1,6 @@
 import type { Language } from "../language.ts";
 import type { Captures } from "./watch.ts";
+import type { Call } from "../music/calls.ts";
 import type { Timing } from "./profiler.ts";
 import type { Recording } from "./recording.ts";
 import type { Settings, Series } from "../model.ts";
@@ -82,6 +83,8 @@ export type Execute = {
   visualize?: boolean;
   coverage?: number;
   profile?: number;
+  // How many functions tell when they are called, to play them.
+  music?: number;
   watches?: number;
   checked?: boolean;
   debug?: DebugStart;
@@ -123,6 +126,7 @@ export type Event =
   | { type: "profile"; timings: Timing[]; incomplete: boolean }
   | { type: "coverage"; hits: Float64Array }
   | { type: "recording"; data: Recording }
+  | { type: "calls"; calls: Call[] }
   | { type: "cell"; index: number }
   | { type: "output"; text: string; stderr: boolean }
   | { type: "series"; series: Series[] }

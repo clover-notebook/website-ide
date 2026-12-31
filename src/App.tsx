@@ -290,6 +290,7 @@ type Visit = {
 
 const emptyProblems: Problem[] = [];
 const noProjects: Project[] = [];
+const Music = lazy(() => import("./ui/music/Music"));
 const CodeMap = lazy(() => import("./ui/codeMap/CodeMap"));
 const noMarks: Mark[] = [];
 
@@ -1200,7 +1201,11 @@ function Workbench({
         );
     },
     stop: () => r.stop(),
-    showDialog,
+    showDialog: (next) =>
+      // Its program runs at once.
+      showDialog(
+        next.type === "music" && w.untrusted ? { type: "trust" } : next,
+      ),
     showSettings: (tab = 0) => showDialog({ type: "settings", tab }),
     showSide: setSide,
     toggleSide: (item) => setSide(side === item ? null : item),
@@ -2031,6 +2036,17 @@ function Workbench({
         commands={commands}
       />
       {!menuInTerminal && openedMenu}
+      {dialog?.type === "music" && (
+        <Suspense fallback={null}>
+          <Music
+            file={dialog.file}
+            workspace={w}
+            args={chosen?.doc.id === dialog.file.id ? chosen.args : s.args}
+            build={r.buildAlone}
+            close={close}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "code-map" && file && (
         <Suspense fallback={null}>
           <CodeMap
